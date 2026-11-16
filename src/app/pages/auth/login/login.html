@@ -2,6 +2,12 @@
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
         <h1>Iniciar sesión</h1>
 
+        @if (sessionExpired) {
+        <p class="session-notice" role="status">
+            Tu sesión terminó. Ingresá de nuevo para continuar.
+        </p>
+        }
+
         <label for="username">Usuario o email</label>
         <input id="username" type="text" formControlName="username" placeholder="Ingresá tu usuario" autocomplete="username" />
         @if (loginForm.get('username')?.touched && loginForm.get('username')?.invalid) {

@@ -249,3 +249,15 @@
     margin-bottom: 28px;
   }
 }
+
+/* Aviso de sesión terminada */
+.session-notice {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fbf3e0;
+  color: #7a5a14;
+  border: 1px solid #ecd9a8;
+  font-size: 13px;
+  line-height: 1.4;
+}

@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { UserService } from '../../../services/user.service';
 import { User, Role } from '../../../models/user';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
 
 @Component({
     imports: [RouterLink],
@@ -87,8 +88,10 @@ export class UserRoleList implements OnInit {
                 this.mensaje.set('Usuario deshabilitado correctamente.');
                 this.loadUsers();
             },
-            error: () => {
-                this.mensaje.set('No se pudo deshabilitar el usuario.');
+            error: error => {
+                // El backend explica el motivo (por ejemplo, que no se puede
+                // deshabilitar la propia cuenta ni al último administrador).
+                this.mensaje.set(apiErrorMessage(error, 'No se pudo deshabilitar el usuario.'));
             }
         });
     }

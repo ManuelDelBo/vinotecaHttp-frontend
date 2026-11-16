@@ -3,8 +3,10 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
+import { SESSION_EXPIRED_PARAM } from '../../../interceptors/auth-interceptor';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { RETURN_URL_PARAM, returnUrlParams, safeReturnUrl } from '../../../shared/navigation/return-url';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
 import { notBlank } from '../../../shared/validation/user-rules';
 
 @Component({
@@ -22,6 +24,11 @@ export class Login implements OnInit {
   /** Página que se quería visitar antes de iniciar sesión, si la hay. */
   private get returnUrl(): string | null {
     return this.route.snapshot.queryParamMap.get(RETURN_URL_PARAM);
+  }
+
+  /** true cuando se llegó acá porque el backend rechazó la sesión anterior. */
+  get sessionExpired(): boolean {
+    return this.route.snapshot.queryParamMap.has(SESSION_EXPIRED_PARAM);
   }
 
   /** Para que el enlace a "Registrate" conserve la página de retorno. */
@@ -65,6 +72,12 @@ export class Login implements OnInit {
           this.modal.error(
             'No pudimos iniciar sesión',
             'Completá tu usuario y tu contraseña e intentá nuevamente.'
+          );
+        } else if (e.status === 429) {
+          // Límite de intentos: el backend indica cuánto falta para reintentar.
+          this.modal.error(
+            'Demasiados intentos',
+            apiErrorMessage(e, 'Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar.')
           );
         } else {
           console.error(e);
