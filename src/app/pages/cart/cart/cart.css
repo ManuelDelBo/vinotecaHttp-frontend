@@ -480,3 +480,101 @@
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Disponibilidad de los ítems
+   --------------------------------------------------------------------------- */
+
+.message.warning {
+  background: #fbf3e0;
+  color: #7a5a14;
+  border: 1px solid #ecd9a8;
+}
+
+.cart-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.cart-notice p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.cart-item.unavailable {
+  background: #faf8f5;
+  border-style: dashed;
+}
+
+.cart-item.unavailable .item-info h3,
+.cart-item.unavailable .item-price strong {
+  color: var(--wine-muted, #85877f);
+}
+
+.availability-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f8e9e6;
+  color: #923b35;
+  border: 1px solid #edccc5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.availability-badge.adjustable {
+  background: #fbf3e0;
+  color: #7a5a14;
+  border-color: #ecd9a8;
+}
+
+.availability-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.field-error {
+  margin: 6px 0 0;
+  color: #923b35;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.btn-adjust {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--wine-primary, #718568);
+  background: transparent;
+  color: var(--wine-primary, #718568);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-adjust:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.item-total strong.not-counted {
+  color: var(--wine-muted, #85877f);
+  font-size: 13px;
+}
+
+.summary-note {
+  margin: 10px 0;
+  color: var(--wine-muted, #777d73);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.summary-note.blocked {
+  color: #923b35;
+}

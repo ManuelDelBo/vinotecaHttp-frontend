@@ -394,3 +394,33 @@
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Productos no disponibles
+   --------------------------------------------------------------------------- */
+
+.unavailable-notice {
+  background: #fbf3e0;
+  border-color: #ecd9a8;
+  color: #7a5a14;
+}
+
+.unavailable-notice ul {
+  margin: 8px 0 14px;
+  padding-left: 18px;
+}
+
+.summary-item.unavailable {
+  opacity: .7;
+}
+
+.unavailable-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f8e9e6;
+  color: #923b35;
+  font-size: 11px;
+  font-weight: 600;
+}

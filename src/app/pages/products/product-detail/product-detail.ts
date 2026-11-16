@@ -1,19 +1,26 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 
 import { Product } from '../../../models/product';
 import { ProductVariant, ProductVariantRequest } from '../../../models/product-variant';
-import { CartItemRequest } from '../../../models/cart';
 
 import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { CartService } from '../../../services/cart.service';
 import { AuthService } from '../../../services/auth.service';
+import { CatalogService } from '../../../services/catalog.service';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
+import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
+import {
+  VARIANT_ATTRIBUTE_MAX_LENGTH,
+  VARIANT_FIELD_LABELS,
+  validateVariantInput
+} from '../../../shared/validation/variant-rules';
 
 interface VariantEditForm {
   attribute: string;
@@ -32,17 +39,21 @@ type PendingConfirmation =
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, ConfirmDialog],
+  imports: [CommonModule, FormsModule, ConfirmDialog, RouterLink],
   styleUrl: './product-detail.css',
   templateUrl: './product-detail.html',
 })
 export class ProductDetail implements OnInit {
+
+  readonly attributeMaxLength = VARIANT_ATTRIBUTE_MAX_LENGTH;
+  readonly minQuantity = MIN_ITEM_QUANTITY;
 
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private productService = inject(ProductService);
   private variantService = inject(ProductVariantService);
   private cartService = inject(CartService);
+  private catalogService = inject(CatalogService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
 
@@ -58,7 +69,8 @@ export class ProductDetail implements OnInit {
   successMessage = '';
 
   selectedVariantId: string | null = null;
-  quantity = 1;
+  // null mientras el campo está vacío o tiene un valor que no es un número.
+  quantity: number | null = 1;
   addingToCart = false;
   cartMessage = '';
   cartError = '';
@@ -151,9 +163,9 @@ export class ProductDetail implements OnInit {
         this.setProduct(product);
         this.loading = false;
 
-        if (this.canBuy || this.isStaff) {
-          this.loadVariants(product.id);
-        }
+        // Las variantes y sus precios se muestran a todos, también a
+        // visitantes sin sesión.
+        this.loadVariants(product.id);
 
         this.cdr.markForCheck();
       },
@@ -176,9 +188,9 @@ export class ProductDetail implements OnInit {
         this.setProduct(product);
         this.loading = false;
 
-        if (this.canBuy || this.isStaff) {
-          this.loadVariants(product.id);
-        }
+        // Las variantes y sus precios se muestran a todos, también a
+        // visitantes sin sesión.
+        this.loadVariants(product.id);
 
         this.cdr.markForCheck();
       },
@@ -202,7 +214,11 @@ export class ProductDetail implements OnInit {
   private loadVariants(productId: string): void {
     this.variantsLoading = true;
 
-    const activeRequest = this.variantService.getVariantsByProduct(productId);
+    // Visitantes y clientes leen las variantes del catálogo público. La
+    // gestión usa los endpoints con permisos, que incluyen las inactivas.
+    const activeRequest = this.isStaff
+      ? this.variantService.getVariantsByProduct(productId)
+      : this.catalogService.getProductVariants(productId);
 
     if (this.isStaff) {
       forkJoin({
@@ -337,7 +353,7 @@ export class ProductDetail implements OnInit {
       return false;
     }
 
-    return this.quantity >= variant.wholesaleMinQty;
+    return this.validQuantity >= variant.wholesaleMinQty;
   }
 
   get unitPrice(): number {
@@ -355,16 +371,33 @@ export class ProductDetail implements OnInit {
   }
 
   get subtotal(): number {
-    return this.unitPrice * this.quantity;
+    return this.unitPrice * this.validQuantity;
+  }
+
+  /** Mensaje de validación de la cantidad ingresada, o vacío si es válida. */
+  get quantityError(): string {
+    if (!this.selectedVariant) {
+      return '';
+    }
+
+    return validateItemQuantity(this.quantity, this.selectedStock);
+  }
+
+  /** Cantidad ingresada si es válida; 0 mientras no lo sea. */
+  private get validQuantity(): number {
+    return this.quantityError || this.quantity === null ? 0 : Number(this.quantity);
   }
 
   get canAddToCart(): boolean {
     return !!this.selectedVariant &&
       this.selectedStock > 0 &&
-      this.quantity > 0 &&
-      Number.isInteger(this.quantity) &&
-      this.quantity <= this.selectedStock &&
+      !this.quantityError &&
       !this.addingToCart;
+  }
+
+  /** Para que el enlace de inicio de sesión vuelva a este producto. */
+  get loginQueryParams(): Record<string, string> {
+    return { returnUrl: this.router.url };
   }
 
   selectVariant(variant: ProductVariant): void {
@@ -380,11 +413,10 @@ export class ProductDetail implements OnInit {
   }
 
   onQuantityChange(): void {
-    if (!Number.isFinite(this.quantity) || this.quantity < 1) {
-      this.quantity = 1;
-    }
-
+    // El valor ingresado no se modifica: si es inválido se muestra el motivo
+    // (quantityError) y no se permite agregar.
     this.cartError = '';
+    this.cartMessage = '';
     this.cdr.markForCheck();
   }
 
@@ -406,91 +438,38 @@ export class ProductDetail implements OnInit {
       return;
     }
 
-    if (!Number.isInteger(this.quantity) || this.quantity <= 0) {
-      this.cartError = 'La cantidad debe ser un número entero mayor a cero.';
+    const quantityError = validateItemQuantity(this.quantity, variant.stock);
+
+    if (quantityError) {
+      this.cartError = quantityError;
       this.cdr.markForCheck();
       return;
     }
 
-    if (this.quantity > variant.stock) {
-      this.cartError = `Solo hay ${variant.stock} unidad(es) disponibles de esta variante.`;
-      this.cdr.markForCheck();
-      return;
-    }
+    const quantity = Number(this.quantity);
 
     this.addingToCart = true;
+    this.cdr.markForCheck();
 
-    this.cartService.getCartOrNull().subscribe({
-      next: cart => {
-        const items: CartItemRequest[] = (cart?.cartItems ?? []).map(item => ({
-          productVariantId: item.productVariantId,
-          quantity: item.quantity
-        }));
-
-        const existing = items.find(item => item.productVariantId === variant.id);
-        const newQuantity = (existing?.quantity ?? 0) + this.quantity;
-
-        if (newQuantity > variant.stock) {
-          this.addingToCart = false;
-          this.cartError = existing
-            ? `Ya tenés ${existing.quantity} unidad(es) en el carrito y solo hay ${variant.stock} disponibles.`
-            : `Solo hay ${variant.stock} unidad(es) disponibles de esta variante.`;
-          this.cdr.markForCheck();
-          return;
-        }
-
-        if (existing) {
-          existing.quantity = newQuantity;
-        } else {
-          items.push({
-            productVariantId: variant.id,
-            quantity: this.quantity
-          });
-        }
-
-        this.cartService.createOrUpdateCart(items).subscribe({
-          next: () => {
-            this.addingToCart = false;
-            this.cartMessage = `Se agregó "${variant.attribute}" al carrito.`;
-            this.cdr.markForCheck();
-          },
-          error: error => {
-            this.addingToCart = false;
-            this.cartError = this.resolveCartError(error);
-            this.cdr.markForCheck();
-          }
-        });
+    // El backend agrega solo esta variante (sumando unidades si ya estaba) y
+    // valida solo esta variante: un ítem del carrito que dejó de estar
+    // disponible no impide agregar otros productos.
+    this.cartService.addItem(variant.id, quantity).subscribe({
+      next: () => {
+        this.addingToCart = false;
+        this.cartMessage = `Se agregó "${variant.attribute}" al carrito.`;
+        this.cdr.markForCheck();
       },
       error: error => {
         this.addingToCart = false;
-        this.cartError = this.resolveCartError(error);
+        this.cartError = apiErrorMessage(
+          error,
+          'No se pudo agregar el producto al carrito.',
+          { quantity: 'cantidad', productVariantId: 'variante' }
+        );
         this.cdr.markForCheck();
       }
     });
-  }
-
-  private resolveCartError(error: any): string {
-    const backendMessage = typeof error?.error === 'string'
-      ? error.error
-      : error?.error?.message;
-
-    if (error?.status === 409) {
-      if (typeof backendMessage === 'string' &&
-        backendMessage.toLowerCase().includes('stock')) {
-        return 'No hay stock suficiente para la cantidad solicitada.';
-      }
-
-      if (typeof backendMessage === 'string' &&
-        backendMessage.toLowerCase().includes('not active')) {
-        return 'La variante o el producto ya no está disponible para la venta.';
-      }
-    }
-
-    if (typeof backendMessage === 'string' && backendMessage.trim()) {
-      return backendMessage;
-    }
-
-    return 'No se pudo agregar el producto al carrito.';
   }
 
   // ---------------------------------------------------------------------------
@@ -667,42 +646,8 @@ export class ProductDetail implements OnInit {
   }
 
   private validateVariantForm(): string {
-    const form = this.variantForm;
-
-    if (!form.attribute.trim()) {
-      return 'Ingresá el atributo o descripción de la variante.';
-    }
-
-    if (form.price == null || Number(form.price) <= 0) {
-      return 'El precio de venta debe ser mayor a cero.';
-    }
-
-    if (form.stock == null || Number(form.stock) < 0 || !Number.isInteger(Number(form.stock))) {
-      return 'El stock debe ser un número entero mayor o igual a cero.';
-    }
-
-    const hasWholesalePrice = form.wholesalePrice != null;
-    const hasWholesaleMinQty = form.wholesaleMinQty != null;
-
-    if (hasWholesalePrice !== hasWholesaleMinQty) {
-      return 'Completá el precio mayorista y la cantidad mínima mayorista juntos.';
-    }
-
-    if (hasWholesalePrice && hasWholesaleMinQty) {
-      if (Number(form.wholesalePrice) <= 0) {
-        return 'El precio mayorista debe ser mayor a cero.';
-      }
-
-      if (Number(form.wholesaleMinQty) < 1 || !Number.isInteger(Number(form.wholesaleMinQty))) {
-        return 'La cantidad mínima mayorista debe ser un entero mayor o igual a 1.';
-      }
-
-      if (Number(form.wholesalePrice) >= Number(form.price)) {
-        return 'El precio mayorista debe ser menor que el precio de venta.';
-      }
-    }
-
-    return '';
+    // Mismas reglas que ProductVariantRequestDTO en el backend.
+    return validateVariantInput(this.variantForm);
   }
 
   deleteVariant(variant: ProductVariant): void {
@@ -891,11 +836,7 @@ export class ProductDetail implements OnInit {
   }
 
   private resolveError(error: any, fallback: string): string {
-    if (typeof error?.error === 'string' && error.error.trim()) {
-      return error.error;
-    }
-
-    return error?.error?.message || fallback;
+    return apiErrorMessage(error, fallback, VARIANT_FIELD_LABELS);
   }
 
   private emptyVariantForm(): VariantEditForm {

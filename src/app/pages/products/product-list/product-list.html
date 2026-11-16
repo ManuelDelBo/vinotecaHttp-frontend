@@ -90,6 +90,10 @@
         {{ successMessage }}
     </div>
 
+    <div class="message error" *ngIf="filtersError">
+        {{ filtersError }}
+    </div>
+
     <div class="message error" *ngIf="errorMessage">
         {{ errorMessage }}
     </div>

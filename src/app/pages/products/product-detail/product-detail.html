@@ -107,12 +107,13 @@
 
         </div>
 
-        <!-- Vista comercial (cliente) -->
-        <section class="buy-section" *ngIf="canBuy">
+        <!-- Vista comercial (cliente y visitante). El visitante ve variantes y
+             precios; para comprar tiene que iniciar sesión. -->
+        <section class="buy-section" *ngIf="!isStaff">
             <div class="section-heading">
                 <div>
-                    <span class="eyebrow">COMPRA</span>
-                    <h2>Elegí tu variante</h2>
+                    <span class="eyebrow">{{ canBuy ? 'COMPRA' : 'VARIANTES' }}</span>
+                    <h2>{{ canBuy ? 'Elegí tu variante' : 'Variantes y precios' }}</h2>
                 </div>
             </div>
 
@@ -145,7 +146,7 @@
                 </button>
             </div>
 
-            <div class="purchase-panel" *ngIf="selectedVariant">
+            <div class="purchase-panel" *ngIf="selectedVariant && canBuy">
                 <div class="purchase-summary">
                     <h3>{{ selectedVariant.attribute }}</h3>
 
@@ -172,13 +173,12 @@
                 <div class="purchase-actions">
                     <div class="quantity-field">
                         <label for="quantity">Cantidad</label>
-                        <input id="quantity" type="number" min="1" step="1" [max]="selectedStock"
-                            [(ngModel)]="quantity" (ngModelChange)="onQuantityChange()" />
+                        <input id="quantity" type="number" [min]="minQuantity" step="1" [max]="selectedStock"
+                            [(ngModel)]="quantity" (ngModelChange)="onQuantityChange()"
+                            [attr.aria-invalid]="quantityError ? 'true' : null" />
                     </div>
 
-                    <p class="field-error" *ngIf="quantity > selectedStock">
-                        La cantidad supera el stock disponible ({{ selectedStock }}).
-                    </p>
+                    <p class="field-error" *ngIf="quantityError">{{ quantityError }}</p>
 
                     <button type="button" class="btn-add-cart" [disabled]="!canAddToCart" (click)="addToCart()">
                         {{ addingToCart ? 'Agregando...' : 'Añadir al carrito' }}
@@ -191,7 +191,10 @@
         </section>
 
         <section class="guest-note" *ngIf="!isStaff && !isCustomer">
-            <p>Iniciá sesión como cliente para poder comprar este producto.</p>
+            <p>
+                <a routerLink="/login" [queryParams]="loginQueryParams">Iniciá sesión</a>
+                como cliente para poder comprar este producto.
+            </p>
         </section>
 
         <!-- Vista de gestión (empleado / administrador) -->
@@ -300,7 +303,7 @@
                 <div class="form-field">
                     <label for="variant-attribute">Atributo o descripción</label>
                     <input id="variant-attribute" name="attribute" type="text" [(ngModel)]="variantForm.attribute"
-                        placeholder="Ej. 750 ml" />
+                        placeholder="Ej. 750 ml" [attr.maxlength]="attributeMaxLength" />
                 </div>
 
                 <div class="form-grid">

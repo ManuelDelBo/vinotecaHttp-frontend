@@ -66,8 +66,20 @@ export class Checkout implements OnInit {
     return this.form.value.deliveryType === 'DELIVERY';
   }
 
+  /** Unidades que se van a comprar: solo cuentan los ítems disponibles. */
   get totalUnits(): number {
-    return (this.cart?.cartItems ?? []).reduce((sum, item) => sum + item.quantity, 0);
+    return (this.cart?.cartItems ?? [])
+      .filter(item => item.available)
+      .reduce((sum, item) => sum + item.quantity, 0);
+  }
+
+  /** El pedido solo se puede confirmar si todos los ítems están disponibles. */
+  get canConfirm(): boolean {
+    return !!this.cart && this.cart.purchasable;
+  }
+
+  get unavailableItems(): CartItem[] {
+    return (this.cart?.cartItems ?? []).filter(item => !item.available);
   }
 
   loadCart(): void {
@@ -145,6 +157,12 @@ export class Checkout implements OnInit {
       return;
     }
 
+    if (!this.cart.purchasable) {
+      this.errorMessage = 'Hay productos que ya no se pueden comprar. Volvé al carrito para quitarlos o ajustarlos.';
+      this.cdr.markForCheck();
+      return;
+    }
+
     if (this.isDelivery && !this.form.value.addressId) {
       this.showAddressError = true;
       this.errorMessage = 'Seleccioná una dirección de entrega.';
@@ -185,12 +203,28 @@ export class Checkout implements OnInit {
             this.errorMessage = 'La operación cambió respecto del intento anterior. Volvé a confirmar el pedido.';
           } else {
             this.errorMessage = backendMessage || 'No se pudo confirmar el pedido. Revisá el carrito y volvé a intentarlo.';
+            // Algo cambió desde que se cargó la página (stock o disponibilidad):
+            // se vuelve a leer el carrito para marcar qué producto es.
+            this.refreshCart();
           }
         } else {
           this.errorMessage = this.resolveError(error, 'No se pudo confirmar el pedido.');
         }
 
         this.cdr.markForCheck();
+      }
+    });
+  }
+
+  /** Relee el carrito sin borrar el mensaje de error que se está mostrando. */
+  private refreshCart(): void {
+    this.cartService.getCartOrNull().subscribe({
+      next: cart => {
+        this.cart = cart;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // Se conserva el carrito ya mostrado y el mensaje original.
       }
     });
   }

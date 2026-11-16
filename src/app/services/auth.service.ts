@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { AuthRequest, AuthResponse } from '../models/auth';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
-import { User, UserRequest } from '../models/user';
+import { RegisterRequest, RegisteredUser } from '../models/user';
 
 interface TokenPayload {
     exp?: number;
@@ -43,19 +43,32 @@ export class AuthService {
             `${this.apiUrl}/login`,
             credentials
         ).pipe(
+            tap(response => this.startSession(response.token))
+        );
+    }
+
+    /**
+     * Crea la cuenta y deja la sesión iniciada: el registro devuelve el mismo
+     * token que el login.
+     */
+    register(user: RegisterRequest): Observable<RegisteredUser> {
+        return this.http.post<RegisteredUser>(
+            `${this.apiUrl}/register`,
+            user
+        ).pipe(
             tap(response => {
-                localStorage.setItem(AuthService.TOKEN_KEY, response.token);
-                this.loadAuthorities(response.token);
-                this.loggedInSubject.next(true);
+                if (response.token) {
+                    this.startSession(response.token);
+                }
             })
         );
     }
 
-    register(user: UserRequest): Observable<User> {
-        return this.http.post<User>(
-            `${this.apiUrl}/register`,
-            user
-        );
+    /** Único lugar donde se guarda el token y se actualiza el estado de sesión. */
+    private startSession(token: string): void {
+        localStorage.setItem(AuthService.TOKEN_KEY, token);
+        this.loadAuthorities(token);
+        this.loggedInSubject.next(true);
     }
 
     logout(): void {

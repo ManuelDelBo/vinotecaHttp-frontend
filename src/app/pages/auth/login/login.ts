@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { RETURN_URL_PARAM, returnUrlParams, safeReturnUrl } from '../../../shared/navigation/return-url';
+import { notBlank } from '../../../shared/validation/user-rules';
 
 @Component({
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
@@ -15,6 +17,17 @@ export class Login implements OnInit {
   loginForm!: FormGroup
 
   private modal = inject(ModalService);
+  private route = inject(ActivatedRoute);
+
+  /** Página que se quería visitar antes de iniciar sesión, si la hay. */
+  private get returnUrl(): string | null {
+    return this.route.snapshot.queryParamMap.get(RETURN_URL_PARAM);
+  }
+
+  /** Para que el enlace a "Registrate" conserve la página de retorno. */
+  get registerQueryParams(): Record<string, string> {
+    return returnUrlParams(this.returnUrl);
+  }
 
   constructor(
     private fb: FormBuilder,
@@ -24,7 +37,8 @@ export class Login implements OnInit {
 
   ngOnInit(): void {
     this.loginForm = this.fb.group({
-      username: ['', Validators.required],
+      // Igual que el backend (@NotBlank): un usuario de solo espacios no es válido.
+      username: ['', notBlank],
       password: ['', Validators.required]
     })
   }
@@ -39,13 +53,18 @@ export class Login implements OnInit {
 
     this.authService.login(credenciales).subscribe({
       next: () => {
-        this.router.navigate(['/']);
+        this.router.navigateByUrl(safeReturnUrl(this.returnUrl));
       },
       error: (e) => {
         if (e.status === 401) {
           this.modal.error(
             'No pudimos iniciar sesión',
             'El usuario o la contraseña son incorrectos. Revisá los datos e intentá nuevamente.'
+          );
+        } else if (e.status === 400) {
+          this.modal.error(
+            'No pudimos iniciar sesión',
+            'Completá tu usuario y tu contraseña e intentá nuevamente.'
           );
         } else {
           console.error(e);

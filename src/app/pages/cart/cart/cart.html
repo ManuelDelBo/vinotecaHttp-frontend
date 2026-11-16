@@ -19,7 +19,7 @@
         <div class="empty-state" *ngIf="!loggedIn">
             <h3>Iniciá sesión para ver tu carrito</h3>
             <p>Tu carrito está disponible únicamente para clientes identificados.</p>
-            <a class="btn-primary" routerLink="/login">Iniciar sesión</a>
+            <a class="btn-primary" routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">Iniciar sesión</a>
         </div>
 
         <div class="empty-state" *ngIf="loggedIn && (!cart || cart.cartItems.length === 0)">
@@ -31,10 +31,31 @@
         <div class="cart-content" *ngIf="cart && cart.cartItems.length > 0">
 
             <div class="cart-items">
-                <div class="cart-item" *ngFor="let item of cart.cartItems; trackBy: trackByVariant">
+
+                <!-- Aviso: hay productos que impiden finalizar la compra -->
+                <div class="message warning cart-notice" *ngIf="hasUnavailableItems">
+                    <p>
+                        Hay productos que ya no se pueden comprar como están cargados.
+                        Quitá o ajustá los que están marcados para poder finalizar la compra.
+                        El resto de tu carrito no se ve afectado.
+                    </p>
+                    <button type="button" class="btn-danger" *ngIf="removableItems.length > 0"
+                        [disabled]="removingUnavailable" (click)="removeUnavailableItems()">
+                        {{ removingUnavailable ? 'Quitando...' : 'Quitar no disponibles' }}
+                    </button>
+                </div>
+
+                <div class="cart-item" *ngFor="let item of cart.cartItems; trackBy: trackByVariant"
+                    [class.unavailable]="!item.available">
                     <div class="item-info">
                         <h3>{{ item.productName }}</h3>
                         <p>{{ item.variantAttribute }}</p>
+
+                        <span class="availability-badge" *ngIf="!item.available"
+                            [class.adjustable]="item.availability === 'INSUFFICIENT_STOCK'">
+                            {{ availabilityLabel(item) }}
+                        </span>
+                        <p class="availability-hint" *ngIf="!item.available">{{ availabilityHint(item) }}</p>
                     </div>
 
                     <div class="item-price">
@@ -45,22 +66,36 @@
                     <div class="item-quantity">
                         <label [for]="'qty-' + item.id">Cantidad</label>
                         <div class="qty-control">
-                            <button type="button"
-                                [disabled]="updatingItemId === item.productVariantId || item.quantity <= 1"
+                            <button type="button" aria-label="Restar una unidad"
+                                [disabled]="updatingItemId === item.productVariantId || !canDecrease(item)"
                                 (click)="changeQuantity(item, -1)">−</button>
-                            <input [id]="'qty-' + item.id" type="number" min="0" step="1" [value]="item.quantity"
-                                [disabled]="updatingItemId === item.productVariantId"
+                            <input [id]="'qty-' + item.id" type="number" [min]="minQuantity" step="1"
+                                [max]="item.availableStock" [value]="item.quantity"
+                                [disabled]="updatingItemId === item.productVariantId || isLocked(item)"
+                                [attr.aria-invalid]="quantityErrors[item.productVariantId] ? 'true' : null"
                                 (change)="setQuantity(item, $any($event.target))" />
-                            <button type="button" [disabled]="updatingItemId === item.productVariantId"
+                            <button type="button" aria-label="Sumar una unidad"
+                                [disabled]="updatingItemId === item.productVariantId || !canIncrease(item)"
                                 (click)="changeQuantity(item, 1)">+</button>
                         </div>
+
+                        <p class="field-error" *ngIf="quantityErrors[item.productVariantId]">
+                            {{ quantityErrors[item.productVariantId] }}
+                        </p>
+
+                        <button type="button" class="btn-adjust" *ngIf="item.availability === 'INSUFFICIENT_STOCK'"
+                            [disabled]="updatingItemId === item.productVariantId"
+                            (click)="adjustToAvailable(item)">
+                            Ajustar a {{ item.availableStock }}
+                        </button>
                     </div>
 
                     <div class="item-total">
                         <span>Subtotal</span>
-                        <strong>$ {{ lineTotal(item) | number:'1.2-2' }}</strong>
+                        <strong *ngIf="item.available">$ {{ lineTotal(item) | number:'1.2-2' }}</strong>
+                        <strong class="not-counted" *ngIf="!item.available">No se cobra</strong>
                         <button type="button" class="btn-remove"
-                            [disabled]="removingItemId === item.productVariantId || updatingItemId === item.productVariantId"
+                            [disabled]="removingItemId === item.productVariantId || updatingItemId === item.productVariantId || removingUnavailable"
                             (click)="removeItem(item)">
                             {{ removingItemId === item.productVariantId ? 'Eliminando...' : 'Eliminar' }}
                         </button>
@@ -82,9 +117,21 @@
                     <span>Total</span>
                     <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
                 </div>
-                <a class="btn-primary btn-checkout" routerLink="/checkout">
+
+                <p class="summary-note" *ngIf="hasUnavailableItems">
+                    El total no incluye los productos marcados como no disponibles.
+                </p>
+
+                <a class="btn-primary btn-checkout" routerLink="/checkout" *ngIf="canCheckout">
                     Finalizar compra
                 </a>
+                <button type="button" class="btn-primary btn-checkout" disabled *ngIf="!canCheckout">
+                    Finalizar compra
+                </button>
+                <p class="summary-note blocked" *ngIf="!canCheckout">
+                    Para finalizar la compra, quitá o ajustá los productos marcados.
+                </p>
+
                 <button type="button" class="btn-danger" [disabled]="clearingCart" (click)="clearCart()">
                     {{ clearingCart ? 'Vaciando...' : 'Vaciar carrito' }}
                 </button>
