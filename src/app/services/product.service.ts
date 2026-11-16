@@ -10,6 +10,7 @@ export class ProductService {
     private http: HttpClient = inject(HttpClient);
     private apiUrl = 'http://localhost:8081';
     private url = `${this.apiUrl}/api/products`;
+    private catalogUrl = `${this.apiUrl}/api/catalog/products`;
 
     private toAbsoluteUrl(url: string | null | undefined): string | null {
         if (!url) {
@@ -38,7 +39,10 @@ export class ProductService {
                 url: this.toAbsoluteUrl(image.url) ?? '',
                 principal: image.principal
             })),
-            minPrice: product.minPrice != null ? Number(product.minPrice) : null
+            minPrice: product.minPrice != null ? Number(product.minPrice) : null,
+            hasActiveVariants: product.hasActiveVariants ?? product.minPrice != null,
+            availableStock: product.availableStock ?? 0,
+            available: product.available ?? product.minPrice != null
         };
     }
 
@@ -116,7 +120,35 @@ export class ProductService {
         );
     }
 
-    activateProduct(id: string) {
-        return this.http.patch<void>(`${this.url}/${id}/activate`, {});
+    /**
+     * @param activateVariants si es true, reactiva también las variantes
+     *                         inactivas del producto
+     */
+    activateProduct(id: string, activateVariants = false) {
+        const params = new HttpParams().set('activateVariants', activateVariants);
+
+        return this.http.patch<void>(`${this.url}/${id}/activate`, {}, { params });
+    }
+
+    /**
+     * Catálogo público: productos con al menos una variante activa, con los
+     * que tienen stock primero. No requiere sesión.
+     */
+    getCatalogProducts(filters?: {
+        name?: string;
+        supplierId?: string;
+        categoryId?: string;
+        brandId?: string;
+    }) {
+        let params = new HttpParams();
+
+        if (filters?.name) params = params.set('name', filters.name);
+        if (filters?.supplierId) params = params.set('supplierId', filters.supplierId);
+        if (filters?.categoryId) params = params.set('categoryId', filters.categoryId);
+        if (filters?.brandId) params = params.set('brandId', filters.brandId);
+
+        return this.http.get<any[]>(this.catalogUrl, { params }).pipe(
+            map(products => products.map(product => this.mapProduct(product)))
+        );
     }
 }

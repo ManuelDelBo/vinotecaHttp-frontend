@@ -915,3 +915,17 @@ button:focus-visible {
         min-width: 160px;
     }
 }
+
+/* Producto visible pero sin unidades disponibles (no es un estado deshabilitado). */
+.stock-badge.out-of-stock {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fbf3e0;
+  color: #7a5a14;
+  border: 1px solid #ecd9a8;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}

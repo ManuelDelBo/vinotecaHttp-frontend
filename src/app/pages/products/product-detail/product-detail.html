@@ -315,8 +315,12 @@
 
                     <div class="form-field">
                         <label for="variant-stock">Stock actual</label>
+                        <!-- Solo lectura: el stock cambia con movimientos de stock. -->
                         <input id="variant-stock" name="stock" type="number" min="0" step="1"
-                            [(ngModel)]="variantForm.stock" placeholder="0" />
+                            [(ngModel)]="variantForm.stock" placeholder="0" readonly />
+                        <small class="field-hint">
+                            Se modifica desde <a routerLink="/management/stock-movements">Movimientos de stock</a>.
+                        </small>
                     </div>
 
                     <div class="form-field">

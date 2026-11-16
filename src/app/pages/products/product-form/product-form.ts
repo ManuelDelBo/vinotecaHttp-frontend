@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 
 import { Product, ProductRequest } from '../../../models/product';
@@ -17,6 +17,7 @@ import { ProductVariantService } from '../../../services/product-variant.service
 import { CategoryService } from '../../../services/category.service';
 import { BrandService } from '../../../services/brand.service';
 import { SupplierService } from '../../../services/supplier.service';
+import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import {
   PRODUCT_DESCRIPTION_MAX_LENGTH,
@@ -39,7 +40,7 @@ interface VariantForm {
 @Component({
   selector: 'app-product-form',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './product-form.html',
   styleUrl: './product-form.css'
 })
@@ -55,6 +56,7 @@ export class ProductForm implements OnInit, OnDestroy {
   private brandService = inject(BrandService);
   private supplierService = inject(SupplierService);
   private cdr = inject(ChangeDetectorRef);
+  private modal = inject(ModalService);
 
   readonly maxImages = 5;
   readonly nameMaxLength = PRODUCT_NAME_MAX_LENGTH;
@@ -395,9 +397,28 @@ export class ProductForm implements OnInit, OnDestroy {
     this.variants.splice(index, 1);
   }
 
-  disableVariant(variant: VariantForm): void {
+  async disableVariant(variant: VariantForm): Promise<void> {
     if (!variant.id || !variant.active) {
       return;
+    }
+
+    // Se permite deshabilitar la última variante activa, pero avisando la
+    // consecuencia: el producto deja de aparecer en el catálogo.
+    const activeSaved = this.variants.filter(item => item.id && item.active);
+
+    if (activeSaved.length === 1) {
+      const confirmed = await this.modal.confirm({
+        title: 'Última variante activa',
+        message: `"${variant.attribute}" es la última variante activa de este producto.`,
+        detail: 'Si la deshabilitás, el producto deja de mostrarse en el catálogo hasta que reactives alguna variante.',
+        confirmLabel: 'Deshabilitar igual',
+        cancelLabel: 'Cancelar',
+        variant: 'danger'
+      });
+
+      if (!confirmed) {
+        return;
+      }
     }
 
     this.errorMessage = '';

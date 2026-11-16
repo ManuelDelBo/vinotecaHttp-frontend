@@ -194,6 +194,26 @@ describe('Checkout', () => {
     expect(cartService.getCartOrNull).toHaveBeenCalledTimes(1);
   });
 
+  it('should explain the pending orders limit and point to them, keeping the cart', async () => {
+    await configure(cart, []);
+    component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+    orderService.checkout.mockReturnValue(throwError(() => ({
+      status: 409,
+      error: 'Ya tenés 2 órdenes pendientes de pago, que es el máximo permitido. Pagá o cancelá alguna antes de generar una nueva.'
+    })));
+
+    component.confirm();
+    fixture.detectChanges();
+
+    expect(component.pendingLimitReached).toBe(true);
+    expect(component.errorMessage).toContain('2 órdenes pendientes de pago');
+    expect(cartService.clearLocalState).not.toHaveBeenCalled();
+
+    const link = fixture.nativeElement.querySelector('.pending-link') as HTMLAnchorElement;
+    expect(link.textContent).toContain('Ver mis órdenes pendientes');
+    expect(link.getAttribute('href')).toBe('/cart');
+  });
+
   it('should send a pickup order without an address', async () => {
     await configure(cart, []);
     component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });

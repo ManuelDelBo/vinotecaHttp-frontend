@@ -22,6 +22,57 @@
             <a class="btn-primary" routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">Iniciar sesión</a>
         </div>
 
+        <!-- Órdenes confirmadas que todavía no se pagaron. Son independientes
+             del carrito: no cambian aunque se agreguen o quiten productos. -->
+        <section class="pending-orders" *ngIf="loggedIn && pendingOrders.length > 0">
+            <h2>
+                {{ pendingOrders.length === 1
+                    ? 'Tenés una orden pendiente de pago'
+                    : 'Tenés ' + pendingOrders.length + ' órdenes pendientes de pago' }}
+            </h2>
+            <p class="pending-intro">
+                Ya están confirmadas y sus productos reservados. Podés pagarlas o cancelarlas;
+                lo que agregues al carrito no las modifica.
+            </p>
+
+            <article class="pending-order" *ngFor="let order of pendingOrders; trackBy: trackByOrder">
+                <header class="pending-order-header">
+                    <strong>Orden {{ orderNumber(order) }}</strong>
+                    <span class="pending-expiry" *ngIf="order.expiresAt">
+                        Podés pagarla hasta el {{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+                    </span>
+                </header>
+
+                <ul class="pending-items">
+                    <li *ngFor="let item of order.items">
+                        <span>
+                            {{ item.productName || 'Producto' }}
+                            <ng-container *ngIf="item.variantAttribute"> · {{ item.variantAttribute }}</ng-container>
+                        </span>
+                        <span>{{ item.quantity }} × $ {{ item.unitPrice | number:'1.2-2' }}</span>
+                        <strong>$ {{ item.subtotal | number:'1.2-2' }}</strong>
+                    </li>
+                </ul>
+
+                <footer class="pending-order-footer">
+                    <span class="pending-total">Total: <strong>$ {{ order.total | number:'1.2-2' }}</strong></span>
+
+                    <div class="pending-actions">
+                        <button type="button" class="btn-danger" [disabled]="cancellingOrderId === order.id"
+                            (click)="cancelPendingOrder(order)">
+                            {{ cancellingOrderId === order.id ? 'Cancelando...' : 'Cancelar orden' }}
+                        </button>
+                        <a class="btn-primary" [routerLink]="['/orders', order.id]">Continuar con el pago</a>
+                    </div>
+                </footer>
+            </article>
+
+            <p class="pending-limit" *ngIf="pendingLimitReached">
+                Llegaste al máximo de {{ maxPendingOrders }} órdenes pendientes. Para confirmar una nueva
+                compra, primero pagá o cancelá alguna de estas.
+            </p>
+        </section>
+
         <div class="empty-state" *ngIf="loggedIn && (!cart || cart.cartItems.length === 0)">
             <h3>Tu carrito está vacío</h3>
             <p>Agregá productos desde el catálogo para verlos acá.</p>

@@ -19,7 +19,10 @@ const makeProduct = (index: number, minPrice: number | null): Product => ({
   brandName: 'Marca Test',
   principalImagePath: null,
   images: [],
-  minPrice
+  minPrice,
+  hasActiveVariants: minPrice !== null,
+  availableStock: minPrice !== null ? 5 : 0,
+  available: minPrice !== null
 });
 
 describe('Home featured products', () => {
@@ -33,7 +36,7 @@ describe('Home featured products', () => {
         provideRouter([]),
         {
           provide: ProductService,
-          useValue: { getProducts: () => of(products) }
+          useValue: { getCatalogProducts: () => of(products) }
         }
       ]
     }).compileComponents();

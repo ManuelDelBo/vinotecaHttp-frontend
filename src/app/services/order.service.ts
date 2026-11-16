@@ -24,7 +24,9 @@ export class OrderService {
             productVariantId: item.productVariantExternalId,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
-            subtotal: item.subtotal
+            subtotal: item.subtotal,
+            productName: item.productName ?? null,
+            variantAttribute: item.variantAttribute ?? null
         };
     }
 
@@ -38,7 +40,20 @@ export class OrderService {
             status: order.status,
             deliveryType: order.deliveryType,
             items: (order.items ?? []).map((item: any) => this.mapItem(item)),
-            customerName: order.customerName ?? null
+            customerName: order.customerName ?? null,
+            expiresAt: order.expiresAt ?? null,
+            cancellationReason: order.cancellationReason ?? null,
+            cancelledAt: order.cancelledAt ?? null,
+            delivery: order.deliveryStreet
+                ? {
+                    street: order.deliveryStreet,
+                    streetNumber: order.deliveryStreetNumber ?? '',
+                    floor: order.deliveryFloor ?? null,
+                    apartmentNumber: order.deliveryApartmentNumber ?? null,
+                    city: order.deliveryCity ?? '',
+                    zipCode: order.deliveryZipCode ?? ''
+                }
+                : null
         };
     }
 
@@ -79,6 +94,16 @@ export class OrderService {
     getMyOrders(): Observable<OrderSummary[]> {
         return this.http.get<any[]>(`${this.url}/user`).pipe(
             map(orders => orders.map(order => this.mapSummary(order)))
+        );
+    }
+
+    /**
+     * Pedidos del cliente pendientes de pago y todavía dentro del plazo, con
+     * su detalle completo, del más reciente al más antiguo.
+     */
+    getMyPendingOrders(): Observable<Order[]> {
+        return this.http.get<any[]>(`${this.url}/user/pending`).pipe(
+            map(orders => orders.map(order => this.mapOrder(order)))
         );
     }
 

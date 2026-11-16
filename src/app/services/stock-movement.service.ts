@@ -17,7 +17,10 @@ export class StockMovementService {
             quantity: movement.quantity,
             movementDate: movement.movementDate,
             reason: movement.reason ?? '',
-            variantExternalId: movement.variantExternalId
+            variantExternalId: movement.variantExternalId,
+            signedQuantity: movement.signedQuantity ?? movement.quantity,
+            resultingStock: movement.resultingStock ?? null,
+            orderId: movement.orderExternalId ?? null
         };
     }
 

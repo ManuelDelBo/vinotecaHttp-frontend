@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { CatalogService } from '../../../services/catalog.service';
 import { ProductService } from '../../../services/product.service';
+import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { Product } from '../../../models/product';
 import { ProductList } from './product-list';
@@ -22,6 +23,9 @@ const makeProduct = (overrides: Partial<Product> = {}): Product => ({
   principalImagePath: null,
   images: [],
   minPrice: 1500,
+  hasActiveVariants: true,
+  availableStock: 5,
+  available: true,
   ...overrides
 });
 
@@ -30,11 +34,21 @@ describe('ProductList', () => {
   let component: ProductList;
   let productService: {
     getProducts: ReturnType<typeof vi.fn>;
+    getCatalogProducts: ReturnType<typeof vi.fn>;
     getInactiveProducts: ReturnType<typeof vi.fn>;
     deleteProduct: ReturnType<typeof vi.fn>;
     activateProduct: ReturnType<typeof vi.fn>;
   };
   let router: { url: string; navigate: ReturnType<typeof vi.fn> };
+  let variantService: { getInactiveVariantsByProduct: ReturnType<typeof vi.fn> };
+  let modal: { confirm: ReturnType<typeof vi.fn> };
+  let currentUrl = '/products';
+  let inactiveVariants: unknown[] = [];
+
+  beforeEach(() => {
+    currentUrl = '/products';
+    inactiveVariants = [];
+  });
   let catalogService: {
     getCategories: ReturnType<typeof vi.fn>;
     getBrands: ReturnType<typeof vi.fn>;
@@ -48,10 +62,14 @@ describe('ProductList', () => {
   ) => {
     productService = {
       getProducts: vi.fn().mockReturnValue(of(products)),
+      getCatalogProducts: vi.fn().mockReturnValue(of(products)),
       getInactiveProducts: vi.fn().mockReturnValue(of(products)),
       deleteProduct: vi.fn(),
-      activateProduct: vi.fn()
+      activateProduct: vi.fn().mockReturnValue(of(void 0))
     };
+
+    variantService = { getInactiveVariantsByProduct: vi.fn().mockReturnValue(of(inactiveVariants)) };
+    modal = { confirm: vi.fn().mockResolvedValue(true) };
 
     // Catálogo público: las mismas opciones para visitantes y usuarios con sesión.
     catalogService = {
@@ -61,7 +79,7 @@ describe('ProductList', () => {
     };
 
     router = {
-      url: '/products',
+      url: currentUrl,
       navigate: vi.fn().mockResolvedValue(true)
     };
 
@@ -70,7 +88,8 @@ describe('ProductList', () => {
       providers: [
         { provide: ProductService, useValue: productService },
         { provide: CatalogService, useValue: catalogService },
-        { provide: ModalService, useValue: { confirm: vi.fn() } },
+        { provide: ModalService, useValue: modal },
+        { provide: ProductVariantService, useValue: variantService },
         { provide: Router, useValue: router },
         {
           provide: ActivatedRoute,
@@ -93,7 +112,7 @@ describe('ProductList', () => {
   it('should request products filtered by supplier when supplierId is present', async () => {
     await configure({ supplierId: 'sup-1', supplierName: 'Bodega Test' });
 
-    expect(productService.getProducts).toHaveBeenCalledWith(
+    expect(productService.getCatalogProducts).toHaveBeenCalledWith(
       expect.objectContaining({ supplierId: 'sup-1' })
     );
     expect(component.hasEntityFilter).toBe(true);
@@ -107,7 +126,7 @@ describe('ProductList', () => {
   it('should request products filtered by category and brand', async () => {
     await configure({ categoryId: 'cat-1', brandId: 'brand-1' });
 
-    expect(productService.getProducts).toHaveBeenCalledWith(
+    expect(productService.getCatalogProducts).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: 'cat-1', brandId: 'brand-1' })
     );
     expect(component.contextLabel).toContain('Categoría: Tintos');
@@ -116,7 +135,7 @@ describe('ProductList', () => {
 
   it('should clear the entity filter and reload the catalog', async () => {
     await configure({ supplierId: 'sup-1', supplierName: 'Bodega Test' });
-    productService.getProducts.mockClear();
+    productService.getCatalogProducts.mockClear();
 
     component.removeContextFilter();
 
@@ -125,7 +144,7 @@ describe('ProductList', () => {
       [],
       expect.objectContaining({ queryParams: {} })
     );
-    expect(productService.getProducts).toHaveBeenCalledWith(
+    expect(productService.getCatalogProducts).toHaveBeenCalledWith(
       expect.objectContaining({ supplierId: undefined })
     );
   });
@@ -133,7 +152,7 @@ describe('ProductList', () => {
   it('should render the backend minimum price and the unavailable state', async () => {
     await configure({}, [
       makeProduct({ id: 'a', name: 'Con precio', minPrice: 2500 }),
-      makeProduct({ id: 'b', name: 'Sin stock', minPrice: null })
+      makeProduct({ id: 'b', name: 'Sin variantes', minPrice: null, hasActiveVariants: false, available: false, availableStock: 0 })
     ]);
 
     const priceValues = fixture.nativeElement.querySelectorAll('.price-value');
@@ -169,13 +188,106 @@ describe('ProductList', () => {
     expect(component.filtersError).toContain('No se pudieron cargar todos los filtros');
     expect(fixture.nativeElement.textContent).toContain('No se pudieron cargar todos los filtros');
     // El catálogo sigue funcionando.
+    expect(productService.getCatalogProducts).toHaveBeenCalled();
+  });
+
+  // ---------- Etapa 4: disponibilidad en el catálogo ----------
+
+  it('should use the public catalog for visitors and the management search for staff', async () => {
+    await configure({});
+
+    expect(productService.getCatalogProducts).toHaveBeenCalled();
+    expect(productService.getProducts).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    currentUrl = '/management/products';
+    await configure({});
+
     expect(productService.getProducts).toHaveBeenCalled();
+    expect(productService.getCatalogProducts).not.toHaveBeenCalled();
+  });
+
+  it('should always list products with stock before those without, whatever the chosen order', async () => {
+    const outOfStock = { hasActiveVariants: true, available: false, availableStock: 0 };
+
+    await configure({}, [
+      makeProduct({ id: 'a', name: 'Alfa agotado', minPrice: 500, ...outOfStock }),
+      makeProduct({ id: 'b', name: 'Beta disponible', minPrice: 3000 }),
+      makeProduct({ id: 'c', name: 'Gama agotado', minPrice: 9000, ...outOfStock }),
+      makeProduct({ id: 'd', name: 'Delta disponible', minPrice: 1000 })
+    ]);
+
+    const order = () => component.sortedProducts.map(product => product.id);
+
+    component.sortBy = 'name-asc';
+    expect(order()).toEqual(['b', 'd', 'a', 'c']);
+
+    component.sortBy = 'name-desc';
+    expect(order()).toEqual(['d', 'b', 'c', 'a']);
+
+    component.sortBy = 'price-asc';
+    expect(order()).toEqual(['d', 'b', 'a', 'c']);
+
+    component.sortBy = 'price-desc';
+    expect(order()).toEqual(['b', 'd', 'c', 'a']);
+  });
+
+  it('should show out-of-stock products with their price and a "Sin stock" label, not as disabled', async () => {
+    await configure({}, [
+      makeProduct({ id: 'a', name: 'Agotado', minPrice: 2500, available: false, availableStock: 0 }),
+      makeProduct({ id: 'b', name: 'Disponible', minPrice: 1000 })
+    ]);
+
+    const cards = Array.from(fixture.nativeElement.querySelectorAll('.product-card')) as HTMLElement[];
+    const soldOut = cards.find(card => card.textContent?.includes('Agotado'))!;
+    const inStock = cards.find(card => card.textContent?.includes('Disponible'))!;
+
+    expect(soldOut.querySelector('.stock-badge.out-of-stock')?.textContent).toContain('Sin stock');
+    expect(soldOut.querySelector('.price-value')?.textContent?.trim().length).toBeGreaterThan(0);
+    expect(soldOut.querySelector('.status')?.textContent).toContain('Activo');
+    expect(soldOut.querySelector('.status.inactive')).toBeNull();
+    expect(inStock.querySelector('.stock-badge')).toBeNull();
+  });
+
+  // ---------- Etapa 4: reactivar producto y variantes ----------
+
+  it('should ask explicitly, with the amount, before reactivating the variants of a product', async () => {
+    currentUrl = '/management/products';
+    inactiveVariants = [{ id: 'v1' }, { id: 'v2' }, { id: 'v3' }];
+    await configure({});
+
+    await component.activateProduct(makeProduct({ active: false }));
+
+    expect(modal.confirm).toHaveBeenCalledTimes(2);
+    expect(modal.confirm.mock.calls[1][0].message).toContain('3 variante(s)');
+    expect(productService.activateProduct).toHaveBeenCalledWith('prod-1', true);
+  });
+
+  it('should reactivate only the product when the user declines the variants', async () => {
+    currentUrl = '/management/products';
+    inactiveVariants = [{ id: 'v1' }];
+    await configure({});
+    modal.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    await component.activateProduct(makeProduct({ active: false }));
+
+    expect(productService.activateProduct).toHaveBeenCalledWith('prod-1', false);
+  });
+
+  it('should not ask about variants when the product has none inactive', async () => {
+    currentUrl = '/management/products';
+    await configure({});
+
+    await component.activateProduct(makeProduct({ active: false }));
+
+    expect(modal.confirm).toHaveBeenCalledTimes(1);
+    expect(productService.activateProduct).toHaveBeenCalledWith('prod-1', false);
   });
 
   it('should sort products by minimum price without breaking null prices', async () => {
     await configure({}, [
       makeProduct({ id: 'a', name: 'Caro', minPrice: 3000 }),
-      makeProduct({ id: 'b', name: 'Sin precio', minPrice: null }),
+      makeProduct({ id: 'b', name: 'Sin precio', minPrice: null, hasActiveVariants: false, available: false, availableStock: 0 }),
       makeProduct({ id: 'c', name: 'Barato', minPrice: 1000 })
     ]);
 

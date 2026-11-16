@@ -368,6 +368,14 @@
 
                     <p class="history-reason">{{ movement.reason || 'Sin motivo registrado.' }}</p>
 
+                    <p class="history-result" *ngIf="movement.resultingStock !== null">
+                        Stock resultante: <strong>{{ movement.resultingStock }}</strong> unidad(es)
+                    </p>
+
+                    <p class="history-result" *ngIf="movement.orderId">
+                        Pedido #{{ movement.orderId.slice(0, 8).toUpperCase() }}
+                    </p>
+
                     <span class="history-date">
                         {{ movement.movementDate | date:'dd/MM/yyyy HH:mm' }}
                     </span>

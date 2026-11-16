@@ -149,8 +149,14 @@
 
                         <div class="form-group">
                             <label [for]="'stock-' + i">Stock *</label>
+                            <!-- El stock de una variante ya creada solo cambia con
+                                 movimientos de stock: acá se muestra, no se edita. -->
                             <input [id]="'stock-' + i" type="number" min="0" step="1" [(ngModel)]="variant.stock"
-                                [name]="'stock-' + i" placeholder="0" [disabled]="!variant.active" />
+                                [name]="'stock-' + i" placeholder="0" [disabled]="!variant.active"
+                                [readonly]="!!variant.id" />
+                            <small class="field-hint" *ngIf="variant.id">
+                                Se modifica desde <a routerLink="/management/stock-movements">Movimientos de stock</a>.
+                            </small>
                         </div>
 
                         <div class="form-group">
