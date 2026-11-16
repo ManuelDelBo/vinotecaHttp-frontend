@@ -3,6 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { UserService } from '../../../services/user.service';
 import { UserRequest } from '../../../models/user';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
+import {
+    USER_EMAIL_MAX_LENGTH,
+    USER_EMAIL_PATTERN,
+    USER_FIELD_LABELS,
+    USER_NAME_MAX_LENGTH,
+    USER_NAME_MIN_LENGTH,
+    USER_PASSWORD_MAX_LENGTH,
+    USER_PASSWORD_MIN_LENGTH
+} from '../../../shared/validation/user-rules';
 
 @Component({
     imports: [FormsModule],
@@ -12,6 +22,14 @@ import { UserRequest } from '../../../models/user';
 })
 export class UserForm {
     errorMessage = '';
+
+    // Mismas reglas que UserRequestDTO en el backend.
+    readonly nameMinLength = USER_NAME_MIN_LENGTH;
+    readonly nameMaxLength = USER_NAME_MAX_LENGTH;
+    readonly emailMaxLength = USER_EMAIL_MAX_LENGTH;
+    readonly emailPattern = USER_EMAIL_PATTERN;
+    readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
+    readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
 
     user: UserRequest = {
         email: '',
@@ -55,6 +73,12 @@ export class UserForm {
             error: (error) => {
                 if (error.status === 409) {
                     this.errorMessage = error.error || 'El correo electrónico ya está registrado.';
+                } else if (error.status === 400) {
+                    this.errorMessage = apiErrorMessage(
+                        error,
+                        'Los datos ingresados no son válidos. Revisá el formulario.',
+                        USER_FIELD_LABELS
+                    );
                 } else {
                     this.errorMessage = 'No se pudo crear el usuario. Intentá nuevamente.';
                 }

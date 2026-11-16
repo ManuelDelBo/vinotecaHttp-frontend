@@ -1,12 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, concatMap, from, last } from 'rxjs';
 
 import { Cart as CartModel, CartItem } from '../../../models/cart';
 import { CartService } from '../../../services/cart.service';
 import { AuthService } from '../../../services/auth.service';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
+import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
 
 @Component({
   imports: [CommonModule, RouterLink],
@@ -21,13 +23,19 @@ export class Cart implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private modal = inject(ModalService);
 
+  readonly minQuantity = MIN_ITEM_QUANTITY;
+
   cart: CartModel | null = null;
   loading = false;
   errorMessage = '';
   successMessage = '';
   updatingItemId: string | null = null;
   removingItemId: string | null = null;
+  removingUnavailable = false;
   clearingCart = false;
+
+  /** Error de cantidad de cada ítem, por id de variante. */
+  quantityErrors: Record<string, string> = {};
 
   private subscription?: Subscription;
 
@@ -35,8 +43,24 @@ export class Cart implements OnInit {
     return this.authService.isLoggedIn();
   }
 
+  /** Unidades que se van a comprar: solo cuentan los ítems disponibles. */
   get totalUnits(): number {
-    return (this.cart?.cartItems ?? []).reduce((sum, item) => sum + item.quantity, 0);
+    return (this.cart?.cartItems ?? [])
+      .filter(item => item.available)
+      .reduce((sum, item) => sum + item.quantity, 0);
+  }
+
+  get hasUnavailableItems(): boolean {
+    return (this.cart?.cartItems ?? []).some(item => !item.available);
+  }
+
+  /** Ítems que solo se pueden quitar: inactivos o sin stock. */
+  get removableItems(): CartItem[] {
+    return (this.cart?.cartItems ?? []).filter(item => this.isLocked(item));
+  }
+
+  get canCheckout(): boolean {
+    return !!this.cart && this.cart.purchasable;
   }
 
   ngOnInit(): void {
@@ -79,64 +103,124 @@ export class Cart implements OnInit {
     });
   }
 
-  changeQuantity(item: CartItem, delta: number): void {
-    this.errorMessage = '';
-    this.successMessage = '';
+  // ---------------------------------------------------------------------------
+  // Disponibilidad
+  // ---------------------------------------------------------------------------
 
-    const newQuantity = item.quantity + delta;
+  /** Un ítem inactivo o sin stock no admite cambios de cantidad: solo quitarlo. */
+  isLocked(item: CartItem): boolean {
+    return item.availability === 'VARIANT_INACTIVE'
+      || item.availability === 'PRODUCT_INACTIVE'
+      || item.availability === 'OUT_OF_STOCK';
+  }
 
-    if (newQuantity < 1) {
-      this.errorMessage = 'La cantidad mínima es 1. Usá "Eliminar" para quitar el producto.';
-      this.cdr.markForCheck();
-      return;
+  canIncrease(item: CartItem): boolean {
+    return !this.isLocked(item) && item.quantity < item.availableStock;
+  }
+
+  canDecrease(item: CartItem): boolean {
+    return !this.isLocked(item) && item.quantity > this.minQuantity;
+  }
+
+  availabilityLabel(item: CartItem): string {
+    switch (item.availability) {
+      case 'VARIANT_INACTIVE':
+      case 'PRODUCT_INACTIVE':
+        return 'No disponible';
+      case 'OUT_OF_STOCK':
+        return 'Sin stock';
+      case 'INSUFFICIENT_STOCK':
+        return `Quedan ${item.availableStock}`;
+      default:
+        return '';
     }
+  }
 
-    this.updatingItemId = item.productVariantId;
-    this.cdr.markForCheck();
+  availabilityHint(item: CartItem): string {
+    switch (item.availability) {
+      case 'VARIANT_INACTIVE':
+      case 'PRODUCT_INACTIVE':
+        return 'Este producto ya no está a la venta. Quitalo para poder finalizar la compra.';
+      case 'OUT_OF_STOCK':
+        return 'No quedan unidades de este producto. Quitalo para poder finalizar la compra.';
+      case 'INSUFFICIENT_STOCK':
+        return `Solo quedan ${item.availableStock} unidad(es). Bajá la cantidad para poder finalizar la compra.`;
+      default:
+        return '';
+    }
+  }
 
-    this.cartService.updateItemQuantity(item.productVariantId, Math.max(0, newQuantity)).subscribe({
-      next: () => {
-        this.updatingItemId = null;
-        this.cdr.markForCheck();
-      },
-      error: error => {
-        this.updatingItemId = null;
-        this.errorMessage = this.resolveError(error, 'No se pudo actualizar la cantidad.');
-        this.cdr.markForCheck();
-      }
-    });
+  // ---------------------------------------------------------------------------
+  // Cantidades
+  // ---------------------------------------------------------------------------
+
+  changeQuantity(item: CartItem, delta: number): void {
+    this.submitQuantity(item, item.quantity + delta);
   }
 
   setQuantity(item: CartItem, input: HTMLInputElement): void {
-    const parsed = Number(input.value);
+    const error = validateItemQuantity(input.value, item.availableStock);
 
-    if (!Number.isFinite(parsed) || parsed < 1) {
-      this.errorMessage = 'La cantidad mínima es 1. Usá "Eliminar" para quitar el producto.';
+    if (error) {
+      // El valor inválido no se convierte en otra cantidad: se informa y el
+      // campo vuelve a mostrar la cantidad que realmente tiene el carrito.
+      this.quantityErrors[item.productVariantId] = error;
       input.value = String(item.quantity);
       this.cdr.markForCheck();
       return;
     }
 
-    const newQuantity = Math.floor(parsed);
+    this.submitQuantity(item, Number(input.value));
+  }
+
+  /** Baja la cantidad al stock que queda, para un ítem con stock insuficiente. */
+  adjustToAvailable(item: CartItem): void {
+    this.submitQuantity(item, item.availableStock);
+  }
+
+  private submitQuantity(item: CartItem, quantity: number): void {
+    this.errorMessage = '';
+    this.successMessage = '';
+
+    const error = validateItemQuantity(quantity, item.availableStock);
+
+    if (error) {
+      this.quantityErrors[item.productVariantId] = error;
+      this.cdr.markForCheck();
+      return;
+    }
+
+    delete this.quantityErrors[item.productVariantId];
+
+    if (quantity === item.quantity) {
+      this.cdr.markForCheck();
+      return;
+    }
 
     this.updatingItemId = item.productVariantId;
     this.cdr.markForCheck();
 
-    this.cartService.updateItemQuantity(item.productVariantId, newQuantity).subscribe({
+    this.cartService.updateItemQuantity(item.productVariantId, quantity).subscribe({
       next: () => {
         this.updatingItemId = null;
         this.cdr.markForCheck();
       },
       error: error => {
         this.updatingItemId = null;
-        this.errorMessage = this.resolveError(error, 'No se pudo actualizar la cantidad.');
+        this.quantityErrors[item.productVariantId] =
+          this.resolveError(error, 'No se pudo actualizar la cantidad.');
+        this.loadCart();
         this.cdr.markForCheck();
       }
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Quitar productos
+  // ---------------------------------------------------------------------------
+
   async removeItem(item: CartItem): Promise<void> {
-    if (this.removingItemId || this.updatingItemId) {
+    if (this.removingItemId || this.updatingItemId || this.removingUnavailable) {
       return;
     }
 
@@ -160,6 +244,7 @@ export class Cart implements OnInit {
     this.cartService.removeItem(item.productVariantId).subscribe({
       next: cart => {
         this.removingItemId = null;
+        delete this.quantityErrors[item.productVariantId];
         this.cart = cart.cartItems.length > 0 ? cart : null;
         this.successMessage = 'Producto eliminado del carrito.';
         this.cdr.markForCheck();
@@ -167,6 +252,50 @@ export class Cart implements OnInit {
       error: error => {
         this.removingItemId = null;
         this.errorMessage = this.resolveError(error, 'No se pudo eliminar el producto.');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  /** Quita de una vez todos los ítems inactivos o sin stock. */
+  async removeUnavailableItems(): Promise<void> {
+    const items = this.removableItems;
+
+    if (items.length === 0 || this.removingUnavailable || this.removingItemId || this.updatingItemId) {
+      return;
+    }
+
+    const confirmed = await this.modal.confirm({
+      title: 'Quitar productos no disponibles',
+      message: `¿Querés quitar ${items.length} producto(s) que ya no se pueden comprar?`,
+      confirmLabel: 'Quitar',
+      cancelLabel: 'Cancelar',
+      variant: 'danger'
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.removingUnavailable = true;
+    this.cdr.markForCheck();
+
+    from(items).pipe(
+      concatMap(item => this.cartService.removeItem(item.productVariantId)),
+      last()
+    ).subscribe({
+      next: cart => {
+        this.removingUnavailable = false;
+        this.cart = cart.cartItems.length > 0 ? cart : null;
+        this.successMessage = 'Se quitaron los productos no disponibles.';
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        this.removingUnavailable = false;
+        this.errorMessage = this.resolveError(error, 'No se pudieron quitar los productos no disponibles.');
+        this.loadCart();
         this.cdr.markForCheck();
       }
     });
@@ -186,6 +315,7 @@ export class Cart implements OnInit {
       next: () => {
         this.clearingCart = false;
         this.cart = null;
+        this.quantityErrors = {};
         this.successMessage = 'Se vació el carrito.';
         this.cdr.markForCheck();
       },
@@ -206,10 +336,6 @@ export class Cart implements OnInit {
   }
 
   private resolveError(error: any, fallback: string): string {
-    if (typeof error?.error === 'string' && error.error.trim()) {
-      return error.error;
-    }
-
-    return error?.error?.message || fallback;
+    return apiErrorMessage(error, fallback, { quantity: 'cantidad' });
   }
 }

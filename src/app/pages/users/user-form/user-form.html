@@ -20,8 +20,8 @@
             #name="ngModel"
             placeholder="Ingresá el nombre"
             required
-            minlength="2"
-            maxlength="100"
+            [minlength]="nameMinLength"
+            [maxlength]="nameMaxLength"
             pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]+$"
         />
 
@@ -30,7 +30,7 @@
                 @if (name.errors?.['required']) {
                     El nombre es obligatorio.
                 } @else if (name.errors?.['minlength']) {
-                    Debe tener al menos 2 caracteres.
+                    Debe tener al menos {{ nameMinLength }} caracteres.
                 } @else if (name.errors?.['pattern']) {
                     Ingresá un nombre válido.
                 }
@@ -47,8 +47,8 @@
             #lastName="ngModel"
             placeholder="Ingresá el apellido"
             required
-            minlength="2"
-            maxlength="100"
+            [minlength]="nameMinLength"
+            [maxlength]="nameMaxLength"
             pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]+$"
         />
 
@@ -57,7 +57,7 @@
                 @if (lastName.errors?.['required']) {
                     El apellido es obligatorio.
                 } @else if (lastName.errors?.['minlength']) {
-                    Debe tener al menos 2 caracteres.
+                    Debe tener al menos {{ nameMinLength }} caracteres.
                 } @else if (lastName.errors?.['pattern']) {
                     Ingresá un apellido válido.
                 }
@@ -75,14 +75,15 @@
             placeholder="Ingresá el correo electrónico"
             required
             email
-            maxlength="255"
+            [pattern]="emailPattern"
+            [maxlength]="emailMaxLength"
         />
 
         @if (email.invalid && email.touched) {
             <small class="error">
                 @if (email.errors?.['required']) {
                     El correo electrónico es obligatorio.
-                } @else if (email.errors?.['email']) {
+                } @else if (email.errors?.['email'] || email.errors?.['pattern']) {
                     Ingresá un correo electrónico válido.
                 }
             </small>
@@ -98,7 +99,8 @@
             #password="ngModel"
             placeholder="Ingresá una contraseña"
             required
-            minlength="8"
+            [minlength]="passwordMinLength"
+            [maxlength]="passwordMaxLength"
         />
 
         @if (password.invalid && password.touched) {
@@ -106,7 +108,7 @@
                 @if (password.errors?.['required']) {
                     La contraseña es obligatoria.
                 } @else if (password.errors?.['minlength']) {
-                    La contraseña debe tener al menos 8 caracteres.
+                    La contraseña debe tener al menos {{ passwordMinLength }} caracteres.
                 }
             </small>
         }

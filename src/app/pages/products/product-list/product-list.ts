@@ -4,14 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 
 import { Product } from '../../../models/product';
-import { Category } from '../../../models/category';
-import { Brand } from '../../../models/brand';
-import { Supplier } from '../../../models/supplier';
+import { CatalogOption } from '../../../models/catalog';
 
 import { ProductService } from '../../../services/product.service';
-import { CategoryService } from '../../../services/category.service';
-import { BrandService } from '../../../services/brand.service';
-import { SupplierService } from '../../../services/supplier.service';
+import { CatalogService } from '../../../services/catalog.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 
 @Component({
@@ -23,18 +19,16 @@ import { ModalService } from '../../../shared/modal/modal.service';
 export class ProductList implements OnInit {
 
     private productService = inject(ProductService);
-    private categoryService = inject(CategoryService);
-    private brandService = inject(BrandService);
-    private supplierService = inject(SupplierService);
+    private catalogService = inject(CatalogService);
     private route = inject(ActivatedRoute);
     private router = inject(Router);
     private cdr = inject(ChangeDetectorRef);
     private modal = inject(ModalService);
 
     products: Product[] = [];
-    categories: Category[] = [];
-    brands: Brand[] = [];
-    suppliers: Supplier[] = [];
+    categories: CatalogOption[] = [];
+    brands: CatalogOption[] = [];
+    suppliers: CatalogOption[] = [];
     currentPage = 1;
     pageSize = 12;
     sortBy = 'name-asc';
@@ -54,6 +48,8 @@ export class ProductList implements OnInit {
     loading = false;
     errorMessage = '';
     successMessage = '';
+    /** Aviso cuando no se pudieron cargar las opciones de algún filtro. */
+    filtersError = '';
 
     private ignoreQueryChange = false;
 
@@ -162,43 +158,44 @@ export class ProductList implements OnInit {
     }
 
     loadFilters(): void {
-        this.categoryService.getCategories().subscribe({
+        // Las opciones salen del catálogo público: funcionan igual para
+        // visitantes, clientes y gestión, y solo traen elementos activos.
+        this.filtersError = '';
+
+        this.catalogService.getCategories().subscribe({
             next: categories => {
-                this.categories = categories.filter(c => c.active);
+                this.categories = categories;
                 this.syncContextNames();
                 this.cdr.markForCheck();
             },
-            error: () => {
-                // Un invitado no tiene permisos de gestión: el catálogo
-                // sigue funcionando sin este filtro.
-                this.categories = [];
-                this.cdr.markForCheck();
-            }
+            error: () => this.onFilterLoadError('categories')
         });
 
-        this.brandService.getBrands().subscribe({
+        this.catalogService.getBrands().subscribe({
             next: brands => {
-                this.brands = brands.filter(b => b.active);
+                this.brands = brands;
                 this.syncContextNames();
                 this.cdr.markForCheck();
             },
-            error: () => {
-                this.brands = [];
-                this.cdr.markForCheck();
-            }
+            error: () => this.onFilterLoadError('brands')
         });
 
-        this.supplierService.getSuppliers().subscribe({
+        this.catalogService.getSuppliers().subscribe({
             next: suppliers => {
-                this.suppliers = suppliers.filter(s => s.active);
+                this.suppliers = suppliers;
                 this.syncContextNames();
                 this.cdr.markForCheck();
             },
-            error: () => {
-                this.suppliers = [];
-                this.cdr.markForCheck();
-            }
+            error: () => this.onFilterLoadError('suppliers')
         });
+    }
+
+    private onFilterLoadError(filter: 'categories' | 'brands' | 'suppliers'): void {
+        this[filter] = [];
+        // El catálogo sigue funcionando, pero el problema se informa en lugar
+        // de dejar el desplegable vacío sin explicación.
+        this.filtersError = 'No se pudieron cargar todos los filtros. Recargá la página para volver a intentarlo.';
+        this.cdr.markForCheck();
     }
 
     loadProducts(): void {

@@ -3,13 +3,25 @@ import { Component, OnInit, inject } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
-  ReactiveFormsModule,
-  Validators
+  ReactiveFormsModule
 } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
-import { UserRequest } from '../../../models/user';
+import { RegisterRequest } from '../../../models/user';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { RETURN_URL_PARAM, returnUrlParams, safeReturnUrl } from '../../../shared/navigation/return-url';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
+import {
+  USER_EMAIL_MAX_LENGTH,
+  USER_FIELD_LABELS,
+  USER_NAME_MAX_LENGTH,
+  USER_NAME_MIN_LENGTH,
+  USER_PASSWORD_MAX_LENGTH,
+  USER_PASSWORD_MIN_LENGTH,
+  emailValidators,
+  newPasswordValidators,
+  personNameValidators
+} from '../../../shared/validation/user-rules';
 
 @Component({
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
@@ -20,7 +32,24 @@ import { ModalService } from '../../../shared/modal/modal.service';
 export class Register implements OnInit {
   registerForm!: FormGroup;
 
+  readonly nameMinLength = USER_NAME_MIN_LENGTH;
+  readonly nameMaxLength = USER_NAME_MAX_LENGTH;
+  readonly emailMaxLength = USER_EMAIL_MAX_LENGTH;
+  readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
+  readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
+
   private modal = inject(ModalService);
+  private route = inject(ActivatedRoute);
+
+  /** Página que se quería visitar antes de registrarse, si la hay. */
+  private get returnUrl(): string | null {
+    return this.route.snapshot.queryParamMap.get(RETURN_URL_PARAM);
+  }
+
+  /** Para que el enlace a "Iniciá sesión" conserve la página de retorno. */
+  get loginQueryParams(): Record<string, string> {
+    return returnUrlParams(this.returnUrl);
+  }
 
   constructor(
     private fb: FormBuilder,
@@ -29,12 +58,13 @@ export class Register implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    // Mismas reglas que RegisterRequestDTO en el backend. El rol no se envía:
+    // el registro público siempre crea una cuenta de cliente.
     this.registerForm = this.fb.group({
-      name: ['', Validators.required],
-      lastName: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
-      role: ['ROLE_CUSTOMER', Validators.required]
+      name: ['', personNameValidators],
+      lastName: ['', personNameValidators],
+      email: ['', emailValidators],
+      password: ['', newPasswordValidators]
     });
   }
 
@@ -44,16 +74,31 @@ export class Register implements OnInit {
       return;
     }
 
-    const userData: UserRequest = this.registerForm.value;
+    const form = this.registerForm.value;
+
+    const userData: RegisterRequest = {
+      name: form.name.trim(),
+      lastName: form.lastName.trim(),
+      email: form.email.trim(),
+      password: form.password
+    };
 
     this.authService.register(userData).subscribe({
       next: async (usuario) => {
+        // AuthService.register ya dejó la sesión iniciada con el token que
+        // devuelve el backend.
         await this.modal.success(
           '¡Cuenta creada!',
           `Bienvenido/a ${usuario.name} ${usuario.lastName}. Ya podés comenzar a comprar con ${usuario.email}.`
         );
 
-        this.router.navigate(['/']);
+        if (this.authService.isLoggedIn()) {
+          this.router.navigateByUrl(safeReturnUrl(this.returnUrl));
+        } else {
+          // Si por algún motivo no llegó el token, se pide iniciar sesión
+          // conservando la página de retorno.
+          this.router.navigate(['/login'], { queryParams: this.loginQueryParams });
+        }
       },
       error: (e) => {
         console.error(e);
@@ -66,7 +111,11 @@ export class Register implements OnInit {
         } else if (e.status === 400) {
           this.modal.error(
             'Datos inválidos',
-            'Los datos ingresados no son válidos. Revisá el formulario e intentá nuevamente.'
+            apiErrorMessage(
+              e,
+              'Los datos ingresados no son válidos. Revisá el formulario e intentá nuevamente.',
+              USER_FIELD_LABELS
+            )
           );
         } else {
           this.modal.error(

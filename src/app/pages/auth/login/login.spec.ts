@@ -1,29 +1,130 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { AuthService } from '../../../services/auth.service';
+import { ModalService } from '../../../shared/modal/modal.service';
 import { Login } from './login';
 
-describe('Login', () => {
-  let component: Login;
-  let fixture: ComponentFixture<Login>;
+@Component({ template: '' })
+class BlankPage {}
 
-  beforeEach(async () => {
+const fakeToken = (roles: string[]) => {
+  const payload = { exp: Math.floor(Date.now() / 1000) + 3600, roles };
+
+  return `header.${btoa(JSON.stringify(payload))}.signature`;
+};
+
+describe('Login', () => {
+  const loginUrl = 'http://localhost:8081/api/auth/login';
+
+  let component: Login;
+  let element: HTMLElement;
+  let http: HttpTestingController;
+  let router: Router;
+  let modal: { error: ReturnType<typeof vi.fn> };
+
+  const configure = async (url = '/login') => {
+    localStorage.clear();
+    modal = { error: vi.fn() };
+
     await TestBed.configureTestingModule({
-      imports: [Login],
       providers: [
-        provideRouter([]),
+        provideRouter([
+          { path: 'login', component: Login },
+          { path: 'register', component: BlankPage },
+          { path: 'checkout', component: BlankPage },
+          { path: '', component: BlankPage }
+        ]),
         provideHttpClient(),
-        provideHttpClientTesting()
+        provideHttpClientTesting(),
+        { provide: ModalService, useValue: modal }
       ]
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Login);
-    component = fixture.componentInstance;
-    await fixture.whenStable();
+    const harness = await RouterTestingHarness.create(url);
+    component = harness.routeDebugElement!.componentInstance as Login;
+    element = harness.routeNativeElement as HTMLElement;
+    harness.detectChanges();
+
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigateByUrl');
+  };
+
+  const submit = (token: string) => {
+    component.loginForm.setValue({ username: 'ana@test.com', password: '12345678' });
+    component.onSubmit();
+    http.expectOne(loginUrl).flush({ token });
+  };
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
   });
 
-  it('should create', () => {
+  it('should create', async () => {
+    await configure();
+
     expect(component).toBeTruthy();
+  });
+
+  it('does not call the backend with a blank username', async () => {
+    await configure();
+    component.loginForm.setValue({ username: '   ', password: '12345678' });
+
+    component.onSubmit();
+
+    http.expectNone(loginUrl);
+  });
+
+  it('starts the session and goes to the home page by default', async () => {
+    await configure();
+
+    submit(fakeToken(['ROLE_CUSTOMER']));
+
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBe(true);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('goes back to the page the user wanted to visit', async () => {
+    await configure('/login?returnUrl=%2Fcheckout');
+
+    submit(fakeToken(['ROLE_CUSTOMER']));
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/checkout');
+  });
+
+  it('ignores a return url that points outside the application', async () => {
+    await configure('/login?returnUrl=https:%2F%2Fevil.example.com');
+
+    submit(fakeToken(['ROLE_CUSTOMER']));
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('keeps the return url in the link to the registration page', async () => {
+    await configure('/login?returnUrl=%2Fcheckout');
+
+    const link = Array.from(element.querySelectorAll('a'))
+      .find(anchor => anchor.textContent?.includes('Registrate')) as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe('/register?returnUrl=%2Fcheckout');
+  });
+
+  it('explains a 400 from the backend without blaming the server', async () => {
+    await configure();
+    component.loginForm.setValue({ username: 'ana@test.com', password: '12345678' });
+
+    component.onSubmit();
+    http.expectOne(loginUrl).flush({ username: 'Username is required' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(modal.error).toHaveBeenCalledWith(
+      'No pudimos iniciar sesión',
+      expect.stringContaining('Completá tu usuario y tu contraseña')
+    );
   });
 });

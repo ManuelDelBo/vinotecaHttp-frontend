@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { Address } from '../../../models/address';
 import { Cart as CartModel } from '../../../models/cart';
@@ -22,9 +22,13 @@ const cart: CartModel = {
       productName: 'Malbec Reserva',
       variantAttribute: '750 ml',
       quantity: 2,
-      unitPrice: 1500
+      unitPrice: 1500,
+      available: true,
+      availability: 'AVAILABLE',
+      availableStock: 10
     }
-  ]
+  ],
+  purchasable: true
 };
 
 const address: Address = {
@@ -132,6 +136,62 @@ describe('Checkout', () => {
       ['/orders', 'order-1'],
       expect.objectContaining({ queryParams: { created: '1' } })
     );
+  });
+
+  // ---------- CAR-01: el checkout no avanza con ítems no disponibles ----------
+
+  it('should not confirm the order while an item is unavailable', async () => {
+    const blockedCart: CartModel = {
+      ...cart,
+      purchasable: false,
+      cartItems: [
+        cart.cartItems[0],
+        {
+          id: 'item-2',
+          productVariantId: 'variant-2',
+          productName: 'Cabernet Roble',
+          variantAttribute: '750 ml',
+          quantity: 1,
+          unitPrice: 2000,
+          available: false,
+          availability: 'VARIANT_INACTIVE',
+          availableStock: 0
+        }
+      ]
+    };
+
+    await configure(blockedCart, [address]);
+    component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(component.canConfirm).toBe(false);
+    expect(element.querySelector('.unavailable-notice')?.textContent).toContain('Cabernet Roble');
+    expect((element.querySelector('.btn-confirm') as HTMLButtonElement).disabled).toBe(true);
+    expect(component.totalUnits).toBe(2);
+
+    component.confirm();
+
+    expect(orderService.checkout).not.toHaveBeenCalled();
+    expect(component.errorMessage).toContain('ya no se pueden comprar');
+  });
+
+  it('should show the backend reason and reload the cart when the order is rejected', async () => {
+    await configure(cart, []);
+    component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+    orderService.checkout.mockReturnValue(throwError(() => ({
+      status: 409,
+      error: 'No se puede finalizar la compra. "Malbec Reserva - 750 ml" no tiene stock disponible.'
+    })));
+    cartService.getCartOrNull.mockClear();
+
+    component.confirm();
+
+    expect(component.errorMessage).toContain('"Malbec Reserva - 750 ml" no tiene stock disponible');
+    expect(component.submitting).toBe(false);
+    // Vuelve a leer el carrito para marcar el producto afectado.
+    expect(cartService.getCartOrNull).toHaveBeenCalledTimes(1);
   });
 
   it('should send a pickup order without an address', async () => {

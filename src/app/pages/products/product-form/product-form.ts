@@ -17,6 +17,14 @@ import { ProductVariantService } from '../../../services/product-variant.service
 import { CategoryService } from '../../../services/category.service';
 import { BrandService } from '../../../services/brand.service';
 import { SupplierService } from '../../../services/supplier.service';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
+import {
+  PRODUCT_DESCRIPTION_MAX_LENGTH,
+  PRODUCT_FIELD_LABELS,
+  PRODUCT_NAME_MAX_LENGTH,
+  VARIANT_ATTRIBUTE_MAX_LENGTH,
+  validateVariantInput
+} from '../../../shared/validation/variant-rules';
 
 interface VariantForm {
   id?: string;
@@ -49,6 +57,9 @@ export class ProductForm implements OnInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
 
   readonly maxImages = 5;
+  readonly nameMaxLength = PRODUCT_NAME_MAX_LENGTH;
+  readonly descriptionMaxLength = PRODUCT_DESCRIPTION_MAX_LENGTH;
+  readonly attributeMaxLength = VARIANT_ATTRIBUTE_MAX_LENGTH;
 
   productId: string | null = null;
   isEditMode = false;
@@ -465,6 +476,16 @@ export class ProductForm implements OnInit, OnDestroy {
       return false;
     }
 
+    if (this.name.trim().length > PRODUCT_NAME_MAX_LENGTH) {
+      this.errorMessage = `El nombre no puede superar los ${PRODUCT_NAME_MAX_LENGTH} caracteres.`;
+      return false;
+    }
+
+    if (this.description.trim().length > PRODUCT_DESCRIPTION_MAX_LENGTH) {
+      this.errorMessage = `La descripción no puede superar los ${PRODUCT_DESCRIPTION_MAX_LENGTH} caracteres.`;
+      return false;
+    }
+
     if (!this.supplierId || !this.categoryId || !this.brandId) {
       this.errorMessage = 'Seleccioná un proveedor, una categoría y una marca.';
       return false;
@@ -481,40 +502,14 @@ export class ProductForm implements OnInit, OnDestroy {
       return false;
     }
 
-    for (const variant of activeVariants) {
-      if (!variant.attribute.trim()) {
-        this.errorMessage = 'Completá el atributo de todas las variantes activas.';
+    for (const [index, variant] of activeVariants.entries()) {
+      // Mismas reglas que ProductVariantRequestDTO en el backend.
+      const error = validateVariantInput(variant);
+
+      if (error) {
+        const label = variant.attribute.trim() || `Variante ${index + 1}`;
+        this.errorMessage = `${label}: ${error}`;
         return false;
-      }
-
-      if (variant.price === null || variant.price <= 0) {
-        this.errorMessage = 'El precio de cada variante debe ser mayor a cero.';
-        return false;
-      }
-
-      if (variant.stock === null || variant.stock < 0) {
-        this.errorMessage = 'El stock no puede ser negativo.';
-        return false;
-      }
-
-      const hasWholesalePrice = variant.wholesalePrice !== null;
-      const hasWholesaleMinQty = variant.wholesaleMinQty !== null;
-
-      if (hasWholesalePrice !== hasWholesaleMinQty) {
-        this.errorMessage = 'Para configurar el precio mayorista, completá también la cantidad mínima.';
-        return false;
-      }
-
-      if (hasWholesalePrice && hasWholesaleMinQty) {
-        if (variant.wholesalePrice! <= 0 || variant.wholesaleMinQty! < 1) {
-          this.errorMessage = 'El precio mayorista y la cantidad mínima deben ser válidos.';
-          return false;
-        }
-
-        if (variant.wholesalePrice! >= variant.price) {
-          this.errorMessage = 'El precio mayorista debe ser menor al precio regular.';
-          return false;
-        }
       }
     }
 
@@ -531,8 +526,8 @@ export class ProductForm implements OnInit, OnDestroy {
 
         this.persistImages(product.id, () => this.createVariants(product.id));
       },
-      error: () => {
-        this.errorMessage = 'No se pudo crear el producto.';
+      error: error => {
+        this.errorMessage = apiErrorMessage(error, 'No se pudo crear el producto.', PRODUCT_FIELD_LABELS);
         this.saving = false;
         this.cdr.markForCheck();
       }
@@ -544,8 +539,8 @@ export class ProductForm implements OnInit, OnDestroy {
       next: () => {
         this.persistImages(this.productId!, () => this.saveVariants(this.productId!));
       },
-      error: () => {
-        this.errorMessage = 'No se pudo actualizar el producto.';
+      error: error => {
+        this.errorMessage = apiErrorMessage(error, 'No se pudo actualizar el producto.', PRODUCT_FIELD_LABELS);
         this.saving = false;
         this.cdr.markForCheck();
       }

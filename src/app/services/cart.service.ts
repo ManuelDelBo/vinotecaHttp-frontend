@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
-import { Cart, CartItemRequest, CartRequest } from '../models/cart';
+import { Cart, CartItem, CartItemRequest, CartRequest } from '../models/cart';
 
 @Service()
 export class CartService {
@@ -14,19 +14,25 @@ export class CartService {
     cart$ = this.cartSubject.asObservable();
 
     private mapCart(cart: any): Cart {
+        const cartItems: CartItem[] = (cart.cartItems ?? []).map((item: any) => ({
+            id: item.externalId,
+            productVariantId: item.productVariantExternalId,
+            productName: item.productName,
+            variantAttribute: item.variantAttribute,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            available: item.available ?? true,
+            availability: item.availability ?? 'AVAILABLE',
+            availableStock: item.availableStock ?? 0
+        }));
+
         return {
             id: cart.externalId,
             userId: cart.userExternalId,
             lastUpdated: cart.lastUpdated,
             totalAmount: cart.totalAmount,
-            cartItems: (cart.cartItems ?? []).map((item: any) => ({
-                id: item.externalId,
-                productVariantId: item.productVariantExternalId,
-                productName: item.productName,
-                variantAttribute: item.variantAttribute,
-                quantity: item.quantity,
-                unitPrice: item.unitPrice
-            }))
+            cartItems,
+            purchasable: cart.purchasable ?? cartItems.length > 0
         };
     }
 
@@ -57,6 +63,19 @@ export class CartService {
         const request: CartRequest = { items };
 
         return this.http.post<any>(this.url, request).pipe(
+            map(cart => this.mapCart(cart)),
+            tap(cart => this.cartSubject.next(cart))
+        );
+    }
+
+    /**
+     * Agrega una variante al carrito, o suma unidades si ya estaba. El backend
+     * valida solo esa variante: el resto del carrito no influye.
+     */
+    addItem(productVariantId: string, quantity: number): Observable<Cart> {
+        const request: CartItemRequest = { productVariantId, quantity };
+
+        return this.http.post<any>(`${this.url}/items`, request).pipe(
             map(cart => this.mapCart(cart)),
             tap(cart => this.cartSubject.next(cart))
         );

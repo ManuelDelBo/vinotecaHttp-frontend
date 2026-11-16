@@ -15,6 +15,19 @@ export interface UserRequest {
     role: Role;
 }
 
+/** Registro público: sin rol, el backend siempre crea un cliente. */
+export interface RegisterRequest {
+    email: string;
+    name: string;
+    lastName: string;
+    password: string;
+}
+
+/** Respuesta del registro: los datos del usuario y el token de su sesión. */
+export interface RegisteredUser extends User {
+    token: string;
+}
+
 export interface UserProfileUpdate {
     name: string;
     lastName: string;

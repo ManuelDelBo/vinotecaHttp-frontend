@@ -26,6 +26,19 @@
 
             <div class="checkout-main">
 
+                <section class="card unavailable-notice" *ngIf="!canConfirm">
+                    <h2>Hay productos que no se pueden comprar</h2>
+                    <p>
+                        Quitá o ajustá estos productos en el carrito para poder confirmar el pedido:
+                    </p>
+                    <ul>
+                        <li *ngFor="let item of unavailableItems; trackBy: trackByVariant">
+                            {{ item.productName }} · {{ item.variantAttribute }}
+                        </li>
+                    </ul>
+                    <a class="btn-primary" routerLink="/cart">Volver al carrito</a>
+                </section>
+
                 <section class="card">
                     <h2>Método de entrega</h2>
 
@@ -80,13 +93,16 @@
                     <h2>Resumen del pedido</h2>
 
                     <div class="summary-items">
-                        <div class="summary-item" *ngFor="let item of cart.cartItems; trackBy: trackByVariant">
+                        <div class="summary-item" *ngFor="let item of cart.cartItems; trackBy: trackByVariant"
+                            [class.unavailable]="!item.available">
                             <div class="summary-info">
                                 <strong>{{ item.productName }}</strong>
                                 <span>{{ item.variantAttribute }}</span>
+                                <span class="unavailable-tag" *ngIf="!item.available">No disponible</span>
                             </div>
                             <div class="summary-qty">{{ item.quantity }} × $ {{ item.unitPrice | number:'1.2-2' }}</div>
-                            <div class="summary-subtotal">$ {{ lineTotal(item) | number:'1.2-2' }}</div>
+                            <div class="summary-subtotal" *ngIf="item.available">$ {{ lineTotal(item) | number:'1.2-2' }}</div>
+                            <div class="summary-subtotal" *ngIf="!item.available">No se cobra</div>
                         </div>
                     </div>
                 </section>
@@ -113,7 +129,7 @@
 
                 <p class="summary-note">El precio final lo calcula el backend al confirmar la compra.</p>
 
-                <button type="submit" class="btn-primary btn-confirm" [disabled]="submitting">
+                <button type="submit" class="btn-primary btn-confirm" [disabled]="submitting || !canConfirm">
                     {{ submitting ? 'Confirmando...' : 'Confirmar pedido' }}
                 </button>
 

@@ -1,11 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
-import { BrandService } from '../../../services/brand.service';
-import { CategoryService } from '../../../services/category.service';
+import { CatalogService } from '../../../services/catalog.service';
 import { ProductService } from '../../../services/product.service';
-import { SupplierService } from '../../../services/supplier.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { Product } from '../../../models/product';
 import { ProductList } from './product-list';
@@ -37,16 +35,29 @@ describe('ProductList', () => {
     activateProduct: ReturnType<typeof vi.fn>;
   };
   let router: { url: string; navigate: ReturnType<typeof vi.fn> };
+  let catalogService: {
+    getCategories: ReturnType<typeof vi.fn>;
+    getBrands: ReturnType<typeof vi.fn>;
+    getSuppliers: ReturnType<typeof vi.fn>;
+  };
 
   const configure = async (
     params: Record<string, string>,
-    products: Product[] = [makeProduct()]
+    products: Product[] = [makeProduct()],
+    catalogSuppliers?: ReturnType<typeof vi.fn>
   ) => {
     productService = {
       getProducts: vi.fn().mockReturnValue(of(products)),
       getInactiveProducts: vi.fn().mockReturnValue(of(products)),
       deleteProduct: vi.fn(),
       activateProduct: vi.fn()
+    };
+
+    // Catálogo público: las mismas opciones para visitantes y usuarios con sesión.
+    catalogService = {
+      getCategories: vi.fn().mockReturnValue(of([{ id: 'cat-1', name: 'Tintos' }])),
+      getBrands: vi.fn().mockReturnValue(of([{ id: 'brand-1', name: 'Marca Test' }])),
+      getSuppliers: catalogSuppliers ?? vi.fn().mockReturnValue(of([{ id: 'sup-1', name: 'Bodega Test' }]))
     };
 
     router = {
@@ -58,30 +69,7 @@ describe('ProductList', () => {
       imports: [ProductList],
       providers: [
         { provide: ProductService, useValue: productService },
-        {
-          provide: CategoryService,
-          useValue: {
-            getCategories: () => of([
-              { id: 'cat-1', name: 'Tintos', active: true }
-            ])
-          }
-        },
-        {
-          provide: BrandService,
-          useValue: {
-            getBrands: () => of([
-              { id: 'brand-1', name: 'Marca Test', active: true }
-            ])
-          }
-        },
-        {
-          provide: SupplierService,
-          useValue: {
-            getSuppliers: () => of([
-              { id: 'sup-1', name: 'Bodega Test', active: true }
-            ])
-          }
-        },
+        { provide: CatalogService, useValue: catalogService },
         { provide: ModalService, useValue: { confirm: vi.fn() } },
         { provide: Router, useValue: router },
         {
@@ -155,6 +143,33 @@ describe('ProductList', () => {
     expect(priceValues[0].textContent?.trim().length).toBeGreaterThan(0);
     expect(unavailable.length).toBe(1);
     expect(unavailable[0].textContent).toContain('Sin variantes disponibles');
+  });
+
+  it('should fill the filters from the public catalog', async () => {
+    await configure({});
+
+    expect(catalogService.getCategories).toHaveBeenCalled();
+    expect(catalogService.getBrands).toHaveBeenCalled();
+    expect(catalogService.getSuppliers).toHaveBeenCalled();
+
+    const options = (id: string) => Array.from(
+      fixture.nativeElement.querySelectorAll(`#${id} option`) as NodeListOf<HTMLOptionElement>
+    ).map(option => option.textContent?.trim());
+
+    expect(options('category')).toContain('Tintos');
+    expect(options('brand')).toContain('Marca Test');
+    expect(options('supplier')).toContain('Bodega Test');
+    expect(component.filtersError).toBe('');
+  });
+
+  it('should tell the user when a filter could not be loaded instead of hiding it', async () => {
+    await configure({}, [makeProduct()], vi.fn().mockReturnValue(throwError(() => ({ status: 500 }))));
+
+    expect(component.suppliers).toEqual([]);
+    expect(component.filtersError).toContain('No se pudieron cargar todos los filtros');
+    expect(fixture.nativeElement.textContent).toContain('No se pudieron cargar todos los filtros');
+    // El catálogo sigue funcionando.
+    expect(productService.getProducts).toHaveBeenCalled();
   });
 
   it('should sort products by minimum price without breaking null prices', async () => {
