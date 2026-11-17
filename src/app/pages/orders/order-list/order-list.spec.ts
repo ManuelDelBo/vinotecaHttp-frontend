@@ -15,6 +15,11 @@ const order: OrderSummary = {
   customerName: 'Ana Pérez'
 };
 
+// Modifica el pedido de ejemplo para que tenga vencimiento (ORD-03).
+const orderServiceExpiry = () => {
+  order.expiresAt = '2026-01-10T13:00:00Z';
+};
+
 describe('OrderList (customer filter)', () => {
   let fixture: ComponentFixture<OrderList>;
   let component: OrderList;
@@ -114,5 +119,14 @@ describe('OrderList (customer filter)', () => {
 
     expect(orderService.getAllOrders).toHaveBeenCalled();
     expect(component.hasUserFilter).toBe(false);
+  });
+
+  // ---------- ORD-03 ----------
+
+  it('shows until when a pending order can be paid', async () => {
+    orderServiceExpiry();
+    await configure({}, {});
+
+    expect(fixture.nativeElement.querySelector('.order-expiry')?.textContent).toContain('Pagala hasta el');
   });
 });

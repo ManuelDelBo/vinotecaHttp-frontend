@@ -34,6 +34,20 @@ export interface UserProfileUpdate {
     email: string;
 }
 
+/** Edición de un usuario por un administrador: sin contraseña. */
+export interface UserUpdateRequest {
+    name: string;
+    lastName: string;
+    email: string;
+    /** Solo para empleados y administradores; los clientes no cambian de rol. */
+    role?: Role;
+}
+
+export interface ChangePasswordRequest {
+    currentPassword: string;
+    newPassword: string;
+}
+
 export type Role =
     | 'ROLE_GUEST'
     | 'ROLE_CUSTOMER'

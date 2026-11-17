@@ -2,12 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map } from 'rxjs';
 import { Supplier } from '../models/supplier';
+import { API_URL } from '../config/api';
 
 @Service()
 export class SupplierService {
 
     private http: HttpClient = inject(HttpClient);
-    private url = 'http://localhost:8081/api/suppliers';
+    private url = `${API_URL}/api/suppliers`;
 
     getSuppliers() {
         return this.http.get<any[]>(this.url).pipe(

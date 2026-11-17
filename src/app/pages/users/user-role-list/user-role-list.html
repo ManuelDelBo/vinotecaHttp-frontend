@@ -60,6 +60,10 @@
                                 </a>
                             }
 
+                            <a [routerLink]="['/management/users', user.id, 'edit']">
+                                Editar
+                            </a>
+
                             <button type="button" (click)="deleteUser(user)">
                                 Deshabilitar
                             </button>

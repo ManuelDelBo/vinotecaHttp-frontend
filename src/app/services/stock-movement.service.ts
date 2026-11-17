@@ -3,12 +3,13 @@ import { inject, Service } from '@angular/core';
 import { map } from 'rxjs';
 
 import { StockMovement } from '../models/stock-movement';
+import { API_URL } from '../config/api';
 
 @Service()
 export class StockMovementService {
 
     private http: HttpClient = inject(HttpClient);
-    private url = 'http://localhost:8081/api/stock-movements';
+    private url = `${API_URL}/api/stock-movements`;
 
     private mapMovement(movement: any): StockMovement {
         return {

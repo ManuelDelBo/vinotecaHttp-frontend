@@ -2,12 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Address, AddressRequest } from '../models/address';
+import { API_URL } from '../config/api';
 
 @Service()
 export class AddressService {
 
     private http = inject(HttpClient);
-    private url = 'http://localhost:8081/api/addresses';
+    private url = `${API_URL}/api/addresses`;
 
     getAddressesByUser(userExternalId: string): Observable<Address[]> {
         return this.http.get<Address[]>(`${this.url}/user/${userExternalId}`);

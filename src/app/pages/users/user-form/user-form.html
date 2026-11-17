@@ -3,7 +3,13 @@
     <form #userForm="ngForm" (ngSubmit)="saveUser(userForm)">
 
         <h1>{{ title }}</h1>
-        <p>Completá los datos para registrar un nuevo usuario.</p>
+        <p>
+            {{ editMode
+                ? (isCustomer
+                    ? 'Podés corregir el nombre, el apellido y el email del cliente. La contraseña no se puede modificar.'
+                    : 'Podés actualizar los datos y el rol. La contraseña no se modifica desde acá.')
+                : 'Completá los datos para registrar un nuevo usuario.' }}
+        </p>
 
         <!-- Error del backend -->
         @if (errorMessage) {
@@ -22,7 +28,6 @@
             required
             [minlength]="nameMinLength"
             [maxlength]="nameMaxLength"
-            pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]+$"
         />
 
         @if (name.invalid && name.touched) {
@@ -31,8 +36,6 @@
                     El nombre es obligatorio.
                 } @else if (name.errors?.['minlength']) {
                     Debe tener al menos {{ nameMinLength }} caracteres.
-                } @else if (name.errors?.['pattern']) {
-                    Ingresá un nombre válido.
                 }
             </small>
         }
@@ -49,7 +52,6 @@
             required
             [minlength]="nameMinLength"
             [maxlength]="nameMaxLength"
-            pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]+$"
         />
 
         @if (lastName.invalid && lastName.touched) {
@@ -58,8 +60,6 @@
                     El apellido es obligatorio.
                 } @else if (lastName.errors?.['minlength']) {
                     Debe tener al menos {{ nameMinLength }} caracteres.
-                } @else if (lastName.errors?.['pattern']) {
-                    Ingresá un apellido válido.
                 }
             </small>
         }
@@ -89,6 +89,18 @@
             </small>
         }
 
+        @if (editMode && !isCustomer) {
+            <label for="role">Rol</label>
+            <select id="role" name="role" [(ngModel)]="user.role" [disabled]="isSelf">
+                <option value="ROLE_ADMIN">Administrador</option>
+                <option value="ROLE_EMPLOYEE">Empleado</option>
+            </select>
+            @if (isSelf) {
+                <small class="hint">No podés modificar tu propio rol.</small>
+            }
+        }
+
+        @if (!editMode) {
         <!-- Contraseña -->
         <label for="password">Contraseña</label>
         <input
@@ -112,10 +124,13 @@
                 }
             </small>
         }
+        }
 
         <div id="acciones-formulario">
             <button type="button" (click)="cancel()">Cancelar</button>
-            <button type="submit">Crear usuario</button>
+            <button type="submit" [disabled]="saving || loadError">
+                {{ editMode ? 'Guardar cambios' : 'Crear usuario' }}
+            </button>
         </div>
 
     </form>

@@ -261,3 +261,16 @@
   font-size: 13px;
   line-height: 1.4;
 }
+
+.login-form .intro {
+  margin: 0 0 24px;
+  text-align: left;
+}
+
+.login-form .submit-error {
+  margin-top: 0;
+}
+
+.login-form .forgot-link {
+  margin-top: 18px;
+}

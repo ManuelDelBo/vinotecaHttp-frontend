@@ -211,10 +211,14 @@ export class ProductList implements OnInit {
         this.cdr.markForCheck();
     }
 
-    loadProducts(): void {
+    /** @param keepMessages conserva el aviso de la acción recién hecha. */
+    loadProducts(keepMessages = false): void {
         this.loading = true;
-        this.errorMessage = '';
-        this.successMessage = '';
+
+        if (!keepMessages) {
+            this.errorMessage = '';
+            this.successMessage = '';
+        }
 
         const filters = {
             name: this.searchName.trim() || undefined,
@@ -335,7 +339,7 @@ export class ProductList implements OnInit {
                     ? `Producto deshabilitado. También se deshabilitaron ${variantsCount} variante(s).`
                     : 'Producto deshabilitado correctamente.';
 
-                this.loadProducts();
+                this.loadProducts(true);
             },
             error: error => {
                 console.error('Error disabling product:', error);
@@ -362,7 +366,7 @@ export class ProductList implements OnInit {
                 this.successMessage = activateVariants
                     ? 'Producto y variantes activados correctamente.'
                     : 'Producto activado correctamente. Sus variantes inactivas siguen así hasta que las reactives.';
-                this.loadProducts();
+                this.loadProducts(true);
             },
             error: error => {
                 console.error('Error activating product:', error);

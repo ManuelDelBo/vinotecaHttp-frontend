@@ -3,12 +3,13 @@ import { inject, Service } from '@angular/core';
 import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
 import { Cart, CartItem, CartItemRequest, CartRequest } from '../models/cart';
+import { API_URL } from '../config/api';
 
 @Service()
 export class CartService {
 
     private http: HttpClient = inject(HttpClient);
-    private url = 'http://localhost:8081/api/carts';
+    private url = `${API_URL}/api/carts`;
 
     private cartSubject = new BehaviorSubject<Cart | null>(null);
     cart$ = this.cartSubject.asObservable();

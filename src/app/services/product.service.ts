@@ -2,13 +2,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map } from 'rxjs';
 
-import { Product, ProductRequest, ProductDeleteResponse } from '../models/product';
+import { NewVariantRequest, Product, ProductRequest, ProductDeleteResponse } from '../models/product';
+import { API_URL } from '../config/api';
 
 @Service()
 export class ProductService {
 
     private http: HttpClient = inject(HttpClient);
-    private apiUrl = 'http://localhost:8081';
+    private apiUrl = API_URL;
     private url = `${this.apiUrl}/api/products`;
     private catalogUrl = `${this.apiUrl}/api/catalog/products`;
 
@@ -96,6 +97,16 @@ export class ProductService {
 
     createProduct(product: ProductRequest) {
         return this.http.post<any>(this.url, product).pipe(
+            map(response => this.mapProduct(response))
+        );
+    }
+
+    /**
+     * Crea el producto y sus variantes en una sola operación: si algo falla,
+     * no se crea nada y el alta se puede reintentar tal cual.
+     */
+    createProductWithVariants(product: ProductRequest, variants: NewVariantRequest[]) {
+        return this.http.post<any>(`${this.url}/with-variants`, { product, variants }).pipe(
             map(response => this.mapProduct(response))
         );
     }

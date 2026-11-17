@@ -22,6 +22,12 @@
 
         <button type="submit">Ingresar</button>
 
+        @if (passwordRecoveryEnabled) {
+        <p class="forgot-link">
+            <a routerLink="/forgot-password">¿Olvidaste tu contraseña?</a>
+        </p>
+        }
+
         <p>
             ¿No tenés cuenta?
             <a routerLink="/register" [queryParams]="registerQueryParams">Registrate</a>

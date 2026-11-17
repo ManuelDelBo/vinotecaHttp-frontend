@@ -582,8 +582,10 @@ export class StockMovementList implements OnInit {
     }
 
     private extractError(error: any, fallback: string): string {
+        // Ante un 403 el interceptor ya muestra el aviso general de permisos:
+        // repetirlo en la página generaba un doble aviso.
         if (error?.status === 403) {
-            return 'No tenés permisos para realizar esta operación.';
+            return '';
         }
 
         const backendError = error?.error;

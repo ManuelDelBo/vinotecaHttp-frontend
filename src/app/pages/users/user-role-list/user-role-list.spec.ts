@@ -93,4 +93,20 @@ describe('UserRoleList', () => {
 
     expect(userService.deleteUser).not.toHaveBeenCalled();
   });
+
+  // ---------- INT-04 / USR-01 ----------
+
+  it('keeps the success message after reloading the list', async () => {
+    await component.deleteUser(admin);
+    fixture.detectChanges();
+
+    expect(component.mensaje()).toBe('Usuario deshabilitado correctamente.');
+  });
+
+  it('offers an edit link for every listed user', () => {
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector('a[href="/management/users/user-1/edit"]');
+    expect(link).not.toBeNull();
+  });
 });

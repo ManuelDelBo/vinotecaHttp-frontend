@@ -162,4 +162,12 @@ describe('Login', () => {
       expect.stringContaining('Completá tu usuario y tu contraseña')
     );
   });
+
+  it('hides the password recovery link until emails can really be sent', async () => {
+    await configure();
+
+    expect(component.passwordRecoveryEnabled).toBe(false);
+    expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
+    expect(element.textContent).not.toContain('Olvidaste tu contraseña');
+  });
 });

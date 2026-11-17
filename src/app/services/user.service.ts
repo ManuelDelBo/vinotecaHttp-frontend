@@ -1,13 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { User, UserProfileUpdate, UserRequest } from '../models/user';
+import { ChangePasswordRequest, User, UserProfileUpdate, UserRequest, UserUpdateRequest } from '../models/user';
+import { API_URL } from '../config/api';
 
 @Service()
 export class UserService {
 
     private http = inject(HttpClient);
-    private url = 'http://localhost:8081/api/users';
+    private url = `${API_URL}/api/users`;
 
     getUsers(): Observable<User[]> {
         return this.http.get<User[]>(this.url).pipe(
@@ -56,6 +57,20 @@ export class UserService {
 
     createUser(user: UserRequest): Observable<User> {
         return this.http.post<User>(this.url, user);
+    }
+
+    updateUser(id: string, user: UserUpdateRequest): Observable<User> {
+        return this.http.put<any>(`${this.url}/${id}`, user).pipe(
+            map(updated => ({
+                ...updated,
+                id: updated.externalId ?? updated.id
+            }))
+        );
+    }
+
+    /** Cambio de contraseña del usuario con sesión iniciada. */
+    changeMyPassword(request: ChangePasswordRequest): Observable<void> {
+        return this.http.put<void>(`${this.url}/me/password`, request);
     }
 
     deleteUser(id: string): Observable<void> {

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { AddressService } from '../../services/address.service';
 import { AuthService } from '../../services/auth.service';
@@ -165,5 +165,66 @@ describe('Profile (CUSTOMER self edition)', () => {
 
     expect(userService.updateMyProfile).not.toHaveBeenCalled();
     expect(component.profileFormError()).toContain('Revisá los datos');
+  });
+
+  // ---------- USR-03 ----------
+
+  describe('password change', () => {
+    const fill = (current: string, next: string, confirm: string) => {
+      component.passwordForm.setValue({
+        currentPassword: current,
+        newPassword: next,
+        confirmPassword: confirm
+      });
+    };
+
+    it('is available to employees too', async () => {
+      await configure(employee);
+
+      expect(fixture.nativeElement.querySelector('.password-card')).not.toBeNull();
+    });
+
+    it('does not send mismatching or short passwords', async () => {
+      await configure(customer);
+      (userService as any).changeMyPassword = vi.fn().mockReturnValue(of(void 0));
+      component.startPasswordChange();
+
+      fill('vieja-clave-1', 'clave-segura-1', 'otra-clave-2');
+      component.savePassword();
+      fill('vieja-clave-1', 'corta', 'corta');
+      component.savePassword();
+
+      expect((userService as any).changeMyPassword).not.toHaveBeenCalled();
+    });
+
+    it('changes the password and confirms it', async () => {
+      await configure(customer);
+      (userService as any).changeMyPassword = vi.fn().mockReturnValue(of(void 0));
+      component.startPasswordChange();
+
+      fill('vieja-clave-1', 'clave-segura-1', 'clave-segura-1');
+      component.savePassword();
+
+      expect((userService as any).changeMyPassword).toHaveBeenCalledWith({
+        currentPassword: 'vieja-clave-1',
+        newPassword: 'clave-segura-1'
+      });
+      expect(component.passwordSuccess()).toBe('Contraseña actualizada correctamente.');
+      expect(component.showPasswordForm()).toBe(false);
+    });
+
+    it('shows the backend reason when the current password is wrong', async () => {
+      await configure(customer);
+      (userService as any).changeMyPassword = vi.fn().mockReturnValue(
+        throwError(() => ({ status: 409, error: 'La contraseña actual no es correcta.' }))
+      );
+      component.startPasswordChange();
+
+      fill('mala', 'clave-segura-1', 'clave-segura-1');
+      component.savePassword();
+
+      expect(component.passwordError()).toBe('La contraseña actual no es correcta.');
+      expect(component.showPasswordForm()).toBe(true);
+    });
   });
 });

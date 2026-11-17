@@ -4,6 +4,7 @@ import { map, Observable } from 'rxjs';
 
 import { CheckoutRequest, Order, OrderSummary } from '../models/order';
 import { OrderItem } from '../models/order-item';
+import { API_URL } from '../config/api';
 
 export interface CheckoutOutcome {
     order: Order;
@@ -14,8 +15,8 @@ export interface CheckoutOutcome {
 export class OrderService {
 
     private http = inject(HttpClient);
-    private url = 'http://localhost:8081/api/orders';
-    private checkoutUrl = 'http://localhost:8081/api/carts/checkout';
+    private url = `${API_URL}/api/orders`;
+    private checkoutUrl = `${API_URL}/api/carts/checkout`;
 
     private mapItem(item: any): OrderItem {
         return {
@@ -63,7 +64,8 @@ export class OrderService {
             total: order.total,
             status: order.status,
             createdAt: order.createdAt,
-            customerName: order.customerName ?? null
+            customerName: order.customerName ?? null,
+            expiresAt: order.expiresAt ?? null
         };
     }
 

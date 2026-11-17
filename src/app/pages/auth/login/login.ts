@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { PASSWORD_RECOVERY_ENABLED } from '../../../config/features';
 import { AuthService } from '../../../services/auth.service';
 import { SESSION_EXPIRED_PARAM } from '../../../interceptors/auth-interceptor';
 import { ModalService } from '../../../shared/modal/modal.service';
@@ -17,6 +18,9 @@ import { notBlank } from '../../../shared/validation/user-rules';
 })
 export class Login implements OnInit {
   loginForm!: FormGroup
+
+  /** El enlace de recuperación se oculta hasta que exista el envío de correos. */
+  readonly passwordRecoveryEnabled = PASSWORD_RECOVERY_ENABLED;
 
   private modal = inject(ModalService);
   private route = inject(ActivatedRoute);

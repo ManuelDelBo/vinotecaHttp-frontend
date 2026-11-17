@@ -7,8 +7,9 @@ import { AuthService } from '../services/auth.service';
 import { CartService } from '../services/cart.service';
 import { ModalService } from '../shared/modal/modal.service';
 import { returnUrlParams } from '../shared/navigation/return-url';
+import { API_URL } from '../config/api';
 
-const API_URL = 'http://localhost:8081';
+
 const TOKEN_KEY = 'token';
 
 /** Parámetro con el que el login sabe que debe avisar que la sesión terminó. */

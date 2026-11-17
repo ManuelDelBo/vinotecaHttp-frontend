@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { AuthRequest, AuthResponse } from '../models/auth';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { RegisterRequest, RegisteredUser } from '../models/user';
+import { API_URL } from '../config/api';
 
 interface TokenPayload {
     exp?: number;
@@ -16,7 +17,7 @@ export class AuthService {
     private static readonly TOKEN_KEY = 'token';
 
     private http = inject(HttpClient);
-    private apiUrl = 'http://localhost:8081/api/auth';
+    private apiUrl = `${API_URL}/api/auth`;
 
     private loggedInSubject = new BehaviorSubject<boolean>(false);
 
@@ -61,6 +62,25 @@ export class AuthService {
                     this.startSession(response.token);
                 }
             })
+        );
+    }
+
+    /**
+     * Pide el enlace de recuperación. La respuesta es la misma exista o no el
+     * email, así que no sirve para averiguar qué cuentas están registradas.
+     */
+    forgotPassword(email: string): Observable<string> {
+        return this.http.post(
+            `${this.apiUrl}/forgot-password`,
+            { email },
+            { responseType: 'text' }
+        );
+    }
+
+    resetPassword(token: string, newPassword: string): Observable<void> {
+        return this.http.post<void>(
+            `${this.apiUrl}/reset-password`,
+            { token, newPassword }
         );
     }
 

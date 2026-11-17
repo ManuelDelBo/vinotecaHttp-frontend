@@ -46,8 +46,11 @@ export class UserRoleList implements OnInit {
         }
     }
 
-    loadUsers(): void {
-        this.mensaje.set('');
+    /** @param keepMessage conserva el aviso de la acción recién hecha. */
+    loadUsers(keepMessage = false): void {
+        if (!keepMessage) {
+            this.mensaje.set('');
+        }
 
         const request = this.showingInactive()
             ? this.userService.getInactiveUsers()
@@ -86,7 +89,7 @@ export class UserRoleList implements OnInit {
         this.userService.deleteUser(user.id).subscribe({
             next: () => {
                 this.mensaje.set('Usuario deshabilitado correctamente.');
-                this.loadUsers();
+                this.loadUsers(true);
             },
             error: error => {
                 // El backend explica el motivo (por ejemplo, que no se puede
@@ -112,7 +115,7 @@ export class UserRoleList implements OnInit {
         this.userService.activateUser(user.id).subscribe({
             next: () => {
                 this.mensaje.set('Usuario reactivado correctamente.');
-                this.loadUsers();
+                this.loadUsers(true);
             },
             error: () => {
                 this.mensaje.set('No se pudo reactivar el usuario.');

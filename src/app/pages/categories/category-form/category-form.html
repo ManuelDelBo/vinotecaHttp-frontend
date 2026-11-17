@@ -19,6 +19,10 @@
             required
         />
 
+        @if (errorMessage) {
+            <p class="form-error" role="alert">{{ errorMessage }}</p>
+        }
+
         <div id="acciones-formulario">
             <button type="button" (click)="cancel()">Cancelar</button>
             <button type="submit">{{ editMode ? 'Guardar cambios' : 'Crear categoría' }}</button>

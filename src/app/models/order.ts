@@ -53,6 +53,8 @@ export interface OrderSummary {
     status: OrderStatus;
     createdAt: string;
     customerName?: string | null;
+    /** Hasta cuándo se puede pagar un pedido pendiente. */
+    expiresAt?: string | null;
 }
 
 export interface CheckoutRequest {

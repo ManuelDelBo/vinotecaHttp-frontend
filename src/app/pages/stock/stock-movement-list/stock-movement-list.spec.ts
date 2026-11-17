@@ -106,4 +106,11 @@ describe('StockMovementList', () => {
     expect(component.movementSignedQuantity(movement('ADJUSTMENT', -2, -2))).toBe(-2);
     expect(component.movementSignedQuantity(movement('CANCELLATION', 3, 3))).toBe(3);
   });
+
+  it('does not repeat the global permission notice inline on a 403', () => {
+    const extractError = (component as any).extractError.bind(component);
+
+    expect(extractError({ status: 403 }, 'No se pudo cargar el stock.')).toBe('');
+    expect(extractError({ status: 500 }, 'No se pudo cargar el stock.')).toBe('No se pudo cargar el stock.');
+  });
 });

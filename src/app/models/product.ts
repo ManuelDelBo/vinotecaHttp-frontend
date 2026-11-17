@@ -35,6 +35,15 @@ export interface ProductRequest {
     brandId: string;
 }
 
+/** Variante que se crea junto con su producto (todavía no existe su id). */
+export interface NewVariantRequest {
+    attribute: string;
+    price: number;
+    stock: number;
+    wholesalePrice: number | null;
+    wholesaleMinQty: number | null;
+}
+
 export interface ProductDeleteResponse {
     productId: string;
     productName: string;
