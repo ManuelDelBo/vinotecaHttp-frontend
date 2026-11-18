@@ -1,0 +1,111 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+
+import { BrandService } from '../../../services/brand.service';
+import { ModalService } from '../../../shared/modal/modal.service';
+import { BrandList } from './brand-list';
+
+const item = (id: string) => ({ id, name: 'Item ' + id, contact: 'c', active: true });
+
+describe('BrandList', () => {
+  let fixture: ComponentFixture<BrandList>;
+  let component: any;
+  let service: Record<string, ReturnType<typeof vi.fn>>;
+  let modal: { confirm: ReturnType<typeof vi.fn> };
+
+  beforeEach(async () => {
+    service = {
+      getBrands: vi.fn().mockReturnValue(of([item('1'), item('2')])),
+      getInactiveBrands: vi.fn().mockReturnValue(of([item('9')])),
+      getRelatedProductCount: vi.fn().mockReturnValue(of({ count: 0 })),
+      deleteBrand: vi.fn().mockReturnValue(of(void 0)),
+      activateBrand: vi.fn().mockReturnValue(of(void 0))
+    };
+    modal = { confirm: vi.fn().mockResolvedValue(true) };
+
+    await TestBed.configureTestingModule({
+      imports: [BrandList],
+      providers: [
+        provideRouter([]),
+        { provide: BrandService, useValue: service },
+        { provide: ModalService, useValue: modal }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(BrandList);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('loads the active items', () => {
+    expect(component.brands().length).toBe(2);
+  });
+
+  it('deletes an item without products after the confirmation, and keeps the success message', async () => {
+    component.requestDelete(item('1'));
+    await fixture.whenStable();
+
+    expect(modal.confirm).toHaveBeenCalled();
+    expect(service['deleteBrand']).toHaveBeenCalledWith('1');
+    expect(component.mensaje()).toContain('eliminad');
+    // La lista se recargo y el aviso sigue visible.
+    expect(service['getBrands']).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing when the confirmation is cancelled', async () => {
+    modal.confirm.mockResolvedValue(false);
+
+    component.requestDelete(item('1'));
+    await fixture.whenStable();
+
+    expect(service['deleteBrand']).not.toHaveBeenCalled();
+  });
+
+  it('asks for a cascade confirmation when the item has products', async () => {
+    service['getRelatedProductCount'].mockReturnValue(of({ count: 3 }));
+
+    component.requestDelete(item('1'));
+    await fixture.whenStable();
+
+    expect(modal.confirm).not.toHaveBeenCalled();
+    expect(component.pendingDeletion()).toEqual({ id: '1', name: 'Item 1', count: 3 });
+    expect(service['deleteBrand']).not.toHaveBeenCalled();
+
+    component.confirmCascadeDelete();
+
+    expect(service['deleteBrand']).toHaveBeenCalledWith('1');
+    expect(component.mensaje()).toContain('desactivaron');
+    expect(component.pendingDeletion()).toBeNull();
+  });
+
+  it('shows the reason given by the backend when the deletion fails', async () => {
+    service['deleteBrand'].mockReturnValue(throwError(() => ({ status: 409, error: 'No se puede eliminar.' })));
+
+    component.requestDelete(item('1'));
+    await fixture.whenStable();
+
+    expect(component.mensaje()).toBe('No se puede eliminar.');
+  });
+
+  it('reports a failure checking the related products', () => {
+    service['getRelatedProductCount'].mockReturnValue(throwError(() => ({ status: 500 })));
+
+    component.requestDelete(item('1'));
+
+    expect(component.mensaje()).toContain('No se pudo verificar');
+    expect(component.checkingDeletion()).toBe(false);
+  });
+
+  it('shows the inactive items and reactivates one', async () => {
+    component.toggleInactiveBrands();
+    expect(component.mostrarInactivas()).toBe(true);
+    expect(component.inactiveBrands().length).toBe(1);
+
+    await component.activateBrand('9');
+
+    expect(service['activateBrand']).toHaveBeenCalledWith('9');
+    expect(component.mensaje()).toContain('activad');
+  });
+});
