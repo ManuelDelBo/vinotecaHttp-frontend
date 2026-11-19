@@ -14,6 +14,7 @@ import { ProductVariantService } from '../../../services/product-variant.service
 import { CartService } from '../../../services/cart.service';
 import { AuthService } from '../../../services/auth.service';
 import { CatalogService } from '../../../services/catalog.service';
+import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
 import {
@@ -54,6 +55,7 @@ export class ProductDetail implements OnInit {
   private variantService = inject(ProductVariantService);
   private cartService = inject(CartService);
   private catalogService = inject(CatalogService);
+  private modal = inject(ModalService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
 
@@ -540,24 +542,38 @@ export class ProductDetail implements OnInit {
     this.cdr.markForCheck();
   }
 
-  private confirmActivateProduct(): void {
+  private async confirmActivateProduct(): Promise<void> {
     if (!this.product || this.product.active || this.activatingProduct) {
       return;
     }
+
+    // Las variantes no se reactivan solas: si hay inactivas, se pregunta
+    // explícitamente, indicando cuántas son.
+    const inactiveCount = this.inactiveVariants.length;
+    const activateVariants = inactiveCount > 0 && await this.modal.confirm({
+      title: 'Reactivar variantes',
+      message: `Este producto tiene ${inactiveCount} variante(s) inactiva(s). ¿Querés reactivarlas también?`,
+      detail: 'Si elegís "Solo el producto", no se podrá comprar hasta que reactives alguna variante.',
+      confirmLabel: `Reactivar ${inactiveCount} variante(s)`,
+      cancelLabel: 'Solo el producto',
+      variant: 'confirm'
+    });
 
     this.activatingProduct = true;
     this.errorMessage = '';
     this.successMessage = '';
     this.cdr.markForCheck();
 
-    this.productService.activateProduct(this.product.id).subscribe({
+    this.productService.activateProduct(this.product.id, activateVariants).subscribe({
       next: () => {
         if (this.product) {
           this.product.active = true;
         }
 
         this.activatingProduct = false;
-        this.successMessage = 'Producto activado correctamente. Las variantes continúan inactivas hasta reactivarlas.';
+        this.successMessage = activateVariants
+          ? 'Producto y variantes activados correctamente.'
+          : 'Producto activado correctamente. Las variantes continúan inactivas hasta reactivarlas.';
         this.loadVariants(this.product!.id);
         this.cdr.markForCheck();
       },
@@ -812,7 +828,10 @@ export class ProductDetail implements OnInit {
       case 'delete-product':
         return 'Si continuás, también se desactivarán todas las variantes activas del producto.';
       case 'delete-variant':
-        return 'Si continuás, la variante quedará deshabilitada (eliminación lógica).';
+        // Se permite deshabilitar la última variante activa, avisando la consecuencia.
+        return this.activeVariants.length === 1
+          ? 'Es la última variante activa: si continuás, el producto deja de mostrarse en el catálogo hasta que reactives alguna variante.'
+          : 'Si continuás, la variante quedará deshabilitada (eliminación lógica).';
       default:
         return '';
     }

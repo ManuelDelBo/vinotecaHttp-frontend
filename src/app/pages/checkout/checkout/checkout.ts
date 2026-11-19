@@ -43,6 +43,8 @@ export class Checkout implements OnInit {
 
   errorMessage = '';
   showAddressError = false;
+  /** El backend rechazó el pedido por el máximo de órdenes pendientes. */
+  pendingLimitReached = false;
 
   ngOnInit(): void {
     this.form.get('deliveryType')?.valueChanges.subscribe(() => {
@@ -150,6 +152,7 @@ export class Checkout implements OnInit {
 
     this.errorMessage = '';
     this.showAddressError = false;
+    this.pendingLimitReached = false;
 
     if (!this.cart || this.cart.cartItems.length === 0) {
       this.errorMessage = 'No hay productos para confirmar.';
@@ -201,6 +204,11 @@ export class Checkout implements OnInit {
           if (backendMessage.toLowerCase().includes('idempotency-key')) {
             this.discardIdempotencyKey(request);
             this.errorMessage = 'La operación cambió respecto del intento anterior. Volvé a confirmar el pedido.';
+          } else if (backendMessage.includes('pendientes de pago')) {
+            // Máximo de órdenes pendientes: el carrito no se toca y se
+            // ofrece ir a pagar o cancelar alguna de las anteriores.
+            this.errorMessage = backendMessage;
+            this.pendingLimitReached = true;
           } else {
             this.errorMessage = backendMessage || 'No se pudo confirmar el pedido. Revisá el carrito y volvé a intentarlo.';
             // Algo cambió desde que se cargó la página (stock o disponibilidad):

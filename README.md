@@ -1,59 +1,65 @@
-# VinotecaApi
+# Vinoteca (frontend)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.4.
+Aplicación web de la vinoteca, hecha con [Angular](https://angular.dev) 22 y probada con [Vitest](https://vitest.dev/). Consume la API del repositorio `corralon-api-utn`.
 
-## Development server
+> Guía completa de instalación, configuración, ejecución y pruebas (backend y frontend): `docs/guia-final.md` en el repositorio del backend.
 
-To start a local development server, run:
+## Qué incluye
 
-```bash
-ng serve
-```
+- Catálogo público con filtros y disponibilidad («Sin stock»), detalle de producto con variantes.
+- Carrito, checkout (envío o retiro), pedidos con fecha límite de pago, pago simulado y cancelación.
+- Perfil: datos personales, direcciones y cambio de contraseña.
+- Gestión interna según permisos: productos con variantes e imágenes, categorías, marcas, proveedores, stock, usuarios y pedidos.
+- Registro, ingreso y cierre de sesión por vencimiento del token.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Pendiente (etapa de notificaciones y ofertas): recuperación de contraseña por email, notificaciones y ofertas. Las pantallas de recuperación existen pero su enlace está oculto (`src/app/config/features.ts`).
 
-## Code scaffolding
+## Requisitos
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Node.js y npm compatibles con Angular 22 y el backend en `http://localhost:8081`.
 
 ```bash
-ng generate --help
+npm install
 ```
 
-## Building
+## Configuración
 
-To build the project run:
+La URL del backend está en `src/environments/`:
+
+| Archivo | Uso |
+|---|---|
+| `environment.ts` | Desarrollo (`apiUrl: 'http://localhost:8081'`) |
+| `environment.production.ts` | Build de producción: **cambiar `apiUrl` por la URL pública del backend antes de desplegar** |
+
+El backend debe permitir el origen del frontend en `APP_CORS_ALLOWED_ORIGINS` (por defecto `http://localhost:4200`).
+
+## Ejecución
 
 ```bash
-ng build
+npx ng serve          # http://localhost:4200
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Pruebas y build
 
 ```bash
-ng test
+npx ng test --watch=false     # Vitest
+npx ng build                  # build de producción en dist/
 ```
 
-## Running end-to-end tests
+El build avisa que el bundle inicial supera el presupuesto de 500 kB (límite de error: 1 MB). Es una advertencia conocida.
 
-For end-to-end (e2e) testing, run:
+## Estructura
 
-```bash
-ng e2e
+```
+src/app/
+├── config/        # api.ts (URL del backend), features.ts (banderas)
+├── guards/        # auth, cliente, gestión, administrador, solo invitados
+├── interceptors/  # token, vencimiento de sesión (401) y aviso de permisos (403)
+├── models/        # Tipos de la API
+├── pages/         # Pantallas por área (auth, products, cart, orders, users, ...)
+├── services/      # Acceso a la API
+└── shared/        # Header, modales, validaciones compartidas con el backend
+src/environments/  # Configuración por entorno
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Las pantallas vacías (`dashboard`, notificaciones, ofertas, `stock-movement-form`, `user-detail`) se conservan sin ruta para futuras etapas.

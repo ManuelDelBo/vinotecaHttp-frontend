@@ -1,0 +1,123 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+
+import { Order } from '../../../models/order';
+import { AuthService } from '../../../services/auth.service';
+import { OrderService } from '../../../services/order.service';
+import { PaymentService } from '../../../services/payment.service';
+import { ProductVariantService } from '../../../services/product-variant.service';
+import { ModalService } from '../../../shared/modal/modal.service';
+import { OrderDetail } from './order-detail';
+
+const baseOrder: Order = {
+  id: 'abcdef12-0000-0000-0000-000000000000',
+  userId: 'user-1',
+  addressId: null,
+  total: 3000,
+  createdAt: '2026-01-10T12:00:00',
+  status: 'PENDING_PAYMENT',
+  deliveryType: 'DELIVERY',
+  customerName: null,
+  expiresAt: '2026-01-10T13:00:00',
+  cancellationReason: null,
+  cancelledAt: null,
+  delivery: {
+    street: 'Av. Siempre Viva',
+    streetNumber: '742',
+    floor: '3',
+    apartmentNumber: 'B',
+    city: 'Mar del Plata',
+    zipCode: '7600'
+  },
+  items: [{
+    id: 'oi-1',
+    orderId: 'abcdef12-0000-0000-0000-000000000000',
+    productVariantId: 'variant-1',
+    quantity: 2,
+    unitPrice: 1500,
+    subtotal: 3000,
+    productName: 'Malbec Reserva',
+    variantAttribute: '750 ml'
+  }]
+};
+
+describe('OrderDetail', () => {
+  let fixture: ComponentFixture<OrderDetail>;
+  let variantService: { getVariantById: ReturnType<typeof vi.fn> };
+
+  const configure = async (order: Order) => {
+    variantService = { getVariantById: vi.fn() };
+
+    await TestBed.configureTestingModule({
+      imports: [OrderDetail],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: order.id }),
+              queryParamMap: convertToParamMap({})
+            }
+          }
+        },
+        { provide: OrderService, useValue: { getOrderById: () => of(order), cancelOrder: vi.fn() } },
+        { provide: PaymentService, useValue: { getByOrder: vi.fn(), pay: vi.fn() } },
+        { provide: ProductVariantService, useValue: variantService },
+        { provide: ModalService, useValue: { confirm: vi.fn() } },
+        {
+          provide: AuthService,
+          useValue: {
+            hasRole: () => false,
+            hasPermission: (permission: string) => permission === 'PAYMENT_CREATE',
+            hasAnyPermission: () => true
+          }
+        }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(OrderDetail);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  it('shows the product names saved with the order, without asking for each variant', async () => {
+    await configure(baseOrder);
+
+    expect(text()).toContain('Malbec Reserva');
+    expect(text()).toContain('750 ml');
+    // Antes pedía cada variante por separado, y fallaba si ya no estaba activa.
+    expect(variantService.getVariantById).not.toHaveBeenCalled();
+  });
+
+  it('shows until when a pending order can be paid and its delivery address', async () => {
+    await configure(baseOrder);
+
+    expect(text()).toContain('Podés pagarlo hasta');
+    expect(text()).toContain('Av. Siempre Viva 742, Piso 3, Depto B, Mar del Plata · CP 7600');
+    expect(fixture.nativeElement.querySelector('.payment-form')).not.toBeNull();
+  });
+
+  it('shows why and when a cancelled order was cancelled', async () => {
+    await configure({
+      ...baseOrder,
+      status: 'CANCELLED',
+      cancellationReason: 'EXPIRED',
+      cancelledAt: '2026-01-10T13:00:30'
+    });
+
+    expect(text()).toContain('Venció el plazo de pago');
+    expect(text()).not.toContain('Podés pagarlo hasta');
+    expect(fixture.nativeElement.querySelector('.payment-form')).toBeNull();
+  });
+
+  it('does not show a delivery address for a pickup order', async () => {
+    await configure({ ...baseOrder, deliveryType: 'PICKUP', delivery: null });
+
+    expect(text()).not.toContain('Dirección de entrega');
+  });
+});

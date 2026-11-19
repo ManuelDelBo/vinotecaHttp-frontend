@@ -14,6 +14,11 @@ export const USER_EMAIL_MAX_LENGTH = 255;
 
 export const USER_PASSWORD_MIN_LENGTH = 8;
 export const USER_PASSWORD_MAX_LENGTH = 72;
+/** BCrypt solo admite 72 BYTES: las letras con acento o la ñ ocupan más de uno. */
+export const USER_PASSWORD_MAX_BYTES = 72;
+
+/** Cantidad de bytes del texto codificado en UTF-8. */
+export const utf8Length = (value: string): number => new TextEncoder().encode(value).length;
 
 /** Mismo patrón que UserValidationRules.EMAIL_REGEX. */
 export const USER_EMAIL_PATTERN = /^[a-zA-Z0-9_!#$%&'*+/=?`{|}~^.-]+@[a-zA-Z0-9.-]+$/;
@@ -48,8 +53,15 @@ export const emailValidators: ValidatorFn[] = [
     Validators.maxLength(USER_EMAIL_MAX_LENGTH)
 ];
 
+/** Rechaza textos que, en UTF-8, superan el límite de bytes de BCrypt. */
+export const maxBytes = (max: number): ValidatorFn => (control: AbstractControl): ValidationErrors | null =>
+    typeof control.value === 'string' && utf8Length(control.value) > max
+        ? { maxBytes: { max, actual: utf8Length(control.value) } }
+        : null;
+
 export const newPasswordValidators: ValidatorFn[] = [
     notBlank,
     Validators.minLength(USER_PASSWORD_MIN_LENGTH),
-    Validators.maxLength(USER_PASSWORD_MAX_LENGTH)
+    Validators.maxLength(USER_PASSWORD_MAX_LENGTH),
+    maxBytes(USER_PASSWORD_MAX_BYTES)
 ];

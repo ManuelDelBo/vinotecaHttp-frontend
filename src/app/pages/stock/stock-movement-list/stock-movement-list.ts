@@ -387,7 +387,10 @@ export class StockMovementList implements OnInit {
         const request: StockMovementRequest = {
             quantity: delta,
             reason: this.adjustForm.reason.trim(),
-            variantId: target.variant.id
+            variantId: target.variant.id,
+            // La diferencia se calculó contra este stock: si ya cambió, el
+            // backend rechaza el ajuste en lugar de aplicarlo sobre otro valor.
+            expectedStock: target.variant.stock
         };
 
         this.adjusting = true;
@@ -415,6 +418,13 @@ export class StockMovementList implements OnInit {
                 this.adjusting = false;
                 this.pendingAdjustment = false;
                 this.adjustError = this.extractError(error, 'No se pudo ajustar el stock de la variante.');
+
+                if (error?.status === 409) {
+                    // El stock cambió mientras se preparaba el ajuste: se trae
+                    // el valor actual para que se revise y se confirme de nuevo.
+                    this.refreshAdjustTarget(target);
+                }
+
                 this.cdr.detectChanges();
             }
         });
@@ -510,7 +520,26 @@ export class StockMovementList implements OnInit {
         }
     }
 
+    /** Vuelve a leer la variante que se está ajustando y actualiza su fila. */
+    private refreshAdjustTarget(target: StockRow): void {
+        this.variantService.getVariantById(target.variant.id).subscribe({
+            next: variant => {
+                target.variant = variant;
+                this.applyFilters();
+                this.cdr.detectChanges();
+            },
+            error: () => {
+                // Se conserva el mensaje del rechazo; el dato se actualiza al recargar.
+            }
+        });
+    }
+
     movementSignedQuantity(movement: StockMovement): number {
+        // El backend informa el efecto real sobre el stock.
+        if (typeof movement.signedQuantity === 'number') {
+            return movement.signedQuantity;
+        }
+
         switch (movement.type) {
             case 'ENTRY':
             case 'CANCELLATION':
@@ -553,8 +582,10 @@ export class StockMovementList implements OnInit {
     }
 
     private extractError(error: any, fallback: string): string {
+        // Ante un 403 el interceptor ya muestra el aviso general de permisos:
+        // repetirlo en la página generaba un doble aviso.
         if (error?.status === 403) {
-            return 'No tenés permisos para realizar esta operación.';
+            return '';
         }
 
         const backendError = error?.error;

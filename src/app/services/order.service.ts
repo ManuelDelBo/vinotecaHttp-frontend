@@ -4,6 +4,7 @@ import { map, Observable } from 'rxjs';
 
 import { CheckoutRequest, Order, OrderSummary } from '../models/order';
 import { OrderItem } from '../models/order-item';
+import { API_URL } from '../config/api';
 
 export interface CheckoutOutcome {
     order: Order;
@@ -14,8 +15,8 @@ export interface CheckoutOutcome {
 export class OrderService {
 
     private http = inject(HttpClient);
-    private url = 'http://localhost:8081/api/orders';
-    private checkoutUrl = 'http://localhost:8081/api/carts/checkout';
+    private url = `${API_URL}/api/orders`;
+    private checkoutUrl = `${API_URL}/api/carts/checkout`;
 
     private mapItem(item: any): OrderItem {
         return {
@@ -24,7 +25,9 @@ export class OrderService {
             productVariantId: item.productVariantExternalId,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
-            subtotal: item.subtotal
+            subtotal: item.subtotal,
+            productName: item.productName ?? null,
+            variantAttribute: item.variantAttribute ?? null
         };
     }
 
@@ -38,7 +41,20 @@ export class OrderService {
             status: order.status,
             deliveryType: order.deliveryType,
             items: (order.items ?? []).map((item: any) => this.mapItem(item)),
-            customerName: order.customerName ?? null
+            customerName: order.customerName ?? null,
+            expiresAt: order.expiresAt ?? null,
+            cancellationReason: order.cancellationReason ?? null,
+            cancelledAt: order.cancelledAt ?? null,
+            delivery: order.deliveryStreet
+                ? {
+                    street: order.deliveryStreet,
+                    streetNumber: order.deliveryStreetNumber ?? '',
+                    floor: order.deliveryFloor ?? null,
+                    apartmentNumber: order.deliveryApartmentNumber ?? null,
+                    city: order.deliveryCity ?? '',
+                    zipCode: order.deliveryZipCode ?? ''
+                }
+                : null
         };
     }
 
@@ -48,7 +64,8 @@ export class OrderService {
             total: order.total,
             status: order.status,
             createdAt: order.createdAt,
-            customerName: order.customerName ?? null
+            customerName: order.customerName ?? null,
+            expiresAt: order.expiresAt ?? null
         };
     }
 
@@ -79,6 +96,16 @@ export class OrderService {
     getMyOrders(): Observable<OrderSummary[]> {
         return this.http.get<any[]>(`${this.url}/user`).pipe(
             map(orders => orders.map(order => this.mapSummary(order)))
+        );
+    }
+
+    /**
+     * Pedidos del cliente pendientes de pago y todavía dentro del plazo, con
+     * su detalle completo, del más reciente al más antiguo.
+     */
+    getMyPendingOrders(): Observable<Order[]> {
+        return this.http.get<any[]>(`${this.url}/user/pending`).pipe(
+            map(orders => orders.map(order => this.mapOrder(order)))
         );
     }
 

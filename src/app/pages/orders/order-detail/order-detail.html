@@ -56,6 +56,26 @@
                     <dd>{{ deliveryLabel(order.deliveryType) }}</dd>
                 </div>
 
+                <div class="data-item" *ngIf="order.delivery">
+                    <dt>Dirección de entrega</dt>
+                    <dd>{{ deliveryAddressLine }}</dd>
+                </div>
+
+                <div class="data-item" *ngIf="order.status === 'PENDING_PAYMENT' && order.expiresAt">
+                    <dt>Podés pagarlo hasta</dt>
+                    <dd>{{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                </div>
+
+                <div class="data-item" *ngIf="order.status === 'CANCELLED' && cancellationLabel">
+                    <dt>Motivo de la cancelación</dt>
+                    <dd>
+                        {{ cancellationLabel }}
+                        <ng-container *ngIf="order.cancelledAt">
+                            · {{ order.cancelledAt | date:'dd/MM/yyyy HH:mm' }}
+                        </ng-container>
+                    </dd>
+                </div>
+
                 <div class="data-item" *ngIf="isStaff">
                     <dt>Cliente</dt>
                     <dd>{{ order.customerName || 'Cliente' }}</dd>

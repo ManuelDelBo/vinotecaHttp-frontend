@@ -4,6 +4,7 @@ import { map, Observable } from 'rxjs';
 
 import { CatalogOption } from '../models/catalog';
 import { ProductVariant } from '../models/product-variant';
+import { API_URL } from '../config/api';
 
 /**
  * Lecturas públicas del catálogo. No requieren sesión, así que las usan el
@@ -14,7 +15,7 @@ import { ProductVariant } from '../models/product-variant';
 export class CatalogService {
 
     private http: HttpClient = inject(HttpClient);
-    private url = 'http://localhost:8081/api/catalog';
+    private url = `${API_URL}/api/catalog`;
 
     getCategories(): Observable<CatalogOption[]> {
         return this.getOptions('categories');

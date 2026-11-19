@@ -115,6 +115,41 @@ describe('Login', () => {
     expect(link.getAttribute('href')).toBe('/register?returnUrl=%2Fcheckout');
   });
 
+  it('tells the user when the previous session ended', async () => {
+    await configure('/login?returnUrl=%2Forders&sessionExpired=1');
+
+    expect(component.sessionExpired).toBe(true);
+    expect(element.querySelector('.session-notice')?.textContent).toContain('Tu sesión terminó');
+
+    // Después de ingresar vuelve a la página en la que estaba.
+    submit(fakeToken(['ROLE_CUSTOMER']));
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/orders');
+  });
+
+  it('does not show the session notice on a normal visit', async () => {
+    await configure();
+
+    expect(element.querySelector('.session-notice')).toBeNull();
+  });
+
+  it('shows the waiting time when the login is blocked by too many attempts', async () => {
+    await configure();
+    component.loginForm.setValue({ username: 'ana@test.com', password: '12345678' });
+
+    component.onSubmit();
+    http.expectOne(loginUrl).flush(
+      'Demasiados intentos fallidos. Probá de nuevo en 15 minuto(s).',
+      { status: 429, statusText: 'Too Many Requests' }
+    );
+
+    expect(modal.error).toHaveBeenCalledWith(
+      'Demasiados intentos',
+      'Demasiados intentos fallidos. Probá de nuevo en 15 minuto(s).'
+    );
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBe(false);
+  });
+
   it('explains a 400 from the backend without blaming the server', async () => {
     await configure();
     component.loginForm.setValue({ username: 'ana@test.com', password: '12345678' });
@@ -126,5 +161,13 @@ describe('Login', () => {
       'No pudimos iniciar sesión',
       expect.stringContaining('Completá tu usuario y tu contraseña')
     );
+  });
+
+  it('hides the password recovery link until emails can really be sent', async () => {
+    await configure();
+
+    expect(component.passwordRecoveryEnabled).toBe(false);
+    expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
+    expect(element.textContent).not.toContain('Olvidaste tu contraseña');
   });
 });

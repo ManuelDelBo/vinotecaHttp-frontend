@@ -9,8 +9,15 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
+import { PASSWORD_RECOVERY_ENABLED } from '../../config/features';
 import { Address, AddressRequest } from '../../models/address';
 import { Role, User } from '../../models/user';
+import { apiErrorMessage } from '../../shared/validation/api-error';
+import {
+    USER_PASSWORD_MAX_LENGTH,
+    USER_PASSWORD_MIN_LENGTH,
+    newPasswordValidators
+} from '../../shared/validation/user-rules';
 import { AddressService } from '../../services/address.service';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
@@ -53,6 +60,18 @@ export class Profile implements OnInit {
     addressForm: FormGroup;
     profileForm: FormGroup;
 
+    // Cambio de contraseña. Limitación conocida: las demás sesiones abiertas
+    // con la contraseña anterior no se cierran (los tokens de sesión no se
+    // pueden revocar individualmente todavía).
+    readonly passwordRecoveryEnabled = PASSWORD_RECOVERY_ENABLED;
+    readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
+    readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
+    showPasswordForm = signal(false);
+    savingPassword = signal(false);
+    passwordError = signal('');
+    passwordSuccess = signal('');
+    passwordForm: FormGroup;
+
     private openEditOnLoad = false;
 
     private readonly roleLabels: Record<Role, string> = {
@@ -73,6 +92,7 @@ export class Profile implements OnInit {
     ) {
         this.addressForm = this.buildAddressForm();
         this.profileForm = this.buildProfileForm();
+        this.passwordForm = this.buildPasswordForm();
     }
 
     ngOnInit(): void {
@@ -203,6 +223,72 @@ export class Profile implements OnInit {
                 this.cdr.markForCheck();
             }
         });
+    }
+
+    startPasswordChange(): void {
+        this.passwordForm = this.buildPasswordForm();
+        this.passwordError.set('');
+        this.passwordSuccess.set('');
+        this.showPasswordForm.set(true);
+    }
+
+    cancelPasswordChange(): void {
+        if (this.savingPassword()) {
+            return;
+        }
+
+        this.showPasswordForm.set(false);
+        this.passwordError.set('');
+        this.passwordForm = this.buildPasswordForm();
+    }
+
+    savePassword(): void {
+        if (this.savingPassword()) {
+            return;
+        }
+
+        this.passwordForm.markAllAsTouched();
+
+        if (this.passwordForm.invalid) {
+            this.passwordError.set(
+                this.passwordForm.hasError('mismatch')
+                    ? 'Las contraseñas nuevas no coinciden.'
+                    : 'Revisá los datos ingresados.'
+            );
+            return;
+        }
+
+        const raw = this.passwordForm.getRawValue();
+
+        this.passwordError.set('');
+        this.passwordSuccess.set('');
+        this.savingPassword.set(true);
+
+        this.userService.changeMyPassword({
+            currentPassword: raw.currentPassword,
+            newPassword: raw.newPassword
+        }).subscribe({
+            next: () => {
+                this.savingPassword.set(false);
+                this.showPasswordForm.set(false);
+                this.passwordForm = this.buildPasswordForm();
+                this.passwordSuccess.set('Contraseña actualizada correctamente.');
+                this.cdr.markForCheck();
+            },
+            error: error => {
+                this.savingPassword.set(false);
+                this.passwordError.set(
+                    apiErrorMessage(error, 'No se pudo cambiar la contraseña. Intentá nuevamente.')
+                );
+                this.cdr.markForCheck();
+            }
+        });
+    }
+
+    showPasswordFieldError(controlName: string): boolean {
+        const control = this.passwordForm.get(controlName);
+
+        return !!control && control.invalid && (control.touched || control.dirty);
     }
 
     showProfileError(controlName: string): boolean {
@@ -405,6 +491,22 @@ export class Profile implements OnInit {
             lastName: [user?.lastName ?? '', trimmedRequired],
             email: [user?.email ?? '', [trimmedRequired, Validators.email]],
         });
+    }
+
+    private buildPasswordForm(): FormGroup {
+        return this.fb.group(
+            {
+                currentPassword: ['', Validators.required],
+                newPassword: ['', newPasswordValidators],
+                confirmPassword: ['']
+            },
+            {
+                validators: (group: AbstractControl): ValidationErrors | null =>
+                    group.get('newPassword')?.value === group.get('confirmPassword')?.value
+                        ? null
+                        : { mismatch: true }
+            }
+        );
     }
 
     private syncProfileForm(user: User): void {

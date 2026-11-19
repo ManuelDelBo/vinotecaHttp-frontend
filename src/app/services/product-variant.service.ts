@@ -4,12 +4,13 @@ import { map } from 'rxjs';
 
 import { ProductVariant, ProductVariantRequest } from '../models/product-variant';
 import { StockMovementRequest } from '../models/stock-movement';
+import { API_URL } from '../config/api';
 
 @Service()
 export class ProductVariantService {
 
     private http: HttpClient = inject(HttpClient);
-    private url = 'http://localhost:8081/api/product-variants';
+    private url = `${API_URL}/api/product-variants`;
 
     private mapVariant(variant: any): ProductVariant {
         return {

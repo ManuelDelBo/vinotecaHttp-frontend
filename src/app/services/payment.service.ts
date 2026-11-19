@@ -3,12 +3,13 @@ import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
 import { Payment, PaymentRequest } from '../models/payment';
+import { API_URL } from '../config/api';
 
 @Service()
 export class PaymentService {
 
     private http = inject(HttpClient);
-    private url = 'http://localhost:8081/api/payments';
+    private url = `${API_URL}/api/payments`;
 
     private mapPayment(payment: any): Payment {
         return {

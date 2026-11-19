@@ -7,7 +7,8 @@ import {
     emailValidators,
     newPasswordValidators,
     notBlank,
-    personNameValidators
+    personNameValidators,
+    utf8Length
 } from './user-rules';
 
 // Los mismos casos borde que AuthControllerValidationTest y
@@ -76,5 +77,25 @@ describe('user validation rules', () => {
             expect(isValid('', newPasswordValidators)).toBe(false);
             expect(isValid('        ', newPasswordValidators)).toBe(false);
         });
+    });
+});
+
+describe('password byte limit (BCrypt)', () => {
+    it('counts UTF-8 bytes, not characters', () => {
+        expect(utf8Length('abc')).toBe(3);
+        expect(utf8Length('ñ')).toBe(2);
+    });
+
+    it('rejects a short text whose bytes exceed 72', () => {
+        // 40 caracteres, 80 bytes.
+        const control = new FormControl('ñ'.repeat(40), newPasswordValidators);
+
+        expect(control.hasError('maxBytes')).toBe(true);
+        expect(control.hasError('maxlength')).toBe(false);
+    });
+
+    it('accepts multibyte text up to exactly 72 bytes', () => {
+        expect(new FormControl('ñ'.repeat(36), newPasswordValidators).valid).toBe(true);
+        expect(new FormControl('a'.repeat(72), newPasswordValidators).valid).toBe(true);
     });
 });

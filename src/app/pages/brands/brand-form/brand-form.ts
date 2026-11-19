@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { BrandService } from '../../../services/brand.service';
 import { Brand } from '../../../models/brand';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
 
 @Component({
     imports: [FormsModule],
@@ -37,13 +38,22 @@ export class BrandForm implements OnInit {
     }
 
     loadBrand(id: string): void {
-        this.brandService.getBrandById(id).subscribe(data => {
-            this.brand = data;
-            this.changeDetector.markForCheck();
+        this.brandService.getBrandById(id).subscribe({
+            next: data => {
+                this.brand = data;
+                this.changeDetector.markForCheck();
+            },
+            error: error => {
+                this.modal.error('No se pudo cargar la marca', apiErrorMessage(error, 'Intentá nuevamente en unos instantes.'));
+            }
         });
     }
 
     saveBrand(): void {
+        if (!this.brand.name.trim()) {
+            this.modal.error('Falta el nombre', 'Ingresá el nombre de la marca.');
+            return;
+        }
 
         if (this.editMode) {
             this.brandService.updateBrand(this.brand).subscribe({
@@ -51,8 +61,8 @@ export class BrandForm implements OnInit {
                     await this.modal.success('Marca actualizada', 'Los cambios se guardaron correctamente.');
                     this.router.navigate(['/management/brands']);
                 },
-                error: () => {
-                    this.modal.error('No se pudo actualizar la marca', 'Intentá nuevamente en unos instantes.');
+                error: error => {
+                    this.modal.error('No se pudo actualizar la marca', apiErrorMessage(error, 'Intentá nuevamente en unos instantes.'));
                 }
             });
 
@@ -62,8 +72,8 @@ export class BrandForm implements OnInit {
                     await this.modal.success('Marca creada', 'La marca se creó correctamente.');
                     this.router.navigate(['/management/brands']);
                 },
-                error: () => {
-                    this.modal.error('No se pudo crear la marca', 'Intentá nuevamente en unos instantes.');
+                error: error => {
+                    this.modal.error('No se pudo crear la marca', apiErrorMessage(error, 'Intentá nuevamente en unos instantes.'));
                 }
             });
         }

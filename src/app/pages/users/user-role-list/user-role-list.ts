@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { UserService } from '../../../services/user.service';
 import { User, Role } from '../../../models/user';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
 
 @Component({
     imports: [RouterLink],
@@ -45,8 +46,11 @@ export class UserRoleList implements OnInit {
         }
     }
 
-    loadUsers(): void {
-        this.mensaje.set('');
+    /** @param keepMessage conserva el aviso de la acción recién hecha. */
+    loadUsers(keepMessage = false): void {
+        if (!keepMessage) {
+            this.mensaje.set('');
+        }
 
         const request = this.showingInactive()
             ? this.userService.getInactiveUsers()
@@ -85,10 +89,12 @@ export class UserRoleList implements OnInit {
         this.userService.deleteUser(user.id).subscribe({
             next: () => {
                 this.mensaje.set('Usuario deshabilitado correctamente.');
-                this.loadUsers();
+                this.loadUsers(true);
             },
-            error: () => {
-                this.mensaje.set('No se pudo deshabilitar el usuario.');
+            error: error => {
+                // El backend explica el motivo (por ejemplo, que no se puede
+                // deshabilitar la propia cuenta ni al último administrador).
+                this.mensaje.set(apiErrorMessage(error, 'No se pudo deshabilitar el usuario.'));
             }
         });
     }
@@ -109,7 +115,7 @@ export class UserRoleList implements OnInit {
         this.userService.activateUser(user.id).subscribe({
             next: () => {
                 this.mensaje.set('Usuario reactivado correctamente.');
-                this.loadUsers();
+                this.loadUsers(true);
             },
             error: () => {
                 this.mensaje.set('No se pudo reactivar el usuario.');

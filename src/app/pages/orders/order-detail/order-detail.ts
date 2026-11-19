@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
+  CANCELLATION_REASON_LABELS,
   DELIVERY_TYPE_LABELS,
   ORDER_STATUS_LABELS,
   DeliveryType,
@@ -21,7 +22,6 @@ import {
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
-import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 
 @Component({
@@ -36,7 +36,6 @@ export class OrderDetail implements OnInit {
   private route = inject(ActivatedRoute);
   private orderService = inject(OrderService);
   private paymentService = inject(PaymentService);
-  private variantService = inject(ProductVariantService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
   private modal = inject(ModalService);
@@ -120,7 +119,6 @@ export class OrderDetail implements OnInit {
       next: order => {
         this.order = order;
         this.loading = false;
-        this.enrichItems(order);
         this.loadPayment(order.id);
         this.cdr.markForCheck();
       },
@@ -227,6 +225,31 @@ export class OrderDetail implements OnInit {
     return PAYMENT_METHOD_LABELS[method] ?? method;
   }
 
+  /** Motivo de la cancelación en palabras, si el pedido está cancelado. */
+  get cancellationLabel(): string {
+    const reason = this.order?.cancellationReason;
+
+    return reason ? (CANCELLATION_REASON_LABELS[reason] ?? reason) : '';
+  }
+
+  /** Dirección de entrega guardada en el pedido, en una línea. */
+  get deliveryAddressLine(): string {
+    const delivery = this.order?.delivery;
+
+    if (!delivery) {
+      return '';
+    }
+
+    const parts = [`${delivery.street} ${delivery.streetNumber}`.trim()];
+
+    if (delivery.floor) parts.push(`Piso ${delivery.floor}`);
+    if (delivery.apartmentNumber) parts.push(`Depto ${delivery.apartmentNumber}`);
+
+    parts.push(`${delivery.city} · CP ${delivery.zipCode}`);
+
+    return parts.join(', ');
+  }
+
   orderNumber(id: string): string {
     return `#${id.slice(0, 8).toUpperCase()}`;
   }
@@ -237,21 +260,6 @@ export class OrderDetail implements OnInit {
 
   trackByItem(_index: number, item: OrderItem): string {
     return item.id;
-  }
-
-  private enrichItems(order: Order): void {
-    for (const item of order.items) {
-      this.variantService.getVariantById(item.productVariantId).subscribe({
-        next: variant => {
-          item.productName = variant.productName;
-          item.variantAttribute = variant.attribute;
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          // La orden conserva los datos económicos aunque la variante ya no exista.
-        }
-      });
-    }
   }
 
   private loadPayment(orderId: string): void {

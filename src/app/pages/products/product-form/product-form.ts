@@ -1,10 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 
-import { Product, ProductRequest } from '../../../models/product';
+import { NewVariantRequest, Product, ProductRequest } from '../../../models/product';
 import { PendingProductImage, ProductImage } from '../../../models/product-image';
 import { ProductVariant, ProductVariantRequest } from '../../../models/product-variant';
 import { Category } from '../../../models/category';
@@ -17,6 +17,7 @@ import { ProductVariantService } from '../../../services/product-variant.service
 import { CategoryService } from '../../../services/category.service';
 import { BrandService } from '../../../services/brand.service';
 import { SupplierService } from '../../../services/supplier.service';
+import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import {
   PRODUCT_DESCRIPTION_MAX_LENGTH,
@@ -39,7 +40,7 @@ interface VariantForm {
 @Component({
   selector: 'app-product-form',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './product-form.html',
   styleUrl: './product-form.css'
 })
@@ -55,6 +56,7 @@ export class ProductForm implements OnInit, OnDestroy {
   private brandService = inject(BrandService);
   private supplierService = inject(SupplierService);
   private cdr = inject(ChangeDetectorRef);
+  private modal = inject(ModalService);
 
   readonly maxImages = 5;
   readonly nameMaxLength = PRODUCT_NAME_MAX_LENGTH;
@@ -395,9 +397,28 @@ export class ProductForm implements OnInit, OnDestroy {
     this.variants.splice(index, 1);
   }
 
-  disableVariant(variant: VariantForm): void {
+  async disableVariant(variant: VariantForm): Promise<void> {
     if (!variant.id || !variant.active) {
       return;
+    }
+
+    // Se permite deshabilitar la última variante activa, pero avisando la
+    // consecuencia: el producto deja de aparecer en el catálogo.
+    const activeSaved = this.variants.filter(item => item.id && item.active);
+
+    if (activeSaved.length === 1) {
+      const confirmed = await this.modal.confirm({
+        title: 'Última variante activa',
+        message: `"${variant.attribute}" es la última variante activa de este producto.`,
+        detail: 'Si la deshabilitás, el producto deja de mostrarse en el catálogo hasta que reactives alguna variante.',
+        confirmLabel: 'Deshabilitar igual',
+        cancelLabel: 'Cancelar',
+        variant: 'danger'
+      });
+
+      if (!confirmed) {
+        return;
+      }
     }
 
     this.errorMessage = '';
@@ -517,14 +538,22 @@ export class ProductForm implements OnInit, OnDestroy {
   }
 
   private createProduct(request: ProductRequest): void {
-    this.productService.createProduct(request).subscribe({
-      next: product => {
-        // A partir de acá el producto ya existe: si algo falla, el usuario
-        // puede reintentar desde el modo edición sin duplicarlo.
-        this.productId = product.id;
-        this.isEditMode = true;
+    const variants = this.variants
+      .filter(variant => variant.active)
+      .map(variant => this.toNewVariant(variant));
 
-        this.persistImages(product.id, () => this.createVariants(product.id));
+    // Producto y variantes se crean en una sola operación del backend: si
+    // algo falla no queda nada creado y se puede reintentar sin duplicar.
+    this.productService.createProductWithVariants(request, variants).subscribe({
+      next: product => {
+        this.productId = product.id;
+
+        // Las imágenes siguen cargándose en un segundo paso.
+        this.persistImages(
+          product.id,
+          () => this.finishCreate(),
+          message => this.imagesFailedAfterCreate(product.id, message)
+        );
       },
       error: error => {
         this.errorMessage = apiErrorMessage(error, 'No se pudo crear el producto.', PRODUCT_FIELD_LABELS);
@@ -532,6 +561,25 @@ export class ProductForm implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  private finishCreate(): void {
+    this.saving = false;
+    this.router.navigate(['/management/products']);
+  }
+
+  /**
+   * El producto y sus variantes ya existen; solo falló la carga de imágenes.
+   * Se lleva al usuario a la edición del producto para que las agregue.
+   */
+  private imagesFailedAfterCreate(productId: string, message: string): void {
+    this.saving = false;
+    void this.modal.warning(
+      'Producto creado sin imágenes',
+      `El producto y sus variantes se crearon, pero hubo un problema con las imágenes: ${message} ` +
+      'Podés agregarlas editando el producto.'
+    );
+    this.router.navigate(['/management/products', productId, 'edit']);
   }
 
   private updateProduct(request: ProductRequest): void {
@@ -547,7 +595,11 @@ export class ProductForm implements OnInit, OnDestroy {
     });
   }
 
-  private persistImages(productId: string, onSuccess: () => void): void {
+  private persistImages(
+    productId: string,
+    onSuccess: () => void,
+    onFailure: (message: string) => void = message => this.handleImageError(message)
+  ): void {
     const upload$ = this.pendingImages.length > 0
       ? this.productImageService.uploadImages(
         productId,
@@ -585,13 +637,13 @@ export class ProductForm implements OnInit, OnDestroy {
 
             principal$.subscribe({
               next: () => this.reloadImages(productId, onSuccess),
-              error: () => this.handleImageError('No se pudo establecer la imagen principal.')
+              error: () => onFailure('No se pudo establecer la imagen principal.')
             });
           },
-          error: () => this.handleImageError('No se pudieron eliminar las imágenes seleccionadas.')
+          error: () => onFailure('No se pudieron eliminar las imágenes seleccionadas.')
         });
       },
-      error: () => this.handleImageError('No se pudieron subir las imágenes.')
+      error: () => onFailure('No se pudieron subir las imágenes.')
     });
   }
 
@@ -623,32 +675,6 @@ export class ProductForm implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  private createVariants(productId: string): void {
-    const activeVariants = this.variants.filter(variant => variant.active);
-
-    const requests = activeVariants.map(variant =>
-      this.variantService.createVariant(this.toVariantRequest(variant, productId))
-    );
-
-    if (requests.length === 0) {
-      this.saving = false;
-      this.router.navigate(['/management/products']);
-      return;
-    }
-
-    forkJoin(requests).subscribe({
-      next: () => {
-        this.saving = false;
-        this.router.navigate(['/management/products']);
-      },
-      error: () => {
-        this.errorMessage = 'El producto se creó, pero ocurrió un error al guardar alguna variante.';
-        this.saving = false;
-        this.cdr.markForCheck();
-      }
-    });
-  }
-
   private saveVariants(productId: string): void {
     const requests = this.variants
       .filter(variant => variant.active)
@@ -677,6 +703,16 @@ export class ProductForm implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  private toNewVariant(variant: VariantForm): NewVariantRequest {
+    return {
+      attribute: variant.attribute.trim(),
+      price: variant.price!,
+      stock: variant.stock!,
+      wholesalePrice: variant.wholesalePrice,
+      wholesaleMinQty: variant.wholesaleMinQty
+    };
   }
 
   private toVariantRequest(

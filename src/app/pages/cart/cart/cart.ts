@@ -4,7 +4,9 @@ import { RouterLink } from '@angular/router';
 import { Subscription, concatMap, from, last } from 'rxjs';
 
 import { Cart as CartModel, CartItem } from '../../../models/cart';
+import { MAX_PENDING_ORDERS, Order } from '../../../models/order';
 import { CartService } from '../../../services/cart.service';
+import { OrderService } from '../../../services/order.service';
 import { AuthService } from '../../../services/auth.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
@@ -19,6 +21,7 @@ import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validat
 export class Cart implements OnInit {
 
   private cartService = inject(CartService);
+  private orderService = inject(OrderService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
   private modal = inject(ModalService);
@@ -33,6 +36,11 @@ export class Cart implements OnInit {
   removingItemId: string | null = null;
   removingUnavailable = false;
   clearingCart = false;
+
+  /** Órdenes ya confirmadas que el cliente todavía puede pagar o cancelar. */
+  pendingOrders: Order[] = [];
+  cancellingOrderId: string | null = null;
+  readonly maxPendingOrders = MAX_PENDING_ORDERS;
 
   /** Error de cantidad de cada ítem, por id de variante. */
   quantityErrors: Record<string, string> = {};
@@ -75,6 +83,7 @@ export class Cart implements OnInit {
     });
 
     this.loadCart();
+    this.loadPendingOrders();
   }
 
   ngOnDestroy(): void {
@@ -101,6 +110,82 @@ export class Cart implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Órdenes pendientes de pago
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Una orden confirmada es independiente del carrito: conserva sus
+   * productos, cantidades y precios aunque el carrito cambie. Acá solo se
+   * muestra para que el cliente pueda retomarla.
+   */
+  loadPendingOrders(): void {
+    this.orderService.getMyPendingOrders().subscribe({
+      next: orders => {
+        this.pendingOrders = orders;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // El carrito sigue siendo utilizable aunque no se puedan listar.
+        this.pendingOrders = [];
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  get pendingLimitReached(): boolean {
+    return this.pendingOrders.length >= this.maxPendingOrders;
+  }
+
+  orderNumber(order: Order): string {
+    return `#${order.id.slice(0, 8).toUpperCase()}`;
+  }
+
+  async cancelPendingOrder(order: Order): Promise<void> {
+    if (this.cancellingOrderId) {
+      return;
+    }
+
+    const confirmed = await this.modal.confirm({
+      title: 'Cancelar orden',
+      message: `¿Querés cancelar la orden ${this.orderNumber(order)}?`,
+      detail: 'Los productos reservados vuelven a estar disponibles. Esta acción no se puede deshacer.',
+      confirmLabel: 'Cancelar orden',
+      cancelLabel: 'Volver',
+      variant: 'danger'
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.cancellingOrderId = order.id;
+    this.cdr.markForCheck();
+
+    this.orderService.cancelOrder(order.id).subscribe({
+      next: () => {
+        this.cancellingOrderId = null;
+        this.successMessage = `Se canceló la orden ${this.orderNumber(order)}.`;
+        this.loadPendingOrders();
+        // El stock liberado puede cambiar la disponibilidad del carrito actual.
+        this.loadCart();
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        this.cancellingOrderId = null;
+        this.errorMessage = this.resolveError(error, 'No se pudo cancelar la orden.');
+        this.loadPendingOrders();
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  trackByOrder(_index: number, order: Order): string {
+    return order.id;
   }
 
   // ---------------------------------------------------------------------------

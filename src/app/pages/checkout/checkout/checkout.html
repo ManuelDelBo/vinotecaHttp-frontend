@@ -10,7 +10,10 @@
         <a class="btn-secondary" routerLink="/cart">Volver al carrito</a>
     </div>
 
-    <div class="message error" *ngIf="errorMessage">{{ errorMessage }}</div>
+    <div class="message error" *ngIf="errorMessage">
+        {{ errorMessage }}
+        <a class="pending-link" routerLink="/cart" *ngIf="pendingLimitReached">Ver mis órdenes pendientes</a>
+    </div>
 
     <div class="loading" *ngIf="loading">Cargando tu pedido...</div>
 

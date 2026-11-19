@@ -4,7 +4,9 @@ import { Observable, of } from 'rxjs';
 
 import { Cart as CartModel } from '../../../models/cart';
 import { AuthService } from '../../../services/auth.service';
+import { Order } from '../../../models/order';
 import { CartService } from '../../../services/cart.service';
+import { OrderService } from '../../../services/order.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { Cart } from './cart';
 
@@ -75,6 +77,15 @@ describe('Cart', () => {
     clearLocalState: ReturnType<typeof vi.fn>;
   };
   let modal: { confirm: ReturnType<typeof vi.fn> };
+  let orderService: {
+    getMyPendingOrders: ReturnType<typeof vi.fn>;
+    cancelOrder: ReturnType<typeof vi.fn>;
+  };
+  let pendingOrders: Order[] = [];
+
+  beforeEach(() => {
+    pendingOrders = [];
+  });
 
   const configure = async (currentCart: CartModel | null) => {
     cartService = {
@@ -88,11 +99,17 @@ describe('Cart', () => {
 
     modal = { confirm: vi.fn().mockResolvedValue(true) };
 
+    orderService = {
+      getMyPendingOrders: vi.fn().mockImplementation(() => of(pendingOrders)),
+      cancelOrder: vi.fn().mockReturnValue(of(void 0))
+    };
+
     await TestBed.configureTestingModule({
       imports: [Cart],
       providers: [
         provideRouter([]),
         { provide: CartService, useValue: cartService },
+        { provide: OrderService, useValue: orderService },
         { provide: AuthService, useValue: { isLoggedIn: () => true } },
         { provide: ModalService, useValue: modal }
       ]
@@ -138,6 +155,119 @@ describe('Cart', () => {
     await component.removeItem(cart.cartItems[0]);
 
     expect(cartService.removeItem).not.toHaveBeenCalled();
+  });
+
+  // ---------- Etapa 4: órdenes pendientes de pago ----------
+
+  describe('pending orders', () => {
+    const pendingOrder = (id: string): Order => ({
+      id,
+      userId: 'user-1',
+      addressId: null,
+      total: 4500,
+      createdAt: '2026-01-10T12:00:00',
+      status: 'PENDING_PAYMENT',
+      deliveryType: 'PICKUP',
+      customerName: null,
+      expiresAt: '2026-01-10T13:00:00',
+      cancellationReason: null,
+      cancelledAt: null,
+      delivery: null,
+      items: [{
+        id: 'oi-1',
+        orderId: id,
+        productVariantId: 'variant-9',
+        quantity: 3,
+        unitPrice: 1500,
+        subtotal: 4500,
+        productName: 'Torrontés Dulce',
+        variantAttribute: '750 ml'
+      }]
+    });
+
+    it('shows the pending order with its products, total and deadline, even with an empty cart', async () => {
+      pendingOrders = [pendingOrder('abcdef12-0000-0000-0000-000000000000')];
+      await configure(null);
+
+      const section = fixture.nativeElement.querySelector('.pending-orders') as HTMLElement;
+
+      expect(section.textContent).toContain('Tenés una orden pendiente de pago');
+      expect(section.textContent).toContain('#ABCDEF12');
+      expect(section.textContent).toContain('Torrontés Dulce');
+      expect(section.textContent).toContain('750 ml');
+      expect(section.textContent).toContain('4,500.00');
+      expect(section.textContent).toContain('Podés pagarla hasta');
+      // El carrito vacío sigue mostrándose aparte.
+      expect(fixture.nativeElement.textContent).toContain('Tu carrito está vacío');
+    });
+
+    it('offers to continue with the payment of that order', async () => {
+      pendingOrders = [pendingOrder('abcdef12-0000-0000-0000-000000000000')];
+      await configure(cart);
+
+      const link = fixture.nativeElement.querySelector('.pending-actions a') as HTMLAnchorElement;
+
+      expect(link.textContent).toContain('Continuar con el pago');
+      expect(link.getAttribute('href')).toBe('/orders/abcdef12-0000-0000-0000-000000000000');
+    });
+
+    it('keeps the pending order separate from the items of the new cart', async () => {
+      pendingOrders = [pendingOrder('abcdef12-0000-0000-0000-000000000000')];
+      await configure(cart);
+
+      const element = fixture.nativeElement as HTMLElement;
+
+      // El carrito muestra solo sus propios ítems y su propio total.
+      expect(element.querySelectorAll('.cart-item').length).toBe(1);
+      expect(element.querySelector('.cart-items')?.textContent).not.toContain('Torrontés Dulce');
+      expect(component.totalUnits).toBe(2);
+    });
+
+    it('cancels the order after confirming and reloads orders and cart', async () => {
+      pendingOrders = [pendingOrder('abcdef12-0000-0000-0000-000000000000')];
+      await configure(cart);
+      cartService.getCartOrNull.mockClear();
+      orderService.getMyPendingOrders.mockClear();
+
+      await component.cancelPendingOrder(pendingOrders[0]);
+
+      expect(modal.confirm).toHaveBeenCalled();
+      expect(orderService.cancelOrder).toHaveBeenCalledWith('abcdef12-0000-0000-0000-000000000000');
+      expect(orderService.getMyPendingOrders).toHaveBeenCalledTimes(1);
+      // El stock liberado puede cambiar la disponibilidad del carrito.
+      expect(cartService.getCartOrNull).toHaveBeenCalledTimes(1);
+      expect(component.successMessage).toContain('Se canceló la orden #ABCDEF12');
+    });
+
+    it('does not cancel when the confirmation is dismissed', async () => {
+      pendingOrders = [pendingOrder('abcdef12-0000-0000-0000-000000000000')];
+      await configure(cart);
+      modal.confirm.mockResolvedValue(false);
+
+      await component.cancelPendingOrder(pendingOrders[0]);
+
+      expect(orderService.cancelOrder).not.toHaveBeenCalled();
+    });
+
+    it('explains the limit when there are already two pending orders', async () => {
+      pendingOrders = [
+        pendingOrder('aaaaaaaa-0000-0000-0000-000000000000'),
+        pendingOrder('bbbbbbbb-0000-0000-0000-000000000000')
+      ];
+      await configure(cart);
+
+      const section = fixture.nativeElement.querySelector('.pending-orders') as HTMLElement;
+
+      expect(section.textContent).toContain('Tenés 2 órdenes pendientes de pago');
+      expect(section.querySelectorAll('.pending-order').length).toBe(2);
+      expect(section.querySelector('.pending-limit')?.textContent).toContain('máximo de 2');
+    });
+
+    it('shows nothing when there are no pending orders', async () => {
+      await configure(cart);
+
+      expect(fixture.nativeElement.querySelector('.pending-orders')).toBeNull();
+    });
   });
 
   // ---------- QTY-01: cantidades ----------

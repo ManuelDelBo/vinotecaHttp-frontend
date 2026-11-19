@@ -310,3 +310,10 @@
     transition: none;
   }
 }
+
+.order-expiry {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--wine-muted);
+}

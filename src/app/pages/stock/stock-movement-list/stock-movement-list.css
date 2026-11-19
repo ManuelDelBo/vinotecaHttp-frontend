@@ -740,3 +740,10 @@ button:disabled {
         transform: none
     }
 }
+
+/* Resultado del movimiento y pedido asociado */
+.history-result {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--wine-muted, #777d73);
+}

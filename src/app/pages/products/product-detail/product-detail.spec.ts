@@ -29,7 +29,10 @@ const product: Product = {
   brandName: 'Marca Test',
   principalImagePath: null,
   images: [],
-  minPrice: 1500
+  minPrice: 1500,
+  hasActiveVariants: true,
+  availableStock: 5,
+  available: true
 };
 
 const variant: ProductVariant = {

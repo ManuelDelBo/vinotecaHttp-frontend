@@ -63,6 +63,9 @@
             <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('maxlength')">
                 La contraseña no puede superar los {{ passwordMaxLength }} caracteres.
             </small>
+            <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('maxBytes')">
+                La contraseña es demasiado larga. Las letras con acento y la ñ cuentan como más de un carácter.
+            </small>
         </div>
 
         <button type="submit">Registrarme</button>
