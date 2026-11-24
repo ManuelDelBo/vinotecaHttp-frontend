@@ -57,6 +57,11 @@ export class Profile implements OnInit {
     profileSuccess = signal('');
     profileFormError = signal('');
 
+    // Cambio de correo pendiente de confirmar (pendingEmail).
+    resendingEmailChange = signal(false);
+    emailChangeMessage = signal('');
+    emailChangeError = signal('');
+
     addressForm: FormGroup;
     profileForm: FormGroup;
 
@@ -199,7 +204,18 @@ export class Profile implements OnInit {
                 this.editingProfile.set(false);
                 this.profileForm = this.buildProfileForm();
 
-                if (emailChanged) {
+                if (updated.pendingEmail) {
+                    // El correo actual sigue vigente hasta confirmar el nuevo desde su casilla:
+                    // la sesion NO se cierra.
+                    this.profileSuccess.set(
+                        `Perfil actualizado. Te enviamos un enlace a ${updated.pendingEmail}: ` +
+                        `confirmalo para cambiar tu email. Hasta entonces seguís ingresando con ${updated.email}.`
+                    );
+                    this.cdr.markForCheck();
+                    return;
+                }
+
+                if (emailChanged && updated.email.toLowerCase() !== currentUser.email.toLowerCase()) {
                     this.profileSuccess.set(
                         'Perfil actualizado. Como cambiaste tu email, volvé a iniciar sesión con tu nueva dirección.'
                     );
@@ -219,6 +235,34 @@ export class Profile implements OnInit {
                 this.savingProfile.set(false);
                 this.profileFormError.set(
                     this.resolveError(error, 'No se pudo actualizar tu perfil.')
+                );
+                this.cdr.markForCheck();
+            }
+        });
+    }
+
+    /** Reenvia el enlace de confirmacion del cambio de correo pendiente. */
+    resendEmailChange(): void {
+        if (this.resendingEmailChange() || !this.user()?.pendingEmail) {
+            return;
+        }
+
+        this.emailChangeMessage.set('');
+        this.emailChangeError.set('');
+        this.resendingEmailChange.set(true);
+
+        this.userService.resendEmailChangeVerification().subscribe({
+            next: () => {
+                this.resendingEmailChange.set(false);
+                this.emailChangeMessage.set(
+                    `Te enviamos un nuevo enlace a ${this.user()?.pendingEmail}. Revisá también la carpeta de spam.`
+                );
+                this.cdr.markForCheck();
+            },
+            error: error => {
+                this.resendingEmailChange.set(false);
+                this.emailChangeError.set(
+                    apiErrorMessage(error, 'No pudimos reenviar el enlace. Intentá nuevamente en unos minutos.')
                 );
                 this.cdr.markForCheck();
             }

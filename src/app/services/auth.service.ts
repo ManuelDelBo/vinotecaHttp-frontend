@@ -4,8 +4,10 @@ import { AuthRequest, AuthResponse } from '../models/auth';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { RegisterRequest, RegisteredUser } from '../models/user';
 import { API_URL } from '../config/api';
+import { announceEmailVerified } from '../shared/verification/email-verified-signal';
 
 interface TokenPayload {
+    sub?: string;
     exp?: number;
     roles?: string[];
 }
@@ -49,19 +51,42 @@ export class AuthService {
     }
 
     /**
-     * Crea la cuenta y deja la sesión iniciada: el registro devuelve el mismo
-     * token que el login.
+     * Crea la cuenta PENDIENTE de verificar su correo. No inicia sesión: el
+     * backend no entrega token hasta que se confirme la dirección.
      */
     register(user: RegisterRequest): Observable<RegisteredUser> {
         return this.http.post<RegisteredUser>(
             `${this.apiUrl}/register`,
             user
+        );
+    }
+
+    /**
+     * Confirma el correo con el token del enlace. Si es válido, el backend activa
+     * la cuenta (o aplica el cambio de correo) y devuelve el token de sesión.
+     */
+    verifyEmail(token: string): Observable<AuthResponse> {
+        return this.http.post<AuthResponse>(
+            `${this.apiUrl}/verify-email`,
+            { token }
         ).pipe(
             tap(response => {
-                if (response.token) {
-                    this.startSession(response.token);
-                }
+                this.startSession(response.token);
+                // Si otra pestaña tiene el login abierto con el aviso de cuenta pendiente, se entera.
+                announceEmailVerified(this.decodePayload(response.token)?.sub);
             })
+        );
+    }
+
+    /**
+     * Pide un enlace nuevo. La respuesta es la misma exista o no la cuenta;
+     * el backend limita a 60 s entre pedidos (429 con Retry-After).
+     */
+    resendVerification(email: string): Observable<string> {
+        return this.http.post(
+            `${this.apiUrl}/resend-verification`,
+            { email },
+            { responseType: 'text' }
         );
     }
 

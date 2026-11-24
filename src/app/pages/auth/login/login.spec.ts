@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { AuthService } from '../../../services/auth.service';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { announceEmailVerified, EMAIL_VERIFIED_KEY } from '../../../shared/verification/email-verified-signal';
 import { Login } from './login';
 
 @Component({ template: '' })
@@ -21,6 +22,7 @@ const fakeToken = (roles: string[]) => {
 describe('Login', () => {
   const loginUrl = 'http://localhost:8081/api/auth/login';
 
+  let harness: RouterTestingHarness;
   let component: Login;
   let element: HTMLElement;
   let http: HttpTestingController;
@@ -45,7 +47,7 @@ describe('Login', () => {
       ]
     }).compileComponents();
 
-    const harness = await RouterTestingHarness.create(url);
+    harness = await RouterTestingHarness.create(url);
     component = harness.routeDebugElement!.componentInstance as Login;
     element = harness.routeNativeElement as HTMLElement;
     harness.detectChanges();
@@ -62,6 +64,7 @@ describe('Login', () => {
   };
 
   afterEach(() => {
+    vi.restoreAllMocks();
     http.verify();
     localStorage.clear();
   });
@@ -169,5 +172,211 @@ describe('Login', () => {
     expect(component.passwordRecoveryEnabled).toBe(false);
     expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
     expect(element.textContent).not.toContain('Olvidaste tu contraseña');
+  });
+
+  // ---------- verificación de correo ----------
+
+  const notVerified = () => {
+    component.loginForm.setValue({ username: 'ana@test.com', password: '12345678' });
+    component.onSubmit();
+    http.expectOne(loginUrl).flush(
+      { code: 'EMAIL_NOT_VERIFIED', message: 'Confirmá tu correo electrónico para ingresar.' },
+      { status: 403, statusText: 'Forbidden' }
+    );
+  };
+
+  it('explains that the email must be confirmed and offers to resend it (403 EMAIL_NOT_VERIFIED)', async () => {
+    await configure();
+
+    notVerified();
+
+    harness.detectChanges();
+    const notice = element.querySelector('[data-testid="email-not-verified"]');
+    expect(component.unverifiedEmail()).toBe('ana@test.com');
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBe(false);
+    // No se muestra el error genérico de credenciales ni de servidor.
+    expect(modal.error).not.toHaveBeenCalled();
+
+    expect(notice?.textContent).toContain('Falta confirmar tu correo electrónico');
+    expect(notice?.textContent).toContain('¿No te llegó el correo? Reenviar');
+  });
+
+  it('resends the verification email for the account that tried to log in', async () => {
+    await configure();
+    notVerified();
+
+    component.resendVerification();
+    const request = http.expectOne('http://localhost:8081/api/auth/resend-verification');
+    expect(request.request.body).toEqual({ email: 'ana@test.com' });
+    request.flush('Si el correo corresponde a una cuenta pendiente de verificación, te enviamos un nuevo enlace.');
+
+    expect(component.resendMessage()).toContain('te enviamos un nuevo enlace');
+    expect(component.resending()).toBe(false);
+  });
+
+  it('shows the backend wait message when the resend is rate limited', async () => {
+    await configure();
+    notVerified();
+
+    component.resendVerification();
+    http.expectOne('http://localhost:8081/api/auth/resend-verification').flush(
+      'Ya te enviamos un enlace hace instantes. Esperá 40 segundo(s) para pedir otro.',
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '40' } }
+    );
+
+    expect(component.resendError()).toContain('Esperá 40 segundo(s)');
+  });
+
+  it('keeps showing the normal error for a 403 without the verification code', async () => {
+    await configure();
+    component.loginForm.setValue({ username: 'ana@test.com', password: '12345678' });
+
+    component.onSubmit();
+    http.expectOne(loginUrl).flush('Forbidden', { status: 403, statusText: 'Forbidden' });
+
+    expect(component.unverifiedEmail()).toBe('');
+    expect(modal.error).toHaveBeenCalled();
+  });
+
+  it('clears the verification notice on the next attempt', async () => {
+    await configure();
+    notVerified();
+    expect(component.unverifiedEmail()).toBe('ana@test.com');
+
+    component.onSubmit();
+    http.expectOne(loginUrl).flush({ token: fakeToken(['ROLE_CUSTOMER']) });
+
+    expect(component.unverifiedEmail()).toBe('');
+  });
+
+  // ---------- se confirma el correo en otra pestaña con el login abierto ----------
+
+  const tabIsVisible = (visible: boolean) =>
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visible ? 'visible' : 'hidden');
+
+  it('shows the confirmation notice when the user comes back to the tab after confirming the email elsewhere', async () => {
+    await configure();
+    notVerified();
+    harness.detectChanges();
+    expect(element.querySelector('[data-testid="email-not-verified"]')).not.toBeNull();
+
+    // En otra pestaña (mismo navegador) se confirma el correo de esa cuenta.
+    announceEmailVerified('ana@test.com');
+    window.dispatchEvent(new Event('focus'));
+    harness.detectChanges();
+
+    expect(component.emailConfirmed()).toBe(true);
+    expect(element.querySelector('[data-testid="email-confirmed"]')?.textContent)
+      .toContain('¡Correo confirmado!');
+    expect(element.querySelector('[data-testid="email-confirmed"]')?.textContent)
+      .toContain('Tu cuenta ya está activa. Ya podés iniciar sesión.');
+    // El aviso de cuenta pendiente deja de mostrarse.
+    expect(element.querySelector('[data-testid="email-not-verified"]')).toBeNull();
+  });
+
+  it('reacts to the storage event of the other tab without any request to the backend', async () => {
+    await configure();
+    notVerified();
+
+    announceEmailVerified('ana@test.com');
+    window.dispatchEvent(new StorageEvent('storage', { key: EMAIL_VERIFIED_KEY }));
+
+    expect(component.emailConfirmed()).toBe(true);
+    // Ni polling ni consultas: lo unico que hubo es el login del intento.
+    http.expectNone(loginUrl);
+    http.expectNone('http://localhost:8081/api/auth/resend-verification');
+  });
+
+  it('reacts when the tab becomes visible again', async () => {
+    await configure();
+    notVerified();
+
+    announceEmailVerified('ana@test.com');
+    tabIsVisible(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(component.emailConfirmed()).toBe(true);
+  });
+
+  it('does not start the session automatically when the email was confirmed in another tab', async () => {
+    await configure();
+    notVerified();
+
+    announceEmailVerified('ana@test.com');
+    window.dispatchEvent(new Event('focus'));
+
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBe(false);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    http.expectNone(loginUrl);
+  });
+
+  it('ignores the confirmation of a different account', async () => {
+    await configure();
+    notVerified();
+
+    announceEmailVerified('otra@test.com');
+    window.dispatchEvent(new Event('focus'));
+
+    expect(component.emailConfirmed()).toBe(false);
+    expect(component.unverifiedEmail()).toBe('ana@test.com');
+  });
+
+  it('ignores a confirmation that happened before the notice appeared', async () => {
+    await configure();
+    announceEmailVerified('ana@test.com');
+    // Atrasa la marca para que sea anterior al aviso.
+    const stale = JSON.parse(localStorage.getItem(EMAIL_VERIFIED_KEY)!);
+    localStorage.setItem(EMAIL_VERIFIED_KEY, JSON.stringify({ ...stale, at: stale.at - 60_000 }));
+
+    notVerified();
+    window.dispatchEvent(new Event('focus'));
+
+    expect(component.emailConfirmed()).toBe(false);
+  });
+
+  it('does nothing on focus when there is no pending-account notice', async () => {
+    await configure();
+    announceEmailVerified('ana@test.com');
+
+    window.dispatchEvent(new Event('focus'));
+
+    expect(component.emailConfirmed()).toBe(false);
+    expect(element.querySelector('[data-testid="email-confirmed"]')).toBeNull();
+  });
+
+  it('ignores storage events of other keys', async () => {
+    await configure();
+    notVerified();
+    announceEmailVerified('ana@test.com');
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'cualquier-otra-clave' }));
+
+    expect(component.emailConfirmed()).toBe(false);
+  });
+
+  it('hides the confirmation notice on the next login attempt, and the user can log in normally', async () => {
+    await configure();
+    notVerified();
+    announceEmailVerified('ana@test.com');
+    window.dispatchEvent(new Event('focus'));
+    expect(component.emailConfirmed()).toBe(true);
+
+    component.onSubmit();
+    http.expectOne(loginUrl).flush({ token: fakeToken(['ROLE_CUSTOMER']) });
+
+    expect(component.emailConfirmed()).toBe(false);
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBe(true);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('does not use the verification style classes of the session notice (own visual style)', async () => {
+    await configure();
+    notVerified();
+    harness.detectChanges();
+
+    const notice = element.querySelector('[data-testid="email-not-verified"]')!;
+    expect(notice.classList.contains('verification-notice')).toBe(true);
+    expect(notice.classList.contains('session-notice')).toBe(false);
+    expect(notice.querySelector('button.verification-notice__action')).not.toBeNull();
   });
 });

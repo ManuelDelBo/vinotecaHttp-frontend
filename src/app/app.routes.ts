@@ -13,6 +13,8 @@ import { Login } from './pages/auth/login/login';
 import { Register } from './pages/auth/register/register';
 import { ForgotPassword } from './pages/auth/forgot-password/forgot-password';
 import { ResetPassword } from './pages/auth/reset-password/reset-password';
+import { CheckEmail } from './pages/auth/check-email/check-email';
+import { VerifyEmail } from './pages/auth/verify-email/verify-email';
 
 // Profile
 import { Profile } from './pages/profile/profile';
@@ -70,6 +72,12 @@ export const routes: Routes = [
     { path: 'register', component: Register, canActivate: [guestOnlyGuard] },
     { path: 'forgot-password', component: ForgotPassword, canActivate: [guestOnlyGuard] },
     { path: 'reset-password', component: ResetPassword, canActivate: [guestOnlyGuard] },
+
+    // Verificacion de correo: "revisa tu correo" (sin sesion) y destino del enlace del correo.
+    // verify-email es publica y SIN guestOnlyGuard: una persona con sesion tambien confirma asi
+    // un cambio de correo.
+    { path: 'check-email', component: CheckEmail, canActivate: [guestOnlyGuard] },
+    { path: 'verify-email', component: VerifyEmail },
 
     // Profile
     { path: 'profile', component: Profile, canActivate: [authGuard] },

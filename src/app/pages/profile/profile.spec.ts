@@ -30,6 +30,7 @@ describe('Profile (CUSTOMER self edition)', () => {
   let userService: {
     getMe: ReturnType<typeof vi.fn>;
     updateMyProfile: ReturnType<typeof vi.fn>;
+    resendEmailChangeVerification: ReturnType<typeof vi.fn>;
   };
   let authService: { logout: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
@@ -39,6 +40,7 @@ describe('Profile (CUSTOMER self edition)', () => {
     queryParams: Record<string, string> = {}
   ) => {
     userService = {
+      resendEmailChangeVerification: vi.fn().mockReturnValue(of(undefined)),
       getMe: vi.fn().mockReturnValue(of(user)),
       updateMyProfile: vi.fn().mockImplementation((payload: any) =>
         of({ ...user, ...payload })
@@ -149,6 +151,53 @@ describe('Profile (CUSTOMER self edition)', () => {
       ['/login'],
       expect.objectContaining({ queryParams: { emailChanged: '1' } })
     );
+  });
+
+  it('keeps the session and shows the pending address when the backend asks to confirm the new email', async () => {
+    await configure(customer);
+    userService.updateMyProfile.mockReturnValue(
+      of({ ...customer, name: 'Ana', pendingEmail: 'nueva@test.com' })
+    );
+    component.startProfileEdit();
+
+    component.profileForm.patchValue({ name: 'Ana', lastName: 'Pérez', email: 'nueva@test.com' });
+    component.saveProfile();
+    fixture.detectChanges();
+
+    // El correo actual sigue vigente: no se cierra la sesión.
+    expect(authService.logout).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(component.profileSuccess()).toContain('nueva@test.com');
+    expect(component.profileSuccess()).toContain('ana@test.com');
+    expect(fixture.nativeElement.querySelector('[data-testid="pending-email"]')).not.toBeNull();
+  });
+
+  it('does not show the pending notice when there is no pending email change', async () => {
+    await configure(customer);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="pending-email"]')).toBeNull();
+  });
+
+  it('resends the confirmation link of the pending email change', async () => {
+    await configure({ ...customer, pendingEmail: 'nueva@test.com' });
+
+    component.resendEmailChange();
+
+    expect(userService.resendEmailChangeVerification).toHaveBeenCalled();
+    expect(component.emailChangeMessage()).toContain('nueva@test.com');
+    expect(component.emailChangeError()).toBe('');
+  });
+
+  it('shows the backend message when the resend is rate limited', async () => {
+    await configure({ ...customer, pendingEmail: 'nueva@test.com' });
+    userService.resendEmailChangeVerification.mockReturnValue(
+      throwError(() => ({ status: 429, error: 'Ya te enviamos un enlace hace instantes. Esperá 30 segundo(s) para pedir otro.' }))
+    );
+
+    component.resendEmailChange();
+
+    expect(component.emailChangeError()).toContain('Esperá 30 segundo(s)');
   });
 
   it('should reject invalid fields before calling the API', async () => {

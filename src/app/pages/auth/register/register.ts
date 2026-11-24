@@ -9,7 +9,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
 import { RegisterRequest } from '../../../models/user';
 import { ModalService } from '../../../shared/modal/modal.service';
-import { RETURN_URL_PARAM, returnUrlParams, safeReturnUrl } from '../../../shared/navigation/return-url';
+import { RETURN_URL_PARAM, returnUrlParams } from '../../../shared/navigation/return-url';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import {
   USER_EMAIL_MAX_LENGTH,
@@ -84,21 +84,13 @@ export class Register implements OnInit {
     };
 
     this.authService.register(userData).subscribe({
-      next: async (usuario) => {
-        // AuthService.register ya dejó la sesión iniciada con el token que
-        // devuelve el backend.
-        await this.modal.success(
-          '¡Cuenta creada!',
-          `Bienvenido/a ${usuario.name} ${usuario.lastName}. Ya podés comenzar a comprar con ${usuario.email}.`
-        );
-
-        if (this.authService.isLoggedIn()) {
-          this.router.navigateByUrl(safeReturnUrl(this.returnUrl));
-        } else {
-          // Si por algún motivo no llegó el token, se pide iniciar sesión
-          // conservando la página de retorno.
-          this.router.navigate(['/login'], { queryParams: this.loginQueryParams });
-        }
+      next: usuario => {
+        // La cuenta queda pendiente: el backend no entrega token ni inicia sesión.
+        // Se pasa a "revisá tu correo"; la dirección viaja en el estado de la
+        // navegación (no en la URL) y justSent activa la cuenta regresiva del reenvío.
+        this.router.navigate(['/check-email'], {
+          state: { email: usuario.email ?? userData.email, justSent: true }
+        });
       },
       error: (e) => {
         console.error(e);
@@ -107,6 +99,12 @@ export class Register implements OnInit {
           this.modal.error(
             'Email ya registrado',
             'Ese correo electrónico ya está registrado. Probá con otro o iniciá sesión.'
+          );
+        } else if (e.status === 429) {
+          // Límite del registro por IP o por correo: el backend explica cuánto esperar.
+          this.modal.error(
+            'Demasiados intentos',
+            apiErrorMessage(e, 'Hiciste demasiados registros. Esperá un rato antes de volver a intentar.')
           );
         } else if (e.status === 400) {
           this.modal.error(

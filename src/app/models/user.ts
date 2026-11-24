@@ -5,6 +5,10 @@ export interface User {
     lastName: string;
     roles: Role[];
     active: boolean;
+    /** false mientras la cuenta no confirmó su correo. */
+    emailVerified?: boolean;
+    /** Dirección nueva a la espera de confirmación (el correo actual sigue vigente hasta entonces). */
+    pendingEmail?: string | null;
 }
 
 export interface UserRequest {
@@ -23,9 +27,12 @@ export interface RegisterRequest {
     password: string;
 }
 
-/** Respuesta del registro: los datos del usuario y el token de su sesión. */
+/**
+ * Respuesta del registro: los datos de la cuenta, que queda PENDIENTE de verificar
+ * su correo. No trae token: la sesión empieza recién al confirmar el correo.
+ */
 export interface RegisteredUser extends User {
-    token: string;
+    emailVerificationRequired: boolean;
 }
 
 export interface UserProfileUpdate {

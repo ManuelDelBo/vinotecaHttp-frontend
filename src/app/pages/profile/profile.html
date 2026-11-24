@@ -34,6 +34,25 @@
         <p class="alert alert-success">{{ profileSuccess() }}</p>
         }
 
+        @if (currentUser.pendingEmail) {
+        <div class="alert alert-info" role="status" data-testid="pending-email">
+            <p>
+                Cambio de email pendiente: falta confirmar <strong>{{ currentUser.pendingEmail }}</strong>.
+                Hasta entonces seguís ingresando con <strong>{{ currentUser.email }}</strong>.
+            </p>
+            <button type="button" class="btn-secondary" [disabled]="resendingEmailChange()"
+                (click)="resendEmailChange()">
+                {{ resendingEmailChange() ? 'Enviando...' : 'Reenviar enlace de confirmación' }}
+            </button>
+            @if (emailChangeMessage()) {
+            <p>{{ emailChangeMessage() }}</p>
+            }
+            @if (emailChangeError()) {
+            <p class="alert alert-error">{{ emailChangeError() }}</p>
+            }
+        </div>
+        }
+
         @if (editingProfile()) {
         <form class="profile-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()">
             <h2>Editar datos personales</h2>
@@ -75,7 +94,7 @@
                     </small>
                     }
                     <small class="field-hint">
-                        Si cambiás el email, vas a tener que iniciar sesión nuevamente.
+                        Si cambiás el email, te enviamos un enlace a la dirección nueva. Hasta que lo confirmes, seguís usando la actual.
                     </small>
                 </div>
             </div>

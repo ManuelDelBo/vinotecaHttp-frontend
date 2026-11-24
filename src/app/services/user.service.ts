@@ -46,6 +46,11 @@ export class UserService {
         );
     }
 
+    /** Reenvía el enlace de confirmación de un cambio de correo pendiente (requiere sesión). */
+    resendEmailChangeVerification(): Observable<void> {
+        return this.http.post<void>(`${this.url}/me/email-verification`, {});
+    }
+
     getUserById(id: string): Observable<User> {
         return this.http.get<any>(`${this.url}/${id}`).pipe(
             map(user => ({

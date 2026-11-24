@@ -41,14 +41,50 @@ describe('AuthService', () => {
     expect(service.hasAnyPermission(['X'])).toBe(false);
   });
 
-  it('starts the session on registration when the backend returns a token', () => {
+  it('does not start a session on registration: the account stays pending until the email is confirmed', () => {
     const service = create();
 
     service.register({ email: 'a@test.com', name: 'Ana', lastName: 'Lopez', password: 'clave-segura-1' }).subscribe();
-    http.expectOne(`${API_URL}/api/auth/register`).flush({ token: fakeToken(['ROLE_CUSTOMER']) });
+    http.expectOne(`${API_URL}/api/auth/register`).flush({ email: 'a@test.com', emailVerificationRequired: true });
+
+    expect(service.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('starts the session with the token returned when the email is verified', () => {
+    const service = create();
+
+    service.verifyEmail('token-del-correo').subscribe();
+    const request = http.expectOne(`${API_URL}/api/auth/verify-email`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ token: 'token-del-correo' });
+    request.flush({ token: fakeToken(['ROLE_CUSTOMER']) });
 
     expect(service.isLoggedIn()).toBe(true);
     expect(service.hasRole('ROLE_CUSTOMER')).toBe(true);
+  });
+
+  it('keeps the session closed when the verification token is rejected', () => {
+    const service = create();
+
+    service.verifyEmail('vencido').subscribe({ error: () => undefined });
+    http.expectOne(`${API_URL}/api/auth/verify-email`)
+      .flush('El enlace no es válido o ya venció. Pedí uno nuevo.', { status: 400, statusText: 'Bad Request' });
+
+    expect(service.isLoggedIn()).toBe(false);
+  });
+
+  it('asks for a new verification link with only the email and reads the plain-text answer', () => {
+    const service = create();
+    let answer = '';
+
+    service.resendVerification('a@test.com').subscribe(message => (answer = message));
+    const request = http.expectOne(`${API_URL}/api/auth/resend-verification`);
+    expect(request.request.body).toEqual({ email: 'a@test.com' });
+    request.flush('Si el correo corresponde a una cuenta pendiente de verificación, te enviamos un nuevo enlace.');
+
+    expect(answer).toContain('te enviamos un nuevo enlace');
+    expect(service.isLoggedIn()).toBe(false);
   });
 
   it('logs out and clears everything', () => {

@@ -12,13 +12,6 @@ import { Register } from './register';
 @Component({ template: '' })
 class BlankPage {}
 
-/** Token con el formato que lee AuthService (payload en base64, sin firma real). */
-const fakeToken = (roles: string[]) => {
-  const payload = { exp: Math.floor(Date.now() / 1000) + 3600, roles };
-
-  return `header.${btoa(JSON.stringify(payload))}.signature`;
-};
-
 describe('Register', () => {
   const registerUrl = 'http://localhost:8081/api/auth/register';
 
@@ -36,14 +29,14 @@ describe('Register', () => {
     password: '12345678'
   };
 
-  const createdUser = (token: string | null) => ({
+  const createdUser = () => ({
     externalId: 'user-1',
     email: validForm.email,
     name: validForm.name,
     lastName: validForm.lastName,
     roles: ['ROLE_CUSTOMER'],
     active: true,
-    token
+    emailVerificationRequired: true
   });
 
   const configure = async (url = '/register') => {
@@ -55,6 +48,7 @@ describe('Register', () => {
         provideRouter([
           { path: 'register', component: Register },
           { path: 'login', component: BlankPage },
+          { path: 'check-email', component: BlankPage },
           { path: 'checkout', component: BlankPage },
           { path: '', component: BlankPage }
         ]),
@@ -121,59 +115,39 @@ describe('Register', () => {
     expect(component.registerForm.invalid).toBe(true);
   });
 
-  // ---------- AUT-01: sesión automática ----------
+  // ---------- verificación de correo: la cuenta queda pendiente ----------
 
-  it('starts the session with the token returned by the registration', async () => {
+  it('goes to the "check your email" screen without starting a session', async () => {
     await configure();
-    const token = fakeToken(['ROLE_CUSTOMER', 'CART_CREATE_OR_UPDATE']);
     component.registerForm.setValue(validForm);
 
-    expect(authService.isLoggedIn()).toBe(false);
-
     await component.onSubmit();
-    http.expectOne(registerUrl).flush(createdUser(token));
+    http.expectOne(registerUrl).flush(createdUser());
     await settle();
 
-    expect(localStorage.getItem('token')).toBe(token);
-    expect(authService.isLoggedIn()).toBe(true);
-    expect(authService.hasRole('ROLE_CUSTOMER')).toBe(true);
-    expect(authService.hasPermission('CART_CREATE_OR_UPDATE')).toBe(true);
-    expect(modal.success).toHaveBeenCalled();
-    // Un solo pedido al backend: no hace un login aparte.
+    // Sin token: el backend deja la cuenta pendiente hasta confirmar el correo.
+    expect(authService.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(
+      ['/check-email'],
+      { state: { email: validForm.email, justSent: true } }
+    );
+    // La dirección no viaja en la URL.
+    expect(router.url).not.toContain('ana.lopez');
     http.expectNone('http://localhost:8081/api/auth/login');
   });
 
-  it('goes to the home page when there was no page to go back to', async () => {
-    await configure();
-    component.registerForm.setValue(validForm);
-
-    await component.onSubmit();
-    http.expectOne(registerUrl).flush(createdUser(fakeToken(['ROLE_CUSTOMER'])));
-    await settle();
-
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
-  });
-
-  it('goes back to the page the user wanted to visit before registering', async () => {
+  it('does not show a welcome message nor go to the home page after registering', async () => {
     await configure('/register?returnUrl=%2Fcheckout');
     component.registerForm.setValue(validForm);
 
     await component.onSubmit();
-    http.expectOne(registerUrl).flush(createdUser(fakeToken(['ROLE_CUSTOMER'])));
+    http.expectOne(registerUrl).flush(createdUser());
     await settle();
 
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/checkout');
-  });
-
-  it('ignores a return url that points outside the application', async () => {
-    await configure('/register?returnUrl=%2F%2Fevil.example.com');
-    component.registerForm.setValue(validForm);
-
-    await component.onSubmit();
-    http.expectOne(registerUrl).flush(createdUser(fakeToken(['ROLE_CUSTOMER'])));
-    await settle();
-
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+    expect(modal.success).not.toHaveBeenCalled();
+    // Un solo cambio de pantalla: el de "revisá tu correo".
+    expect(router.navigate).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the return url in the link to the login page', async () => {
@@ -185,16 +159,23 @@ describe('Register', () => {
     expect(link.getAttribute('href')).toBe('/login?returnUrl=%2Fcheckout');
   });
 
-  it('asks to log in if the backend did not return a token', async () => {
-    await configure('/register?returnUrl=%2Fcheckout');
+  it('shows the limit message when the registration is rate limited (429)', async () => {
+    await configure();
     component.registerForm.setValue(validForm);
 
     await component.onSubmit();
-    http.expectOne(registerUrl).flush(createdUser(null));
+    http.expectOne(registerUrl).flush(
+      'Se hicieron demasiados registros desde tu red. Probá de nuevo en 60 minuto(s).',
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '3600' } }
+    );
     await settle();
 
     expect(authService.isLoggedIn()).toBe(false);
-    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/checkout' } });
+    expect(modal.error).toHaveBeenCalledWith(
+      'Demasiados intentos',
+      'Se hicieron demasiados registros desde tu red. Probá de nuevo en 60 minuto(s).'
+    );
+    expect(router.navigate).not.toHaveBeenCalledWith(['/check-email'], expect.anything());
   });
 
   it('does not start a session when the registration fails', async () => {

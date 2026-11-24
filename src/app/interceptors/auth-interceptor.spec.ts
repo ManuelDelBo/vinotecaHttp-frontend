@@ -91,14 +91,22 @@ describe('authInterceptor', () => {
       request.flush([]);
     });
 
-    it('does not add it to login, registration or other hosts', async () => {
+    it('does not add it to login, registration, email verification or other hosts', async () => {
       await configure(fakeToken());
 
       http.post(`${api}/auth/login`, {}).subscribe();
       http.post(`${api}/auth/register`, {}).subscribe();
+      http.post(`${api}/auth/verify-email`, {}).subscribe();
+      http.post(`${api}/auth/resend-verification`, {}).subscribe();
       http.get('https://otro-servicio.example.com/datos').subscribe();
 
-      for (const url of [`${api}/auth/login`, `${api}/auth/register`, 'https://otro-servicio.example.com/datos']) {
+      for (const url of [
+        `${api}/auth/login`,
+        `${api}/auth/register`,
+        `${api}/auth/verify-email`,
+        `${api}/auth/resend-verification`,
+        'https://otro-servicio.example.com/datos'
+      ]) {
         const request = backend.expectOne(url);
         expect(request.request.headers.has('Authorization')).toBe(false);
         request.flush({});
