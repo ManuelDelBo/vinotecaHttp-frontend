@@ -59,9 +59,45 @@ export const maxBytes = (max: number): ValidatorFn => (control: AbstractControl)
         ? { maxBytes: { max, actual: utf8Length(control.value) } }
         : null;
 
+/**
+ * Política de las contraseñas NUEVAS: 8 a 72 caracteres, al menos una letra y un número. No exige
+ * mayúsculas ni símbolos. Es el espejo de `@PasswordPolicy` en el backend: letra = cualquier letra
+ * Unicode, número = 0-9. No se aplica al login (las cuentas existentes ingresan con lo que tenían).
+ */
+const PASSWORD_LETTER = /\p{L}/u;
+const PASSWORD_NUMBER = /[0-9]/;
+
+export const hasPasswordLetter = (value: string): boolean => PASSWORD_LETTER.test(value);
+export const hasPasswordNumber = (value: string): boolean => PASSWORD_NUMBER.test(value);
+
+export const passwordHasLetter: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
+    typeof control.value === 'string' && control.value.length > 0 && !hasPasswordLetter(control.value)
+        ? { passwordLetter: true }
+        : null;
+
+export const passwordHasNumber: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
+    typeof control.value === 'string' && control.value.length > 0 && !hasPasswordNumber(control.value)
+        ? { passwordNumber: true }
+        : null;
+
+export interface PasswordRequirement {
+    id: 'length' | 'letter' | 'number';
+    label: string;
+    met: (value: string) => boolean;
+}
+
+/** Los requisitos que se le muestran a la persona, en el mismo orden que las validaciones. */
+export const PASSWORD_REQUIREMENTS: PasswordRequirement[] = [
+    { id: 'length', label: `Mínimo ${USER_PASSWORD_MIN_LENGTH} caracteres`, met: value => value.length >= USER_PASSWORD_MIN_LENGTH },
+    { id: 'letter', label: 'Al menos una letra', met: hasPasswordLetter },
+    { id: 'number', label: 'Al menos un número', met: hasPasswordNumber }
+];
+
 export const newPasswordValidators: ValidatorFn[] = [
     notBlank,
     Validators.minLength(USER_PASSWORD_MIN_LENGTH),
     Validators.maxLength(USER_PASSWORD_MAX_LENGTH),
-    maxBytes(USER_PASSWORD_MAX_BYTES)
+    maxBytes(USER_PASSWORD_MAX_BYTES),
+    passwordHasLetter,
+    passwordHasNumber
 ];

@@ -155,10 +155,22 @@ describe('UserForm (edición por un administrador)', () => {
   it('rejects a password that exceeds the BCrypt limit in bytes', async () => {
     await configure(null);
 
-    component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', password: 'ñ'.repeat(40) };
+    component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', password: 'ñ'.repeat(40) + '1' };
     component.saveUser(form());
 
     expect(userService.createUser).not.toHaveBeenCalled();
     expect(component.errorMessage).toContain('demasiado larga');
+  });
+
+  it('rejects a password without a letter or without a number (same policy as the backend)', async () => {
+    await configure(null);
+
+    for (const password of ['12345678', 'sololetrasaqui']) {
+      component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', password };
+      component.saveUser(form());
+    }
+
+    expect(userService.createUser).not.toHaveBeenCalled();
+    expect(component.errorMessage).toContain('al menos una letra y un número');
   });
 });

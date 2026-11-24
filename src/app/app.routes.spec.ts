@@ -24,8 +24,17 @@ describe('app routes', () => {
     expect(all).toContain('management/users/:id/edit');
   });
 
-  it('keeps password recovery for visitors only: signed-in users are redirected', () => {
+  it('lets signed-in users use the password recovery (no guest-only guard): from the profile and from the emailed link', () => {
     for (const path of ['forgot-password', 'reset-password']) {
+      const route = routes.find(candidate => candidate.path === path);
+
+      expect(route).toBeDefined();
+      expect(route?.canActivate ?? []).toHaveLength(0);
+    }
+  });
+
+  it('keeps login and registration for visitors only', () => {
+    for (const path of ['login', 'register']) {
       const route = routes.find(candidate => candidate.path === path);
 
       expect(route?.canActivate?.length).toBeGreaterThan(0);

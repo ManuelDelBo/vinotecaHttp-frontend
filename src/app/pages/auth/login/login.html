@@ -49,7 +49,7 @@
 
         <button type="submit">Ingresar</button>
 
-        @if (passwordRecoveryEnabled) {
+        @if (passwordRecoveryEnabled()) {
         <p class="forgot-link">
             <a routerLink="/forgot-password">¿Olvidaste tu contraseña?</a>
         </p>

@@ -29,7 +29,7 @@ describe('Login', () => {
   let router: Router;
   let modal: { error: ReturnType<typeof vi.fn> };
 
-  const configure = async (url = '/login') => {
+  const configure = async (url = '/login', recoveryEnabled: boolean | 'error' = false) => {
     localStorage.clear();
     modal = { error: vi.fn() };
 
@@ -55,6 +55,15 @@ describe('Login', () => {
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigateByUrl');
+
+    // El login consulta una sola vez si el backend tiene la recuperación habilitada.
+    const status = http.expectOne('http://localhost:8081/api/auth/password-recovery');
+    if (recoveryEnabled === 'error') {
+      status.flush('error', { status: 500, statusText: 'Server Error' });
+    } else {
+      status.flush({ enabled: recoveryEnabled });
+    }
+    harness.detectChanges();
   };
 
   const submit = (token: string) => {
@@ -166,12 +175,26 @@ describe('Login', () => {
     );
   });
 
-  it('hides the password recovery link until emails can really be sent', async () => {
-    await configure();
+  it('hides the password recovery link when the backend has it disabled', async () => {
+    await configure('/login', false);
 
-    expect(component.passwordRecoveryEnabled).toBe(false);
+    expect(component.passwordRecoveryEnabled()).toBe(false);
     expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
     expect(element.textContent).not.toContain('Olvidaste tu contraseña');
+  });
+
+  it('shows the password recovery link when the backend has it enabled', async () => {
+    await configure('/login', true);
+
+    expect(component.passwordRecoveryEnabled()).toBe(true);
+    expect(element.querySelector('a[href="/forgot-password"]')?.textContent).toContain('¿Olvidaste tu contraseña?');
+  });
+
+  it('hides the link when the status cannot be loaded', async () => {
+    await configure('/login', 'error');
+
+    expect(component.passwordRecoveryEnabled()).toBe(false);
+    expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
   });
 
   // ---------- verificación de correo ----------

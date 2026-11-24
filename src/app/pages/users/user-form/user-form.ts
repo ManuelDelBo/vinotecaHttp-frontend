@@ -14,6 +14,8 @@ import {
     USER_PASSWORD_MAX_BYTES,
     USER_PASSWORD_MAX_LENGTH,
     USER_PASSWORD_MIN_LENGTH,
+    hasPasswordLetter,
+    hasPasswordNumber,
     utf8Length
 } from '../../../shared/validation/user-rules';
 
@@ -34,6 +36,8 @@ export class UserForm {
     readonly emailMaxLength = USER_EMAIL_MAX_LENGTH;
     readonly emailPattern = USER_EMAIL_PATTERN;
     readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
+    readonly hasPasswordLetter = hasPasswordLetter;
+    readonly hasPasswordNumber = hasPasswordNumber;
     readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
 
     user: UserRequest = {
@@ -127,6 +131,12 @@ export class UserForm {
 
         if (this.editMode) {
             this.updateUser();
+            return;
+        }
+
+        // Misma política que el backend: al menos una letra y un número.
+        if (!hasPasswordLetter(this.user.password) || !hasPasswordNumber(this.user.password)) {
+            this.errorMessage = 'La contraseña debe tener al menos una letra y un número.';
             return;
         }
 

@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { AuthRequest, AuthResponse } from '../models/auth';
-import { BehaviorSubject, Observable, tap } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, map, of, shareReplay, tap } from 'rxjs';
 import { RegisterRequest, RegisteredUser } from '../models/user';
 import { API_URL } from '../config/api';
-import { announceEmailVerified } from '../shared/verification/email-verified-signal';
+import { announceEmailVerified, announcePasswordReset } from '../shared/verification/email-verified-signal';
 
 interface TokenPayload {
     sub?: string;
@@ -20,6 +20,7 @@ export class AuthService {
 
     private http = inject(HttpClient);
     private apiUrl = `${API_URL}/api/auth`;
+    private passwordRecoveryEnabled$?: Observable<boolean>;
 
     private loggedInSubject = new BehaviorSubject<boolean>(false);
 
@@ -91,6 +92,23 @@ export class AuthService {
     }
 
     /**
+     * Si la recuperación de contraseña está habilitada en el backend (`app.password-recovery.enabled`).
+     * Se consulta UNA sola vez por carga de la aplicación (queda en caché); si el backend no responde
+     * se considera deshabilitada, y la opción no se muestra.
+     */
+    isPasswordRecoveryEnabled(): Observable<boolean> {
+        this.passwordRecoveryEnabled$ ??= this.http
+            .get<{ enabled: boolean }>(`${this.apiUrl}/password-recovery`)
+            .pipe(
+                map(status => status?.enabled === true),
+                catchError(() => of(false)),
+                shareReplay(1)
+            );
+
+        return this.passwordRecoveryEnabled$;
+    }
+
+    /**
      * Pide el enlace de recuperación. La respuesta es la misma exista o no el
      * email, así que no sirve para averiguar qué cuentas están registradas.
      */
@@ -102,11 +120,23 @@ export class AuthService {
         );
     }
 
-    resetPassword(token: string, newPassword: string): Observable<void> {
-        return this.http.post<void>(
+    /**
+     * Restablece la contraseña con el token del correo. Si el backend confirma el cambio, devuelve el token
+     * de sesión de la cuenta, pero NO inicia la sesión acá: la pantalla lo hace cuando la persona presiona
+     * «Continuar» (ver `beginSession`). Avisa a otras pestañas (la que quedó en «te enviamos el enlace»).
+     */
+    resetPassword(token: string, newPassword: string): Observable<AuthResponse> {
+        return this.http.post<AuthResponse>(
             `${this.apiUrl}/reset-password`,
             { token, newPassword }
+        ).pipe(
+            tap(response => announcePasswordReset(this.decodePayload(response.token)?.sub))
         );
+    }
+
+    /** Inicia la sesión con un token que el backend ya emitió (por ejemplo, el de `resetPassword`). */
+    beginSession(token: string): void {
+        this.startSession(token);
     }
 
     /** Único lugar donde se guarda el token y se actualiza el estado de sesión. */

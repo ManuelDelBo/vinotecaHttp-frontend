@@ -32,12 +32,13 @@ describe('Profile (CUSTOMER self edition)', () => {
     updateMyProfile: ReturnType<typeof vi.fn>;
     resendEmailChangeVerification: ReturnType<typeof vi.fn>;
   };
-  let authService: { logout: ReturnType<typeof vi.fn> };
+  let authService: { logout: ReturnType<typeof vi.fn>; isPasswordRecoveryEnabled: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
 
   const configure = async (
     user: User,
-    queryParams: Record<string, string> = {}
+    queryParams: Record<string, string> = {},
+    recoveryEnabled = false
   ) => {
     userService = {
       resendEmailChangeVerification: vi.fn().mockReturnValue(of(undefined)),
@@ -47,7 +48,7 @@ describe('Profile (CUSTOMER self edition)', () => {
       )
     };
 
-    authService = { logout: vi.fn() };
+    authService = { logout: vi.fn(), isPasswordRecoveryEnabled: vi.fn().mockReturnValue(of(recoveryEnabled)) };
     router = { navigate: vi.fn().mockResolvedValue(true) };
 
     await TestBed.configureTestingModule({
@@ -275,5 +276,26 @@ describe('Profile (CUSTOMER self edition)', () => {
       expect(component.passwordError()).toBe('La contraseña actual no es correcta.');
       expect(component.showPasswordForm()).toBe(true);
     });
+  });
+
+  it('does not offer the password recovery when the backend has it disabled', async () => {
+    await configure(customer);
+    fixture.detectChanges();
+
+    expect(component.passwordRecoveryEnabled()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="profile-recovery-link"]')).toBeNull();
+  });
+
+  it('offers the password recovery from the profile without closing the session, when the backend enables it', async () => {
+    await configure(customer, {}, true);
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector('[data-testid="profile-recovery-link"]') as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+
+    link.click();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/forgot-password']);
+    expect(authService.logout).not.toHaveBeenCalled();
   });
 });

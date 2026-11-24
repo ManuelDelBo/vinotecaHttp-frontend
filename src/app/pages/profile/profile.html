@@ -157,8 +157,10 @@
         @if (!showPasswordForm()) {
         <p class="form-hint">
             Cambiá tu contraseña cuando quieras.
-            @if (passwordRecoveryEnabled) {
-            Si te olvidaste la actual, cerrá sesión y usá «¿Olvidaste tu contraseña?» en la pantalla de ingreso.
+            @if (passwordRecoveryEnabled()) {
+            Si te olvidaste la actual,
+            <a href="/forgot-password" (click)="openPasswordRecovery($event)" data-testid="profile-recovery-link">pedí un enlace para restablecerla</a>
+            (no hace falta cerrar sesión).
             }
         </p>
         <button type="button" class="btn-secondary" (click)="startPasswordChange()">
@@ -184,6 +186,10 @@
                     <small class="field-error">
                         @if (passwordForm.get('newPassword')?.hasError('maxBytes')) {
                         Es demasiado larga. Las letras con acento y la ñ cuentan como más de un carácter.
+                        } @else if (passwordForm.get('newPassword')?.hasError('passwordLetter')) {
+                        Debe tener al menos una letra.
+                        } @else if (passwordForm.get('newPassword')?.hasError('passwordNumber')) {
+                        Debe tener al menos un número.
                         } @else {
                         Debe tener entre {{ passwordMinLength }} y {{ passwordMaxLength }} caracteres.
                         }

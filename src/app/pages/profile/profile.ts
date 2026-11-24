@@ -9,7 +9,6 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
-import { PASSWORD_RECOVERY_ENABLED } from '../../config/features';
 import { Address, AddressRequest } from '../../models/address';
 import { Role, User } from '../../models/user';
 import { apiErrorMessage } from '../../shared/validation/api-error';
@@ -68,7 +67,7 @@ export class Profile implements OnInit {
     // Cambio de contraseña. Limitación conocida: las demás sesiones abiertas
     // con la contraseña anterior no se cierran (los tokens de sesión no se
     // pueden revocar individualmente todavía).
-    readonly passwordRecoveryEnabled = PASSWORD_RECOVERY_ENABLED;
+    passwordRecoveryEnabled = signal(false);
     readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
     readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
     showPasswordForm = signal(false);
@@ -101,6 +100,8 @@ export class Profile implements OnInit {
     }
 
     ngOnInit(): void {
+        this.authService.isPasswordRecoveryEnabled().subscribe(enabled => this.passwordRecoveryEnabled.set(enabled));
+
         this.openEditOnLoad = this.route.snapshot.queryParamMap.get('edit') === '1';
         this.loadProfile();
     }
@@ -267,6 +268,12 @@ export class Profile implements OnInit {
                 this.cdr.markForCheck();
             }
         });
+    }
+
+    /** Pide el enlace de recuperación sin cerrar la sesión. */
+    openPasswordRecovery(event: Event): void {
+        event.preventDefault();
+        this.router.navigate(['/forgot-password']);
     }
 
     startPasswordChange(): void {

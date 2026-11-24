@@ -26,7 +26,7 @@ describe('Register', () => {
     name: 'Ana',
     lastName: 'Lopez',
     email: 'ana.lopez@gmail.com',
-    password: '12345678'
+    password: 'clave12345'
   };
 
   const createdUser = () => ({
@@ -100,7 +100,7 @@ describe('Register', () => {
   });
 
   it.each([
-    ['a password shorter than 8 characters', { password: '1234567' }],
+    ['a password shorter than 8 characters', { password: 'abcdef1' }],
     ['a blank password', { password: '        ' }],
     ['an invalid email', { email: 'ana.test.com' }],
     ['a blank name', { name: '   ' }],

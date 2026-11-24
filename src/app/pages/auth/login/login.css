@@ -276,8 +276,9 @@
 }
 
 /* ==========================================
-   AVISOS DE VERIFICACIÓN DE CORREO
-   Mismas variables que el resto del formulario (claro y oscuro).
+   AVISOS DE VERIFICACIÓN DE CORREO Y DE RECUPERACIÓN DE CONTRASEÑA
+   Mismas variables que el resto del formulario (claro y oscuro): fondo integrado
+   con el contenedor, borde sutil y acento malva.
    ========================================== */
 
 .login-form .verification-notice {
@@ -291,8 +292,10 @@
   box-sizing: border-box;
 
   background: var(--wine-surface-alt);
+  background: color-mix(in srgb, var(--wine-primary) 10%, var(--wine-surface));
   border: 1px solid var(--wine-border);
-  border-left: 4px solid var(--wine-accent);
+  border: 1px solid color-mix(in srgb, var(--wine-primary) 32%, var(--wine-border));
+  border-left: 4px solid var(--wine-primary);
   border-radius: 12px;
 
   color: var(--wine-text);
@@ -300,7 +303,14 @@
 }
 
 .login-form .verification-notice--success {
+  background: color-mix(in srgb, var(--wine-primary) 16%, var(--wine-surface));
   border-left-color: var(--wine-primary);
+}
+
+.login-form .verification-notice--error {
+  background: color-mix(in srgb, #c2566b 12%, var(--wine-surface));
+  border-color: color-mix(in srgb, #c2566b 40%, var(--wine-border));
+  border-left-color: #c2566b;
 }
 
 .login-form .verification-notice p {

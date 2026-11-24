@@ -98,6 +98,9 @@ describe('authInterceptor', () => {
       http.post(`${api}/auth/register`, {}).subscribe();
       http.post(`${api}/auth/verify-email`, {}).subscribe();
       http.post(`${api}/auth/resend-verification`, {}).subscribe();
+      http.post(`${api}/auth/forgot-password`, {}).subscribe();
+      http.post(`${api}/auth/reset-password`, {}).subscribe();
+      http.get(`${api}/auth/password-recovery`).subscribe();
       http.get('https://otro-servicio.example.com/datos').subscribe();
 
       for (const url of [
@@ -105,6 +108,9 @@ describe('authInterceptor', () => {
         `${api}/auth/register`,
         `${api}/auth/verify-email`,
         `${api}/auth/resend-verification`,
+        `${api}/auth/forgot-password`,
+        `${api}/auth/reset-password`,
+        `${api}/auth/password-recovery`,
         'https://otro-servicio.example.com/datos'
       ]) {
         const request = backend.expectOne(url);

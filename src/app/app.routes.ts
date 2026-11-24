@@ -70,8 +70,10 @@ export const routes: Routes = [
     // Authentication
     { path: 'login', component: Login, canActivate: [guestOnlyGuard] },
     { path: 'register', component: Register, canActivate: [guestOnlyGuard] },
-    { path: 'forgot-password', component: ForgotPassword, canActivate: [guestOnlyGuard] },
-    { path: 'reset-password', component: ResetPassword, canActivate: [guestOnlyGuard] },
+    // Recuperacion de contrasena: sin guestOnlyGuard a proposito. Quien tiene la sesion abierta puede pedirla
+    // desde el perfil y abrir el enlace del correo en el mismo navegador sin que lo manden al inicio.
+    { path: 'forgot-password', component: ForgotPassword },
+    { path: 'reset-password', component: ResetPassword },
 
     // Verificacion de correo: "revisa tu correo" (sin sesion) y destino del enlace del correo.
     // verify-email es publica y SIN guestOnlyGuard: una persona con sesion tambien confirma asi

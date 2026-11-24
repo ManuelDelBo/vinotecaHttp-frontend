@@ -115,4 +115,71 @@ describe('AuthService', () => {
     expect(service.getToken()).toBeNull();
     expect(localStorage.getItem('token')).toBeNull();
   });
+
+  it('asks the backend only once whether the password recovery is enabled and keeps the answer', () => {
+    const service = create();
+    const answers: boolean[] = [];
+
+    service.isPasswordRecoveryEnabled().subscribe(enabled => answers.push(enabled));
+    http.expectOne(`${API_URL}/api/auth/password-recovery`).flush({ enabled: true });
+    service.isPasswordRecoveryEnabled().subscribe(enabled => answers.push(enabled));
+    service.isPasswordRecoveryEnabled().subscribe(enabled => answers.push(enabled));
+
+    // Sin más pedidos: http.verify() (afterEach) falla si hubiera otro pendiente.
+    expect(answers).toEqual([true, true, true]);
+  });
+
+  it('treats the recovery as disabled when the status cannot be loaded or is not exactly true', () => {
+    const service = create();
+    let answer: boolean | null = null;
+
+    service.isPasswordRecoveryEnabled().subscribe(enabled => (answer = enabled));
+    http.expectOne(`${API_URL}/api/auth/password-recovery`).flush('error', { status: 503, statusText: 'Unavailable' });
+
+    expect(answer).toBe(false);
+  });
+
+  it('resets the password without starting a session and warns other tabs; the session starts only with beginSession', () => {
+    const service = create();
+    const token = fakeToken(['ROLE_CUSTOMER']);
+
+    service.resetPassword('enlace', 'clave-nueva-1').subscribe(response => expect(response.token).toBe(token));
+    const request = http.expectOne(`${API_URL}/api/auth/reset-password`);
+    expect(request.request.body).toEqual({ token: 'enlace', newPassword: 'clave-nueva-1' });
+    request.flush({ token });
+
+    // Todavía no hay sesión: el token solo se devuelve a quien llama.
+    expect(service.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem('token')).toBeNull();
+
+    service.beginSession(token);
+
+    expect(service.isLoggedIn()).toBe(true);
+    expect(service.hasRole('ROLE_CUSTOMER')).toBe(true);
+  });
+
+  it('does not start a session when the reset is rejected', () => {
+    const service = create();
+
+    service.resetPassword('enlace', 'clave-nueva-1').subscribe({ error: () => undefined });
+    http.expectOne(`${API_URL}/api/auth/reset-password`)
+      .flush('La nueva contraseña debe ser diferente de la actual.', { status: 409, statusText: 'Conflict' });
+
+    expect(service.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem('vinoteca.passwordReset')).toBeNull();
+  });
+
+  it('leaves a mark for other tabs (address and time only) once the password was reset', () => {
+    const service = create();
+    const payload = { sub: 'ana@test.com', exp: Math.floor(Date.now() / 1000) + 3600, roles: ['ROLE_CUSTOMER'] };
+    const token = `header.${btoa(JSON.stringify(payload))}.signature`;
+
+    service.resetPassword('enlace', 'clave-nueva-1').subscribe();
+    http.expectOne(`${API_URL}/api/auth/reset-password`).flush({ token });
+
+    const mark = localStorage.getItem('vinoteca.passwordReset') ?? '';
+    expect(Object.keys(JSON.parse(mark)).sort()).toEqual(['at', 'email']);
+    expect(JSON.parse(mark).email).toBe('ana@test.com');
+    expect(mark).not.toContain(token);
+  });
 });

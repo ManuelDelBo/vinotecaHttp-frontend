@@ -1,12 +1,17 @@
 import { FormControl } from '@angular/forms';
 
 import {
+    PASSWORD_REQUIREMENTS,
     USER_EMAIL_MAX_LENGTH,
     USER_NAME_MAX_LENGTH,
     USER_PASSWORD_MAX_LENGTH,
     emailValidators,
+    hasPasswordLetter,
+    hasPasswordNumber,
     newPasswordValidators,
     notBlank,
+    passwordHasLetter,
+    passwordHasNumber,
     personNameValidators,
     utf8Length
 } from './user-rules';
@@ -67,15 +72,49 @@ describe('user validation rules', () => {
 
     describe('new password', () => {
         it('requires between 8 and 72 characters', () => {
-            expect(isValid('1234567', newPasswordValidators)).toBe(false);
-            expect(isValid('12345678', newPasswordValidators)).toBe(true);
-            expect(isValid('a'.repeat(USER_PASSWORD_MAX_LENGTH), newPasswordValidators)).toBe(true);
-            expect(isValid('a'.repeat(USER_PASSWORD_MAX_LENGTH + 1), newPasswordValidators)).toBe(false);
+            expect(isValid('abcdef1', newPasswordValidators)).toBe(false);
+            expect(isValid('abcdefg1', newPasswordValidators)).toBe(true);
+            expect(isValid('a1'.repeat(USER_PASSWORD_MAX_LENGTH / 2), newPasswordValidators)).toBe(true);
+            expect(isValid('a1'.repeat(USER_PASSWORD_MAX_LENGTH / 2) + 'b', newPasswordValidators)).toBe(false);
         });
 
         it('rejects empty and blank passwords', () => {
             expect(isValid('', newPasswordValidators)).toBe(false);
             expect(isValid('        ', newPasswordValidators)).toBe(false);
+        });
+
+        it('requires at least one letter and one number (same policy as the backend)', () => {
+            expect(isValid('sololetrasaqui', newPasswordValidators)).toBe(false);
+            expect(isValid('1234567890', newPasswordValidators)).toBe(false);
+            expect(isValid('12345678!?', newPasswordValidators)).toBe(false);
+            expect(isValid('clave1234', newPasswordValidators)).toBe(true);
+        });
+
+        it('does not require uppercase or symbols, and accepts accented letters', () => {
+            expect(isValid('todominuscula1', newPasswordValidators)).toBe(true);
+            expect(isValid('contraseña1', newPasswordValidators)).toBe(true);
+            expect(isValid('ñandú1234', newPasswordValidators)).toBe(true);
+        });
+
+        it('counts only 0-9 as numbers, like the backend', () => {
+            expect(hasPasswordNumber('abcdefgh٣٤٥')).toBe(false);
+            expect(hasPasswordNumber('abcdefgh１２')).toBe(false);
+            expect(hasPasswordNumber('abcdefgh5')).toBe(true);
+            expect(hasPasswordLetter('12345678')).toBe(false);
+        });
+
+        it('reports which requirement fails', () => {
+            const control = (value: string) => new FormControl(value);
+
+            expect(passwordHasLetter(control('12345678'))).toEqual({ passwordLetter: true });
+            expect(passwordHasNumber(control('abcdefgh'))).toEqual({ passwordNumber: true });
+            expect(passwordHasLetter(control('abc123'))).toBeNull();
+        });
+
+        it('lists the three requirements the screen shows, in order', () => {
+            expect(PASSWORD_REQUIREMENTS.map(requirement => requirement.id)).toEqual(['length', 'letter', 'number']);
+            expect(PASSWORD_REQUIREMENTS.map(requirement => requirement.met('abcdefg1'))).toEqual([true, true, true]);
+            expect(PASSWORD_REQUIREMENTS.map(requirement => requirement.met('abc'))).toEqual([false, true, false]);
         });
     });
 });
@@ -95,7 +134,7 @@ describe('password byte limit (BCrypt)', () => {
     });
 
     it('accepts multibyte text up to exactly 72 bytes', () => {
-        expect(new FormControl('ñ'.repeat(36), newPasswordValidators).valid).toBe(true);
-        expect(new FormControl('a'.repeat(72), newPasswordValidators).valid).toBe(true);
+        expect(new FormControl('ñ'.repeat(35) + '1', newPasswordValidators).valid).toBe(true);
+        expect(new FormControl('a'.repeat(71) + '1', newPasswordValidators).valid).toBe(true);
     });
 });

@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PASSWORD_RECOVERY_ENABLED } from '../../../config/features';
 import { AuthService } from '../../../services/auth.service';
 import { SESSION_EXPIRED_PARAM } from '../../../interceptors/auth-interceptor';
 import { ModalService } from '../../../shared/modal/modal.service';
@@ -33,8 +32,8 @@ export class Login implements OnInit {
   /** Momento en que apareció el aviso de cuenta pendiente: solo cuentan confirmaciones posteriores. */
   private noticeSince = 0;
 
-  /** El enlace de recuperación se oculta hasta que exista el envío de correos. */
-  readonly passwordRecoveryEnabled = PASSWORD_RECOVERY_ENABLED;
+  /** El enlace de recuperación solo se muestra si el backend la tiene habilitada. */
+  passwordRecoveryEnabled = signal(false);
 
   private modal = inject(ModalService);
   private route = inject(ActivatedRoute);
@@ -61,6 +60,8 @@ export class Login implements OnInit {
   ) { }
 
   ngOnInit(): void {
+    this.authService.isPasswordRecoveryEnabled().subscribe(enabled => this.passwordRecoveryEnabled.set(enabled));
+
     this.loginForm = this.fb.group({
       // Igual que el backend (@NotBlank): un usuario de solo espacios no es válido.
       username: ['', notBlank],
