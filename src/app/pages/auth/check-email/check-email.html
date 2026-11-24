@@ -1,5 +1,15 @@
 <div class="login-container">
     <form [formGroup]="form" (ngSubmit)="resend()" class="login-form">
+        @if (emailConfirmed()) {
+        <h1>Correo confirmado</h1>
+
+        <div class="verification-notice verification-notice--success" role="status" data-testid="email-confirmed">
+            <p class="verification-notice__title">¡Tu correo ya está confirmado!</p>
+            <p class="verification-notice__text">Tu cuenta está activa y ya podés iniciar sesión.</p>
+        </div>
+
+        <p><a routerLink="/login">Iniciar sesión</a></p>
+        } @else {
         <h1>Revisá tu correo</h1>
 
         @if (knownEmail()) {
@@ -44,5 +54,6 @@
             Revisá también la carpeta de spam. ¿Ya confirmaste?
             <a routerLink="/login">Iniciá sesión</a>
         </p>
+        }
     </form>
 </div>

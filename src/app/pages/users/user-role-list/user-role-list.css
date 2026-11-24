@@ -385,3 +385,38 @@
         transform: none;
     }
 }
+
+/* Estado de verificación del correo (clientes) */
+.estado-verificacion {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.estado-verificado {
+    background: #e5f1e9;
+    color: #28633e;
+    border-color: #cbe1d2;
+}
+
+.estado-pendiente {
+    background: var(--wine-surface-alt, #ece3d9);
+    color: var(--wine-text, #302631);
+    border-color: var(--wine-accent, #c6a16b);
+}
+
+.estado-vencido {
+    background: #f8e9eb;
+    color: #9c3545;
+    border-color: #efd1d6;
+}
+
+.datos-usuario .aviso-sin-verificar {
+    margin-top: 8px;
+    font-size: 12px;
+}

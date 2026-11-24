@@ -83,10 +83,6 @@ export class Login implements OnInit {
       return;
     }
 
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-      return;
-    }
-
     if (wasVerifiedSince(email, this.noticeSince)) {
       this.unverifiedEmail.set('');
       this.resendMessage.set('');

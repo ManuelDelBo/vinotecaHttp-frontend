@@ -245,3 +245,19 @@
         transform: none;
     }
 }
+
+/* Detalle de clientes sin confirmar (no se suman al total) */
+.detalle-clientes {
+    display: block;
+    margin: 0 0 14px;
+    color: var(--wine-muted, #786d75);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+#error-resumen {
+    margin: 0 0 18px;
+    color: var(--wine-primary, #632b50);
+    font-weight: 600;
+}

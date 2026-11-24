@@ -76,7 +76,9 @@ export const routes: Routes = [
     // Verificacion de correo: "revisa tu correo" (sin sesion) y destino del enlace del correo.
     // verify-email es publica y SIN guestOnlyGuard: una persona con sesion tambien confirma asi
     // un cambio de correo.
-    { path: 'check-email', component: CheckEmail, canActivate: [guestOnlyGuard] },
+    // check-email decide sola: con sesion y sin confirmacion pendiente va al inicio, pero si la cuenta que
+    // esperaba se confirmo en otra pestana muestra el aviso (tambien despues de recargar).
+    { path: 'check-email', component: CheckEmail },
     { path: 'verify-email', component: VerifyEmail },
 
     // Profile

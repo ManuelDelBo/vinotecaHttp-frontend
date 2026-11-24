@@ -5,6 +5,10 @@
         <p>Administrá los usuarios del sistema.</p>
     </div>
 
+    @if (loadFailed()) {
+    <p id="error-resumen" role="alert">No se pudieron cargar los totales.</p>
+    }
+
     <div id="tarjetas-usuarios">
 
         <div class="tarjeta-usuario">
@@ -26,8 +30,15 @@
         <div class="tarjeta-usuario">
             <div class="icono-usuario">♙</div>
             <h2>Clientes</h2>
-            <p class="cantidad">{{ customerCount() }}</p>
-            <span>Usuarios registrados</span>
+            <p class="cantidad" data-testid="clientes-verificados">{{ customerCount() }}</p>
+            <span>Clientes verificados</span>
+            @if (pendingCustomerCount() > 0 || expiredCustomerCount() > 0) {
+            <small class="detalle-clientes" data-testid="clientes-sin-verificar">
+                Sin confirmar (no incluidos):
+                {{ pendingCustomerCount() }} {{ pendingCustomerCount() === 1 ? 'pendiente' : 'pendientes' }} ·
+                {{ expiredCustomerCount() }} con enlace vencido
+            </small>
+            }
             <a routerLink="customer">Gestionar</a>
         </div>
 

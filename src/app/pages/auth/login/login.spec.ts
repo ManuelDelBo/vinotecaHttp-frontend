@@ -267,9 +267,9 @@ describe('Login', () => {
 
     expect(component.emailConfirmed()).toBe(true);
     expect(element.querySelector('[data-testid="email-confirmed"]')?.textContent)
-      .toContain('¡Correo confirmado!');
+      .toContain('¡Tu correo ya está confirmado!');
     expect(element.querySelector('[data-testid="email-confirmed"]')?.textContent)
-      .toContain('Tu cuenta ya está activa. Ya podés iniciar sesión.');
+      .toContain('Tu cuenta está activa y ya podés iniciar sesión.');
     // El aviso de cuenta pendiente deja de mostrarse.
     expect(element.querySelector('[data-testid="email-not-verified"]')).toBeNull();
   });

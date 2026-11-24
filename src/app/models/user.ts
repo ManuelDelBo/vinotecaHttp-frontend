@@ -7,8 +7,25 @@ export interface User {
     active: boolean;
     /** false mientras la cuenta no confirmó su correo. */
     emailVerified?: boolean;
+    /** Verificado, pendiente (enlace vigente) o con el enlace vencido; lo calcula el backend. */
+    verificationStatus?: VerificationStatus;
     /** Dirección nueva a la espera de confirmación (el correo actual sigue vigente hasta entonces). */
     pendingEmail?: string | null;
+}
+
+export type VerificationStatus = 'VERIFIED' | 'PENDING' | 'LINK_EXPIRED';
+
+/**
+ * Totales de «Gestión de usuarios», calculados por el backend sobre usuarios activos.
+ * `verifiedCustomers` es el número de la tarjeta «Clientes»: los pendientes y los de enlace vencido
+ * se informan aparte y NO se suman.
+ */
+export interface UserSummary {
+    administrators: number;
+    employees: number;
+    verifiedCustomers: number;
+    pendingCustomers: number;
+    expiredCustomers: number;
 }
 
 export interface UserRequest {
@@ -48,6 +65,12 @@ export interface UserUpdateRequest {
     email: string;
     /** Solo para empleados y administradores; los clientes no cambian de rol. */
     role?: Role;
+}
+
+/** Resultado de la eliminación definitiva: DELETED (se borró) o ANONYMIZED (tenía pedidos: se conserva el historial). */
+export interface UserPurgeResult {
+    outcome: 'DELETED' | 'ANONYMIZED';
+    message: string;
 }
 
 export interface ChangePasswordRequest {

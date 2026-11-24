@@ -130,7 +130,7 @@ describe('Register', () => {
     expect(localStorage.getItem('token')).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(
       ['/check-email'],
-      { state: { email: validForm.email, justSent: true } }
+      { state: { email: validForm.email, justSent: true, sentAt: expect.any(Number) } }
     );
     // La dirección no viaja en la URL.
     expect(router.url).not.toContain('ana.lopez');

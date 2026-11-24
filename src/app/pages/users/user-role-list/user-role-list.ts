@@ -68,6 +68,25 @@ export class UserRoleList implements OnInit {
         });
     }
 
+    /** Texto de la etiqueta de verificación (solo clientes). */
+    statusLabel(user: User): string {
+        switch (user.verificationStatus) {
+            case 'PENDING':
+                return 'Pendiente de verificación';
+            case 'LINK_EXPIRED':
+                return 'Enlace vencido';
+            case 'VERIFIED':
+                return 'Verificado';
+            default:
+                return '';
+        }
+    }
+
+    /** Un cliente que todavía no confirmó su correo (enlace vigente o vencido). */
+    isUnverified(user: User): boolean {
+        return user.verificationStatus === 'PENDING' || user.verificationStatus === 'LINK_EXPIRED';
+    }
+
     toggleInactive(): void {
         this.showingInactive.update(value => !value);
         this.loadUsers();
@@ -95,6 +114,46 @@ export class UserRoleList implements OnInit {
                 // El backend explica el motivo (por ejemplo, que no se puede
                 // deshabilitar la propia cuenta ni al último administrador).
                 this.mensaje.set(apiErrorMessage(error, 'No se pudo deshabilitar el usuario.'));
+            }
+        });
+    }
+
+    /** Solo clientes deshabilitados: libera el correo (borrado o anonimización, lo decide el backend). */
+    get canPurge(): boolean {
+        return this.showingInactive() && this.role === 'ROLE_CUSTOMER';
+    }
+
+    async purgeUser(user: User): Promise<void> {
+        if (!this.canPurge) {
+            return;
+        }
+
+        const confirmed = await this.modal.confirm({
+            title: 'Eliminar definitivamente',
+            message: `¿Querés eliminar definitivamente a ${user.name} ${user.lastName}?`,
+            detail: user.email,
+            warning: 'No se puede deshacer. Si el cliente no tiene pedidos, se borran todos sus datos. '
+                + 'Si tiene pedidos, la cuenta se anonimiza: se conserva el historial de compras sin sus datos personales. '
+                + 'En ambos casos el correo queda disponible para un nuevo registro.',
+            requiredText: user.email,
+            requiredTextLabel: 'Para confirmar, escribí el correo de la cuenta:',
+            confirmLabel: 'Eliminar definitivamente',
+            cancelLabel: 'Cancelar',
+            variant: 'danger'
+        });
+
+        if (!confirmed) {
+            return;
+        }
+
+        this.userService.purgeUser(user.id, user.email).subscribe({
+            next: result => {
+                this.mensaje.set(result.message);
+                this.loadUsers(true);
+            },
+            error: error => {
+                // El backend explica el motivo (cuenta habilitada, pedidos pendientes, etc.).
+                this.mensaje.set(apiErrorMessage(error, 'No se pudo eliminar la cuenta.'));
             }
         });
     }

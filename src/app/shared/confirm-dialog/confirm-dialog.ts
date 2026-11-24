@@ -43,14 +43,36 @@ export class ConfirmDialog implements AfterViewInit, OnDestroy {
   @Input() showCancel = true;
   @Input() variant: DialogVariant = 'confirm';
 
+  /**
+   * Si se define, el botón de confirmar queda deshabilitado hasta que se escriba ese texto
+   * (sin distinguir mayúsculas ni espacios alrededor). Evita confirmar sobre el elemento equivocado.
+   */
+  @Input() requiredText = '';
+  @Input() requiredTextLabel = '';
+
+  typedText = '';
+
   @Output() confirmed = new EventEmitter<void>();
   @Output() cancelled = new EventEmitter<void>();
 
   @ViewChild('dialogCard') private dialogCard?: ElementRef<HTMLElement>;
   @ViewChild('confirmButton') private confirmButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('cancelButton') private cancelButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('requiredInput') private requiredInput?: ElementRef<HTMLInputElement>;
 
   private previousOverflow = '';
+
+  readonly inputId = `wine-dialog-input-${this.instanceId}`;
+
+  /** true cuando no se exige texto o el escrito coincide. */
+  get textMatches(): boolean {
+    return !this.requiredText
+      || this.typedText.trim().toLowerCase() === this.requiredText.trim().toLowerCase();
+  }
+
+  onTyped(event: Event): void {
+    this.typedText = (event.target as HTMLInputElement).value;
+  }
 
   get icon(): string {
     switch (this.variant) {
@@ -67,9 +89,11 @@ export class ConfirmDialog implements AfterViewInit, OnDestroy {
     this.previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const target = this.variant === 'danger'
-      ? this.cancelButton?.nativeElement
-      : this.confirmButton?.nativeElement;
+    const target = this.requiredText
+      ? this.requiredInput?.nativeElement
+      : this.variant === 'danger'
+        ? this.cancelButton?.nativeElement
+        : this.confirmButton?.nativeElement;
 
     target?.focus();
   }
@@ -84,7 +108,7 @@ export class ConfirmDialog implements AfterViewInit, OnDestroy {
   }
 
   onConfirm(): void {
-    if (this.busy) return;
+    if (this.busy || !this.textMatches) return;
     this.confirmed.emit();
   }
 

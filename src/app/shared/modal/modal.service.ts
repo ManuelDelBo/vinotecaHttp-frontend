@@ -10,6 +10,9 @@ export interface ModalOptions {
   cancelLabel?: string;
   showCancel?: boolean;
   variant?: DialogVariant;
+  /** Texto exacto que hay que escribir para poder confirmar (por ejemplo, el correo de la cuenta). */
+  requiredText?: string;
+  requiredTextLabel?: string;
 }
 
 interface ModalState extends ModalOptions {

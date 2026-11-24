@@ -89,7 +89,7 @@ export class Register implements OnInit {
         // Se pasa a "revisá tu correo"; la dirección viaja en el estado de la
         // navegación (no en la URL) y justSent activa la cuenta regresiva del reenvío.
         this.router.navigate(['/check-email'], {
-          state: { email: usuario.email ?? userData.email, justSent: true }
+          state: { email: usuario.email ?? userData.email, justSent: true, sentAt: Date.now() }
         });
       },
       error: (e) => {
