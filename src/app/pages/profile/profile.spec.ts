@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -14,7 +15,8 @@ const customer: User = {
   name: 'Ana',
   lastName: 'Pérez',
   roles: ['ROLE_CUSTOMER'],
-  active: true
+  active: true,
+  birthDate: '1990-05-20'
 };
 
 const employee: User = {
@@ -124,7 +126,8 @@ describe('Profile (CUSTOMER self edition)', () => {
     expect(userService.updateMyProfile).toHaveBeenCalledWith({
       name: 'Ana María',
       lastName: 'Pérez',
-      email: 'ana@test.com'
+      email: 'ana@test.com',
+      birthDate: '1990-05-20'
     });
     expect(component.profileSuccess()).toContain('Perfil actualizado correctamente');
     expect(authService.logout).not.toHaveBeenCalled();
@@ -145,7 +148,8 @@ describe('Profile (CUSTOMER self edition)', () => {
     expect(userService.updateMyProfile).toHaveBeenCalledWith({
       name: 'Ana',
       lastName: 'Pérez',
-      email: 'nueva@test.com'
+      email: 'nueva@test.com',
+      birthDate: '1990-05-20'
     });
     expect(authService.logout).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(
@@ -215,6 +219,110 @@ describe('Profile (CUSTOMER self edition)', () => {
 
     expect(userService.updateMyProfile).not.toHaveBeenCalled();
     expect(component.profileFormError()).toContain('Revisá los datos');
+  });
+
+  // ---------- Fecha de nacimiento ----------
+
+  describe('birth date', () => {
+    const toDisplay = (iso: string) => iso.split('-').reverse().join('/');
+    const daysFromToday = (years: number, days = 0) => {
+      const now = new Date();
+      const d = new Date(now.getFullYear() - years, now.getMonth(), now.getDate() + days);
+      return `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    it('shows the birth date as DD/MM/AAAA next to the personal data', async () => {
+      await configure(customer);
+
+      const value = fixture.nativeElement.querySelector('[data-testid="profile-birth-date"]');
+      expect(value.textContent.trim()).toBe('20/05/1990');
+      expect(fixture.nativeElement.querySelector('.profile-data').textContent).toContain('Fecha de nacimiento');
+    });
+
+    it('is also shown to staff accounts, and hidden when the backend does not send it', async () => {
+      await configure(employee);
+      expect(fixture.nativeElement.querySelector('[data-testid="profile-birth-date"]').textContent.trim()).toBe('20/05/1990');
+
+      TestBed.resetTestingModule();
+      await configure({ ...customer, birthDate: undefined });
+      expect(fixture.nativeElement.querySelector('[data-testid="profile-birth-date"]')).toBeNull();
+    });
+
+    it('loads the current value in the edit form and shows it in the picker', async () => {
+      await configure(customer);
+      component.startProfileEdit();
+      fixture.detectChanges();
+
+      expect(component.profileForm.get('birthDate')?.value).toBe('1990-05-20');
+      expect(fixture.nativeElement.querySelector('#profileBirthDate').textContent).toContain('20/05/1990');
+    });
+
+    it('sends the new date to the backend, shows the saved value and keeps the form valid', async () => {
+      await configure(customer);
+      component.startProfileEdit();
+      component.profileForm.patchValue({ birthDate: '1985-11-30' });
+
+      component.saveProfile();
+      fixture.detectChanges();
+
+      expect(userService.updateMyProfile).toHaveBeenCalledWith({
+        name: 'Ana', lastName: 'Pérez', email: 'ana@test.com', birthDate: '1985-11-30'
+      });
+      expect(component.profileSuccess()).toContain('Perfil actualizado correctamente');
+      expect(fixture.nativeElement.querySelector('[data-testid="profile-birth-date"]').textContent.trim())
+        .toBe(toDisplay('1985-11-30'));
+    });
+
+    it('accepts exactly 18 years and rejects someone who turns 18 tomorrow', async () => {
+      await configure(customer);
+      component.startProfileEdit();
+
+      component.profileForm.patchValue({ birthDate: daysFromToday(18) });
+      expect(component.profileForm.valid).toBe(true);
+
+      component.profileForm.patchValue({ birthDate: daysFromToday(18, 1) });
+      component.saveProfile();
+
+      expect(component.profileForm.invalid).toBe(true);
+      expect(component.birthDateMessage).toBe('Debés tener al menos 18 años para crear una cuenta');
+      expect(userService.updateMyProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects a minor, a future date, an empty date and an impossible date, with a clear message each', async () => {
+      await configure(customer);
+      component.startProfileEdit();
+
+      const attempt = (value: string, message: string) => {
+        component.profileForm.patchValue({ birthDate: value });
+        component.profileForm.get('birthDate')?.markAsTouched();
+        // La pantalla se actualiza con OnPush: sin un evento del usuario hay que avisarle que cambió.
+        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+        fixture.detectChanges();
+
+        expect(component.profileForm.get('birthDate')?.invalid).toBe(true);
+        expect(fixture.nativeElement.querySelector('[data-testid="birth-date-error"]').textContent.trim()).toBe(message);
+      };
+
+      attempt(daysFromToday(10), 'Debés tener al menos 18 años para crear una cuenta');
+      attempt(daysFromToday(-1), 'La fecha de nacimiento no puede ser futura.');
+      attempt('', 'La fecha de nacimiento es obligatoria.');
+      attempt('2001-02-30', 'Ingresá una fecha de nacimiento válida.');
+
+      component.saveProfile();
+      expect(userService.updateMyProfile).not.toHaveBeenCalled();
+    });
+
+    it('shows a readable message when the backend rejects the date', async () => {
+      await configure(customer);
+      userService.updateMyProfile.mockReturnValue(
+        throwError(() => ({ status: 400, error: { birthDate: 'You must be at least 18 years old to create an account' } }))
+      );
+      component.startProfileEdit();
+
+      component.saveProfile();
+
+      expect(component.profileFormError()).toContain('fecha de nacimiento');
+    });
   });
 
   // ---------- USR-03 ----------

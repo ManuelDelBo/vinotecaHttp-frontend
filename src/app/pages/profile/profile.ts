@@ -13,10 +13,16 @@ import { Address, AddressRequest } from '../../models/address';
 import { Role, User } from '../../models/user';
 import { apiErrorMessage } from '../../shared/validation/api-error';
 import {
+    BIRTH_DATE_MESSAGES,
+    USER_FIELD_LABELS,
     USER_PASSWORD_MAX_LENGTH,
     USER_PASSWORD_MIN_LENGTH,
+    birthDateProblem,
+    birthDateValidator,
     newPasswordValidators
 } from '../../shared/validation/user-rules';
+import { DatePicker } from '../../shared/date-picker/date-picker';
+import { formatDisplayDate } from '../../shared/date-picker/calendar-math';
 import { AddressService } from '../../services/address.service';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
@@ -26,9 +32,10 @@ const trimmedRequired = (control: AbstractControl): ValidationErrors | null => {
         ? null
         : { required: true };
 };
+import { PasswordToggle } from '../../shared/password-toggle/password-toggle';
 
 @Component({
-    imports: [ReactiveFormsModule, ConfirmDialog],
+    imports: [ReactiveFormsModule, ConfirmDialog, PasswordToggle, DatePicker],
     selector: 'app-profile',
     styleUrl: './profile.css',
     templateUrl: './profile.html',
@@ -191,6 +198,7 @@ export class Profile implements OnInit {
         const name = raw.name.trim();
         const lastName = raw.lastName.trim();
         const email = raw.email.trim();
+        const birthDate: string = raw.birthDate;
         const emailChanged = email.toLowerCase() !== currentUser.email.toLowerCase();
 
         this.profileFormError.set('');
@@ -198,7 +206,7 @@ export class Profile implements OnInit {
         this.savingProfile.set(true);
         this.cdr.markForCheck();
 
-        this.userService.updateMyProfile({ name, lastName, email }).subscribe({
+        this.userService.updateMyProfile({ name, lastName, email, birthDate }).subscribe({
             next: updated => {
                 this.savingProfile.set(false);
                 this.user.set(updated);
@@ -235,7 +243,7 @@ export class Profile implements OnInit {
             error: error => {
                 this.savingProfile.set(false);
                 this.profileFormError.set(
-                    this.resolveError(error, 'No se pudo actualizar tu perfil.')
+                    apiErrorMessage(error, 'No se pudo actualizar tu perfil.', USER_FIELD_LABELS)
                 );
                 this.cdr.markForCheck();
             }
@@ -346,6 +354,18 @@ export class Profile implements OnInit {
         const control = this.profileForm.get(controlName);
 
         return !!control && control.invalid && (control.touched || control.dirty);
+    }
+
+    /** Motivo por el que la fecha de nacimiento no sirve, en español; vacío si es válida. */
+    get birthDateMessage(): string {
+        const problem = birthDateProblem(this.profileForm.get('birthDate')?.value);
+
+        return problem ? BIRTH_DATE_MESSAGES[problem] : '';
+    }
+
+    /** `1990-05-20` → `20/05/1990`. */
+    formatBirthDate(isoDate: string | null | undefined): string {
+        return formatDisplayDate(isoDate);
     }
 
     loadAddresses(userExternalId: string): void {
@@ -541,6 +561,7 @@ export class Profile implements OnInit {
             name: [user?.name ?? '', trimmedRequired],
             lastName: [user?.lastName ?? '', trimmedRequired],
             email: [user?.email ?? '', [trimmedRequired, Validators.email]],
+            birthDate: [user?.birthDate ?? '', birthDateValidator],
         });
     }
 

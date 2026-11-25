@@ -3,7 +3,8 @@ import { Component, OnInit, inject } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
-  ReactiveFormsModule
+  ReactiveFormsModule,
+  Validators
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
@@ -19,12 +20,19 @@ import {
   USER_PASSWORD_MAX_LENGTH,
   USER_PASSWORD_MIN_LENGTH,
   emailValidators,
+  BIRTH_DATE_MESSAGES,
+  USER_BIRTH_DATE_MIN,
+  birthDateProblem,
+  birthDateValidator,
   newPasswordValidators,
-  personNameValidators
+  passwordsMatchValidator,
+  personNameValidators,
+  todayIso
 } from '../../../shared/validation/user-rules';
+import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, PasswordToggle],
   selector: 'app-register',
   styleUrl: './register.css',
   templateUrl: './register.html',
@@ -37,6 +45,10 @@ export class Register implements OnInit {
   readonly emailMaxLength = USER_EMAIL_MAX_LENGTH;
   readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
   readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
+
+  /** El selector de fecha no deja elegir días futuros ni anteriores a 1900. */
+  readonly birthDateMin = USER_BIRTH_DATE_MIN;
+  readonly maxBirthDate = todayIso();
 
   private modal = inject(ModalService);
   private route = inject(ActivatedRoute);
@@ -64,8 +76,28 @@ export class Register implements OnInit {
       name: ['', personNameValidators],
       lastName: ['', personNameValidators],
       email: ['', emailValidators],
-      password: ['', newPasswordValidators]
-    });
+      birthDate: ['', birthDateValidator],
+      password: ['', newPasswordValidators],
+      // Solo del frontend: no se envía al backend.
+      confirmPassword: ['', Validators.required]
+    }, { validators: passwordsMatchValidator('password', 'confirmPassword') });
+  }
+
+  /** Mensaje del motivo por el que la fecha de nacimiento no sirve (vacío si es válida o no se tocó). */
+  get birthDateMessage(): string {
+    const control = this.registerForm.get('birthDate');
+    const problem = control?.touched ? birthDateProblem(control.value) : null;
+
+    return problem ? BIRTH_DATE_MESSAGES[problem] : '';
+  }
+
+  /** Las dos contraseñas no coinciden (y la repetición ya se escribió o tocó). */
+  get passwordsMismatch(): boolean {
+    const confirmation = this.registerForm.get('confirmPassword');
+
+    return !!confirmation?.touched
+      && !confirmation.hasError('required')
+      && this.registerForm.hasError('mismatch');
   }
 
   async onSubmit(): Promise<void> {
@@ -80,7 +112,8 @@ export class Register implements OnInit {
       name: form.name.trim(),
       lastName: form.lastName.trim(),
       email: form.email.trim(),
-      password: form.password
+      password: form.password,
+      birthDate: form.birthDate
     };
 
     this.authService.register(userData).subscribe({

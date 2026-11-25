@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { AuthService } from '../../../services/auth.service';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { todayIso } from '../../../shared/validation/user-rules';
 import { Register } from './register';
 
 @Component({ template: '' })
@@ -15,6 +16,7 @@ class BlankPage {}
 describe('Register', () => {
   const registerUrl = 'http://localhost:8081/api/auth/register';
 
+  let harness: RouterTestingHarness;
   let component: Register;
   let element: HTMLElement;
   let http: HttpTestingController;
@@ -26,7 +28,18 @@ describe('Register', () => {
     name: 'Ana',
     lastName: 'Lopez',
     email: 'ana.lopez@gmail.com',
-    password: 'clave12345'
+    birthDate: '1990-05-20',
+    password: 'clave12345',
+    confirmPassword: 'clave12345'
+  };
+
+  /** Lo que viaja al backend: la repetición de la contraseña NO se envía. */
+  const expectedRequest = {
+    name: 'Ana',
+    lastName: 'Lopez',
+    email: 'ana.lopez@gmail.com',
+    password: 'clave12345',
+    birthDate: '1990-05-20'
   };
 
   const createdUser = () => ({
@@ -58,7 +71,7 @@ describe('Register', () => {
       ]
     }).compileComponents();
 
-    const harness = await RouterTestingHarness.create(url);
+    harness = await RouterTestingHarness.create(url);
     component = harness.routeDebugElement!.componentInstance as Register;
     element = harness.routeNativeElement as HTMLElement;
     harness.detectChanges();
@@ -95,7 +108,7 @@ describe('Register', () => {
 
     const request = http.expectOne(registerUrl);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual(validForm);
+    expect(request.request.body).toEqual(expectedRequest);
     expect('role' in request.request.body).toBe(false);
   });
 
@@ -189,5 +202,159 @@ describe('Register', () => {
     expect(authService.isLoggedIn()).toBe(false);
     expect(modal.error).toHaveBeenCalled();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  // ---------- confirmación de contraseña ----------
+
+  it('does not send the form while the two passwords differ, and says so', async () => {
+    await configure();
+    component.registerForm.setValue({ ...validForm, confirmPassword: 'otra-clave-99' });
+    component.registerForm.get('confirmPassword')!.markAsTouched();
+
+    await component.onSubmit();
+
+    http.expectNone(registerUrl);
+    expect(component.registerForm.hasError('mismatch')).toBe(true);
+    expect(component.passwordsMismatch).toBe(true);
+  });
+
+  it('shows the mismatch message on screen', async () => {
+    await configure();
+    component.registerForm.setValue({ ...validForm, confirmPassword: 'otra-clave-99' });
+    component.registerForm.markAllAsTouched();
+    harness.detectChanges();
+
+    expect(element.querySelector('[data-testid="password-mismatch"]')?.textContent).toContain('Las contraseñas no coinciden');
+  });
+
+  it('does not send an empty repetition and asks for it', async () => {
+    await configure();
+    component.registerForm.setValue({ ...validForm, confirmPassword: '' });
+    component.registerForm.markAllAsTouched();
+    harness.detectChanges();
+
+    await component.onSubmit();
+
+    http.expectNone(registerUrl);
+    expect(element.textContent).toContain('Repetí la contraseña');
+    // Con la repetición vacía no se muestra «no coinciden»: se pide la repetición.
+    expect(element.querySelector('[data-testid="password-mismatch"]')).toBeNull();
+  });
+
+  it('sends the registration once both passwords match, without the repetition', async () => {
+    await configure();
+    component.registerForm.setValue(validForm);
+
+    await component.onSubmit();
+
+    const request = http.expectOne(registerUrl);
+    expect(request.request.body).toEqual(expectedRequest);
+    expect('confirmPassword' in request.request.body).toBe(false);
+  });
+
+  it('keeps every password rule on the first field (length, letter, number and the byte limit)', async () => {
+    await configure();
+
+    for (const password of ['abcdef1', 'sololetrasaqui', '1234567890', 'ñ'.repeat(40) + '1']) {
+      component.registerForm.setValue({ ...validForm, password, confirmPassword: password });
+      await component.onSubmit();
+    }
+
+    http.expectNone(registerUrl);
+  });
+
+  it('has two independent eye buttons, one per password field', async () => {
+    await configure();
+
+    const buttons = element.querySelectorAll('app-password-toggle button');
+    expect(buttons.length).toBe(2);
+
+    (buttons[0] as HTMLButtonElement).click();
+    expect((element.querySelector('#password') as HTMLInputElement).type).toBe('text');
+    expect((element.querySelector('#confirmPassword') as HTMLInputElement).type).toBe('password');
+  });
+
+  // ---------- fecha de nacimiento ----------
+
+  it('requires the birth date', async () => {
+    await configure();
+    component.registerForm.setValue({ ...validForm, birthDate: '' });
+    component.registerForm.markAllAsTouched();
+    harness.detectChanges();
+
+    await component.onSubmit();
+
+    http.expectNone(registerUrl);
+    expect(element.querySelector('[data-testid="birth-date-error"]')?.textContent).toContain('obligatoria');
+  });
+
+  it('rejects under 18 with the clear message and does not send', async () => {
+    await configure();
+    const seventeen = todayIso(new Date(new Date().getFullYear() - 17, new Date().getMonth(), 1));
+    component.registerForm.setValue({ ...validForm, birthDate: seventeen });
+    component.registerForm.markAllAsTouched();
+    harness.detectChanges();
+
+    await component.onSubmit();
+
+    http.expectNone(registerUrl);
+    expect(element.querySelector('[data-testid="birth-date-error"]')?.textContent?.trim())
+      .toBe('Debés tener al menos 18 años para crear una cuenta');
+  });
+
+  it('rejects a future date', async () => {
+    await configure();
+    component.registerForm.setValue({ ...validForm, birthDate: '2999-01-01' });
+    component.registerForm.markAllAsTouched();
+    harness.detectChanges();
+
+    await component.onSubmit();
+
+    http.expectNone(registerUrl);
+    expect(element.querySelector('[data-testid="birth-date-error"]')?.textContent).toContain('no puede ser futura');
+  });
+
+  it('lets a person who turns exactly 18 today continue, and a person who turns 18 tomorrow not', async () => {
+    await configure();
+    const now = new Date();
+
+    component.registerForm.setValue({ ...validForm, birthDate: todayIso(new Date(now.getFullYear() - 18, now.getMonth(), now.getDate())) });
+    expect(component.registerForm.get('birthDate')!.valid).toBe(true);
+
+    const tomorrow18 = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate() + 1);
+    component.registerForm.setValue({ ...validForm, birthDate: todayIso(tomorrow18) });
+    expect(component.registerForm.get('birthDate')!.hasError('birthDate_underage')).toBe(true);
+  });
+
+  it('lets an adult continue and sends the birth date', async () => {
+    await configure();
+    component.registerForm.setValue({ ...validForm, birthDate: '1985-11-30' });
+
+    await component.onSubmit();
+
+    expect(http.expectOne(registerUrl).request.body.birthDate).toBe('1985-11-30');
+  });
+
+  it('offers a date picker that blocks future days and years before 1900', async () => {
+    await configure();
+    const field = element.querySelector('#birthDate') as HTMLInputElement;
+
+    expect(field.type).toBe('date');
+    expect(field.getAttribute('min')).toBe('1900-01-01');
+    expect(field.getAttribute('max')).toBe(todayIso());
+  });
+
+  it('shows the backend message when it rejects the data (400)', async () => {
+    await configure();
+    component.registerForm.setValue(validForm);
+
+    await component.onSubmit();
+    http.expectOne(registerUrl).flush(
+      { birthDate: 'You must be at least 18 years old to create an account' },
+      { status: 400, statusText: 'Bad Request' }
+    );
+    await settle();
+
+    expect(modal.error).toHaveBeenCalledWith('Datos inválidos', expect.stringContaining('fecha de nacimiento'));
   });
 });

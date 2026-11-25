@@ -57,7 +57,7 @@
         <form class="profile-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()">
             <h2>Editar datos personales</h2>
             <p class="form-hint">
-                Podés actualizar tu nombre, apellido y email. Los roles, permisos y el estado de la
+                Podés actualizar tu nombre, apellido, email y fecha de nacimiento. Los roles, permisos y el estado de la
                 cuenta no se modifican desde aquí.
             </p>
 
@@ -97,6 +97,17 @@
                         Si cambiás el email, te enviamos un enlace a la dirección nueva. Hasta que lo confirmes, seguís usando la actual.
                     </small>
                 </div>
+
+                <div class="field">
+                    <label for="profileBirthDate">Fecha de nacimiento *</label>
+                    <app-date-picker inputId="profileBirthDate" label="fecha de nacimiento"
+                        formControlName="birthDate" />
+                    @if (showProfileError('birthDate')) {
+                    <small class="field-error" data-testid="birth-date-error">{{ birthDateMessage }}</small>
+                    } @else {
+                    <small class="field-hint">Tenés que ser mayor de 18 años.</small>
+                    }
+                </div>
             </div>
 
             @if (profileFormError()) {
@@ -129,6 +140,13 @@
                 <dt>Email</dt>
                 <dd>{{ currentUser.email }}</dd>
             </div>
+
+            @if (currentUser.birthDate) {
+            <div class="data-item">
+                <dt>Fecha de nacimiento</dt>
+                <dd data-testid="profile-birth-date">{{ formatBirthDate(currentUser.birthDate) }}</dd>
+            </div>
+            }
 
             <div class="data-item">
                 <dt>Roles</dt>
@@ -171,8 +189,8 @@
             <div class="form-grid">
                 <div class="field field-wide">
                     <label for="currentPassword">Contraseña actual *</label>
-                    <input id="currentPassword" type="password" formControlName="currentPassword"
-                        autocomplete="current-password" />
+                    <app-password-toggle label="contraseña actual"><input id="currentPassword" type="password" formControlName="currentPassword"
+                        autocomplete="current-password" /></app-password-toggle>
                     @if (showPasswordFieldError('currentPassword')) {
                     <small class="field-error">Ingresá tu contraseña actual.</small>
                     }
@@ -180,8 +198,8 @@
 
                 <div class="field">
                     <label for="newPassword">Contraseña nueva *</label>
-                    <input id="newPassword" type="password" formControlName="newPassword"
-                        autocomplete="new-password" [attr.maxlength]="passwordMaxLength" />
+                    <app-password-toggle label="contraseña nueva"><input id="newPassword" type="password" formControlName="newPassword"
+                        autocomplete="new-password" [attr.maxlength]="passwordMaxLength" /></app-password-toggle>
                     @if (showPasswordFieldError('newPassword')) {
                     <small class="field-error">
                         @if (passwordForm.get('newPassword')?.hasError('maxBytes')) {
@@ -199,8 +217,8 @@
 
                 <div class="field">
                     <label for="confirmPassword">Repetí la contraseña nueva *</label>
-                    <input id="confirmPassword" type="password" formControlName="confirmPassword"
-                        autocomplete="new-password" />
+                    <app-password-toggle label="repetición de la contraseña"><input id="confirmPassword" type="password" formControlName="confirmPassword"
+                        autocomplete="new-password" /></app-password-toggle>
                     @if (passwordForm.get('confirmPassword')?.touched && passwordForm.hasError('mismatch')) {
                     <small class="field-error">Las contraseñas no coinciden.</small>
                     }

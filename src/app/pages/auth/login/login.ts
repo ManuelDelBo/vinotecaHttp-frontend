@@ -10,9 +10,10 @@ import { apiErrorMessage } from '../../../shared/validation/api-error';
 import { notBlank } from '../../../shared/validation/user-rules';
 import { isEmailNotVerified } from '../../../shared/verification/retry-after';
 import { EMAIL_VERIFIED_KEY, wasVerifiedSince } from '../../../shared/verification/email-verified-signal';
+import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, PasswordToggle],
   selector: 'app-login',
   styleUrl: './login.css',
   templateUrl: './login.html',

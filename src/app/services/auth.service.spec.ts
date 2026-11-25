@@ -44,7 +44,7 @@ describe('AuthService', () => {
   it('does not start a session on registration: the account stays pending until the email is confirmed', () => {
     const service = create();
 
-    service.register({ email: 'a@test.com', name: 'Ana', lastName: 'Lopez', password: 'clave-segura-1' }).subscribe();
+    service.register({ email: 'a@test.com', name: 'Ana', lastName: 'Lopez', password: 'clave-segura-1', birthDate: '1990-05-20' }).subscribe();
     http.expectOne(`${API_URL}/api/auth/register`).flush({ email: 'a@test.com', emailVerificationRequired: true });
 
     expect(service.isLoggedIn()).toBe(false);

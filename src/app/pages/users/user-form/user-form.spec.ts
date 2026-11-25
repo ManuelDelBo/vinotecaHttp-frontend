@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { User } from '../../../models/user';
 import { UserService } from '../../../services/user.service';
+import { todayIso } from '../../../shared/validation/user-rules';
 import { UserForm } from './user-form';
 
 const employee: User = {
@@ -155,7 +156,7 @@ describe('UserForm (edición por un administrador)', () => {
   it('rejects a password that exceeds the BCrypt limit in bytes', async () => {
     await configure(null);
 
-    component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', password: 'ñ'.repeat(40) + '1' };
+    component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', birthDate: '1990-05-20', password: 'ñ'.repeat(40) + '1' };
     component.saveUser(form());
 
     expect(userService.createUser).not.toHaveBeenCalled();
@@ -166,11 +167,45 @@ describe('UserForm (edición por un administrador)', () => {
     await configure(null);
 
     for (const password of ['12345678', 'sololetrasaqui']) {
-      component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', password };
+      component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', birthDate: '1990-05-20', password };
       component.saveUser(form());
     }
 
     expect(userService.createUser).not.toHaveBeenCalled();
     expect(component.errorMessage).toContain('al menos una letra y un número');
+  });
+
+  it('requires an adult birth date when creating a user, with the same messages as the registration', async () => {
+    await configure(null);
+    const base = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', password: 'clave12345' };
+    const now = new Date();
+
+    for (const [birthDate, message] of [
+      ['', 'obligatoria'],
+      ['2999-01-01', 'no puede ser futura'],
+      [todayIso(new Date(now.getFullYear() - 17, now.getMonth(), now.getDate())), 'al menos 18 años'],
+      ['31/12/1990', 'válida']
+    ]) {
+      component.user = { ...base, birthDate };
+      component.saveUser(form());
+      expect(component.errorMessage).toContain(message);
+    }
+
+    expect(userService.createUser).not.toHaveBeenCalled();
+  });
+
+  it('creates the user with the birth date when the person is an adult', async () => {
+    await configure(null);
+    component.user = { ...component.user, name: 'Ana', lastName: 'Lopez', email: 'a@test.com', password: 'clave12345', birthDate: '1988-03-04' };
+
+    component.saveUser(form());
+
+    expect(userService.createUser).toHaveBeenCalledWith(expect.objectContaining({ birthDate: '1988-03-04' }));
+  });
+
+  it('does not ask for the birth date when editing an existing user, and has an eye on the password when creating', async () => {
+    await configure(employee);
+    expect(fixture.nativeElement.querySelector('#birthDate')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-password-toggle')).toBeNull();
   });
 });

@@ -23,9 +23,10 @@ export const passwordsMatch = (group: AbstractControl): ValidationErrors | null 
 
   return password === confirmation ? null : { mismatch: true };
 };
+import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, PasswordRequirements],
+  imports: [ReactiveFormsModule, RouterLink, PasswordRequirements, PasswordToggle],
   selector: 'app-reset-password',
   // Misma presentación que el login.
   styleUrl: '../login/login.css',

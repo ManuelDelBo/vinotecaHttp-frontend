@@ -11,6 +11,8 @@ export interface User {
     verificationStatus?: VerificationStatus;
     /** Dirección nueva a la espera de confirmación (el correo actual sigue vigente hasta entonces). */
     pendingEmail?: string | null;
+    /** `AAAA-MM-DD`. El backend solo la envía en el perfil propio (`/api/users/me`), nunca en listados. */
+    birthDate?: string;
 }
 
 export type VerificationStatus = 'VERIFIED' | 'PENDING' | 'LINK_EXPIRED';
@@ -33,6 +35,8 @@ export interface UserRequest {
     name: string;
     lastName: string;
     password: string;
+    /** `AAAA-MM-DD`, de una persona mayor de 18 años (solo al crear). */
+    birthDate: string;
     role: Role;
 }
 
@@ -42,6 +46,8 @@ export interface RegisterRequest {
     name: string;
     lastName: string;
     password: string;
+    /** `AAAA-MM-DD`. Obligatoria y de una persona de al menos 18 años (el backend también lo valida). */
+    birthDate: string;
 }
 
 /**
@@ -56,6 +62,8 @@ export interface UserProfileUpdate {
     name: string;
     lastName: string;
     email: string;
+    /** `AAAA-MM-DD`, de una persona de al menos 18 años y no futura (el backend también lo valida). */
+    birthDate: string;
 }
 
 /** Edición de un usuario por un administrador: sin contraseña. */

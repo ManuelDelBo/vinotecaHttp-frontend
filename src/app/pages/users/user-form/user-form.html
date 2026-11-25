@@ -101,9 +101,25 @@
         }
 
         @if (!editMode) {
+        <!-- Fecha de nacimiento (solo al crear: debe ser de una persona mayor de edad) -->
+        <label for="birthDate">Fecha de nacimiento</label>
+        <input
+            id="birthDate"
+            type="date"
+            name="birthDate"
+            [(ngModel)]="user.birthDate"
+            #birthDate="ngModel"
+            required
+            [attr.min]="birthDateMin"
+            [attr.max]="maxBirthDate"
+        />
+        @if (birthDate.touched && birthDateIssue(); as issue) {
+            <small class="error" data-testid="birth-date-error">{{ birthDateMessages[issue] }}</small>
+        }
+
         <!-- Contraseña -->
         <label for="password">Contraseña</label>
-        <input
+        <app-password-toggle label="contraseña"><input
             id="password"
             type="password"
             name="password"
@@ -113,7 +129,7 @@
             required
             [minlength]="passwordMinLength"
             [maxlength]="passwordMaxLength"
-        />
+        /></app-password-toggle>
 
         @if (password.invalid && password.touched) {
             <small class="error">
