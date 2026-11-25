@@ -246,6 +246,16 @@
   font-size: 14px;
 }
 
+.add-address {
+  margin-top: 14px;
+  cursor: pointer;
+}
+
+button.btn-primary,
+button.btn-secondary {
+  cursor: pointer;
+}
+
 .field-error {
   margin: 12px 0 0;
   color: #922d3c;

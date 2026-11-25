@@ -9,7 +9,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
-import { Address, AddressRequest } from '../../models/address';
+import { Address } from '../../models/address';
 import { Role, User } from '../../models/user';
 import { apiErrorMessage } from '../../shared/validation/api-error';
 import {
@@ -33,9 +33,10 @@ const trimmedRequired = (control: AbstractControl): ValidationErrors | null => {
         : { required: true };
 };
 import { PasswordToggle } from '../../shared/password-toggle/password-toggle';
+import { AddressForm } from '../../shared/address-form/address-form';
 
 @Component({
-    imports: [ReactiveFormsModule, ConfirmDialog, PasswordToggle, DatePicker],
+    imports: [ReactiveFormsModule, ConfirmDialog, PasswordToggle, DatePicker, AddressForm],
     selector: 'app-profile',
     styleUrl: './profile.css',
     templateUrl: './profile.html',
@@ -56,6 +57,8 @@ export class Profile implements OnInit {
 
     showAddressForm = signal(false);
     editingAddressId = signal<string | null>(null);
+    /** Domicilio que se está editando (null = alta). Lo usa el formulario compartido. */
+    editingAddress = signal<Address | null>(null);
     pendingDeletion = signal<Address | null>(null);
 
     editingProfile = signal(false);
@@ -68,7 +71,6 @@ export class Profile implements OnInit {
     emailChangeMessage = signal('');
     emailChangeError = signal('');
 
-    addressForm: FormGroup;
     profileForm: FormGroup;
 
     // Cambio de contraseña. Limitación conocida: las demás sesiones abiertas
@@ -101,7 +103,6 @@ export class Profile implements OnInit {
         private router: Router,
         private cdr: ChangeDetectorRef
     ) {
-        this.addressForm = this.buildAddressForm();
         this.profileForm = this.buildProfileForm();
         this.passwordForm = this.buildPasswordForm();
     }
@@ -392,7 +393,7 @@ export class Profile implements OnInit {
         }
 
         this.editingAddressId.set(null);
-        this.addressForm = this.buildAddressForm();
+        this.editingAddress.set(null);
         this.addressError.set('');
         this.addressSuccess.set('');
         this.showAddressForm.set(true);
@@ -405,7 +406,7 @@ export class Profile implements OnInit {
         }
 
         this.editingAddressId.set(address.externalId);
-        this.addressForm = this.buildAddressForm(address);
+        this.editingAddress.set(address);
         this.addressError.set('');
         this.addressSuccess.set('');
         this.showAddressForm.set(true);
@@ -421,51 +422,29 @@ export class Profile implements OnInit {
         this.cdr.markForCheck();
     }
 
-    saveAddress(): void {
-        if (this.savingAddress()) {
-            return;
-        }
+    /** El formulario compartido guardó el domicilio (alta o edición). */
+    onAddressSaved(): void {
+        const editing = this.editingAddressId() !== null;
 
-        this.addressForm.markAllAsTouched();
-
-        if (this.addressForm.invalid) {
-            this.addressError.set('Completá calle, número, ciudad y código postal.');
-            this.cdr.markForCheck();
-            return;
-        }
-
-        const request = this.buildRequest();
-        const editingId = this.editingAddressId();
-
-        this.addressError.set('');
-        this.addressSuccess.set('');
-        this.savingAddress.set(true);
+        this.addressSuccess.set(
+            editing
+                ? 'Dirección actualizada correctamente.'
+                : 'Dirección agregada correctamente.'
+        );
+        this.resetAddressForm();
+        this.reloadAddresses();
         this.cdr.markForCheck();
+    }
 
-        const operation = editingId
-            ? this.addressService.updateAddress(editingId, request)
-            : this.addressService.createAddress(request);
+    /** Error del formulario compartido (datos incompletos o rechazo del backend): se muestra arriba, como siempre. */
+    onAddressFailed(message: string): void {
+        this.addressError.set(message);
+        this.cdr.markForCheck();
+    }
 
-        operation.subscribe({
-            next: () => {
-                this.savingAddress.set(false);
-                this.addressSuccess.set(
-                    editingId
-                        ? 'Dirección actualizada correctamente.'
-                        : 'Dirección agregada correctamente.'
-                );
-                this.resetAddressForm();
-                this.reloadAddresses();
-                this.cdr.markForCheck();
-            },
-            error: (error) => {
-                this.savingAddress.set(false);
-                this.addressError.set(
-                    this.resolveError(error, 'No se pudo guardar la dirección.')
-                );
-                this.cdr.markForCheck();
-            }
-        });
+    onAddressBusy(busy: boolean): void {
+        this.savingAddress.set(busy);
+        this.cdr.markForCheck();
     }
 
     requestDelete(address: Address): void {
@@ -530,12 +509,6 @@ export class Profile implements OnInit {
         return `${address.street} ${address.streetNumber}, ${address.city}`;
     }
 
-    showError(controlName: string): boolean {
-        const control = this.addressForm.get(controlName);
-
-        return !!control && control.invalid && (control.touched || control.dirty);
-    }
-
     roleLabel(role: Role): string {
         return this.roleLabels[role] ?? role;
     }
@@ -589,43 +562,10 @@ export class Profile implements OnInit {
         this.profileForm = this.buildProfileForm(user);
     }
 
-    private buildAddressForm(address?: Address): FormGroup {
-        return this.fb.group({
-            street: [address?.street ?? '', trimmedRequired],
-            streetNumber: [address?.streetNumber ?? '', trimmedRequired],
-            city: [address?.city ?? '', trimmedRequired],
-            zipCode: [address?.zipCode ?? '', trimmedRequired],
-            floor: [address?.floor ?? ''],
-            apartmentNumber: [address?.apartmentNumber ?? ''],
-        });
-    }
-
-    private buildRequest(): AddressRequest {
-        const raw = this.addressForm.getRawValue();
-
-        return {
-            street: raw.street.trim(),
-            streetNumber: raw.streetNumber.trim(),
-            city: raw.city.trim(),
-            zipCode: raw.zipCode.trim(),
-            floor: this.cleanOptional(raw.floor),
-            apartmentNumber: this.cleanOptional(raw.apartmentNumber),
-        };
-    }
-
     private resetAddressForm(): void {
         this.showAddressForm.set(false);
         this.editingAddressId.set(null);
-        this.addressForm = this.buildAddressForm();
-    }
-
-    private cleanOptional(value: unknown): string | null {
-        if (typeof value !== 'string') {
-            return null;
-        }
-
-        const trimmed = value.trim();
-        return trimmed.length > 0 ? trimmed : null;
+        this.editingAddress.set(null);
     }
 
     private resolveError(error: any, fallback: string): string {

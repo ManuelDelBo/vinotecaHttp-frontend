@@ -1,0 +1,20 @@
+<dialog #dialog class="address-dialog" aria-labelledby="address-dialog-title" aria-describedby="address-dialog-hint"
+    (cancel)="onEscape($event)" (click)="onBackdropClick($event)">
+    <div class="dialog-card">
+        <div class="dialog-header">
+            <div>
+                <h2 id="address-dialog-title">Agregar nuevo domicilio</h2>
+                <p id="address-dialog-hint">Se guarda en tu cuenta y queda seleccionado para este pedido.</p>
+            </div>
+
+            <button type="button" class="dialog-close" aria-label="Cerrar" (click)="close()">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </div>
+
+        <app-address-form (saved)="saved.emit($event)" (cancelled)="close()" />
+    </div>
+</dialog>
