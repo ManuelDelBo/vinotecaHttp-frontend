@@ -100,4 +100,111 @@ describe('CartService', () => {
 
         expect(seen.at(-1)?.id).toBe('cart-1');
     });
+
+    describe('unit counter (header)', () => {
+        it('starts at zero', () => {
+            expect(service.unitCount()).toBe(0);
+        });
+
+        it('counts the total units of ALL the items, available or not', () => {
+            service.getCart().subscribe();
+            http.expectOne(url).flush(backendCart);
+
+            // 1 unidad disponible + 2 unidades de una variante inactiva = 3.
+            expect(service.unitCount()).toBe(3);
+        });
+
+        it('follows every cart operation: add, change quantity, remove and clear', () => {
+            service.addItem('variant-1', 1).subscribe();
+            http.expectOne(`${url}/items`).flush(backendCart);
+            expect(service.unitCount()).toBe(3);
+
+            service.updateItemQuantity('variant-1', 5).subscribe();
+            http.expectOne(`${url}/items/variant-1`).flush({
+                ...backendCart,
+                cartItems: [{ ...backendCart.cartItems[0], quantity: 5 }, backendCart.cartItems[1]]
+            });
+            expect(service.unitCount()).toBe(7);
+
+            service.removeItem('variant-2').subscribe();
+            http.expectOne(`${url}/items/variant-2`).flush({
+                ...backendCart,
+                cartItems: [{ ...backendCart.cartItems[0], quantity: 5 }]
+            });
+            expect(service.unitCount()).toBe(5);
+
+            service.clearCart().subscribe();
+            http.expectOne(url).flush(null);
+            expect(service.unitCount()).toBe(0);
+        });
+
+        it('stays in sync with cart$ and the cart signal', () => {
+            const seen: (Cart | null)[] = [];
+            service.cart$.subscribe(cart => seen.push(cart));
+
+            service.addItem('variant-1', 1).subscribe();
+            http.expectOne(`${url}/items`).flush(backendCart);
+
+            expect(service.cart()?.id).toBe('cart-1');
+            expect(seen.at(-1)?.id).toBe('cart-1');
+        });
+
+        it('goes back to zero when the account has no cart yet (404)', () => {
+            service.getCartOrNull().subscribe();
+            http.expectOne(url).flush({}, { status: 404, statusText: 'Not Found' });
+
+            expect(service.unitCount()).toBe(0);
+            expect(service.cart()).toBeNull();
+        });
+    });
+
+    describe('refresh and session cleanup', () => {
+        it('refresh() reads the account cart and updates the counter', () => {
+            service.refresh();
+            http.expectOne(url).flush(backendCart);
+
+            expect(service.unitCount()).toBe(3);
+        });
+
+        it('refresh() leaves the counter at zero when there is no cart (404)', () => {
+            service.refresh();
+            http.expectOne(url).flush({}, { status: 404, statusText: 'Not Found' });
+
+            expect(service.unitCount()).toBe(0);
+        });
+
+        it('keeps what it had when the refresh fails for another reason', () => {
+            service.addItem('variant-1', 1).subscribe();
+            http.expectOne(`${url}/items`).flush(backendCart);
+
+            service.refresh();
+            http.expectOne(url).flush({}, { status: 500, statusText: 'Server Error' });
+
+            expect(service.unitCount()).toBe(3);
+        });
+
+        it('clearLocalState() forgets the cart completely (logout)', () => {
+            const seen: (Cart | null)[] = [];
+            service.cart$.subscribe(cart => seen.push(cart));
+            service.addItem('variant-1', 1).subscribe();
+            http.expectOne(`${url}/items`).flush(backendCart);
+
+            service.clearLocalState();
+
+            expect(service.unitCount()).toBe(0);
+            expect(service.cart()).toBeNull();
+            expect(seen.at(-1)).toBeNull();
+        });
+
+        it('discards a late refresh that arrives after the session was cleared (never shows another account)', () => {
+            service.refresh();
+            const pending = http.expectOne(url);
+
+            service.clearLocalState();      // cierre de sesion mientras la lectura estaba en camino
+            pending.flush(backendCart);     // llega tarde: es el carrito de la cuenta anterior
+
+            expect(service.unitCount()).toBe(0);
+            expect(service.cart()).toBeNull();
+        });
+    });
 });

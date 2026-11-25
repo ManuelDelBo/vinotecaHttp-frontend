@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 
@@ -8,6 +8,7 @@ import { Product } from '../../../models/product';
 import { ProductVariant } from '../../../models/product-variant';
 import { AuthService } from '../../../services/auth.service';
 import { CartService } from '../../../services/cart.service';
+import { ToastService } from '../../../shared/toast/toast.service';
 import { CatalogService } from '../../../services/catalog.service';
 import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
@@ -191,7 +192,33 @@ describe('ProductDetail', () => {
       // puede bloquear este agregado.
       expect(cartService.getCartOrNull).not.toHaveBeenCalled();
       expect(cartService.createOrUpdateCart).not.toHaveBeenCalled();
-      expect(component.cartMessage).toContain('750 ml');
+      // Ya no hay mensaje verde en la pagina: se avisa con un toast que NO redirige.
+      expect(element.querySelector('.cart-success')).toBeNull();
+      const toast = TestBed.inject(ToastService).toasts();
+      expect(toast.length).toBe(1);
+      expect(toast[0].message).toContain('Malbec Reserva');
+      expect(toast[0].message).toContain('750 ml');
+      expect(toast[0].detail).toBe('2 unidades');
+      expect(toast[0].action).toEqual({ label: 'Ir al carrito', routerLink: '/cart' });
+      expect(TestBed.inject(Router).url).toBe('/products/prod-1');
+    });
+
+    it('does not stack toasts when adding several times: the latest replaces the previous one', () => {
+      component.quantity = 1;
+      component.addToCart();
+      component.addToCart();
+
+      expect(TestBed.inject(ToastService).toasts().length).toBe(1);
+      expect(TestBed.inject(ToastService).toasts()[0].detail).toBe('1 unidad');
+    });
+
+    it('does not show the toast when the item cannot be added', () => {
+      cartService.addItem.mockReturnValue(throwError(() => ({ status: 409, error: 'sin stock' })));
+      component.quantity = 1;
+      component.addToCart();
+
+      expect(TestBed.inject(ToastService).toasts()).toEqual([]);
+      expect(component.cartError).toBe('sin stock');
     });
 
     it('shows the backend message when the item cannot be added', () => {

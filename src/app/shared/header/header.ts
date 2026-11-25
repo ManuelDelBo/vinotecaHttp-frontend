@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   Component,
   ElementRef,
+  computed,
   HostListener,
   ViewChild,
   inject,
@@ -9,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { CartService } from '../../services/cart.service';
 import { ThemeService } from '../../services/theme.service';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 
@@ -22,6 +24,22 @@ import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 export class Header {
 
   readonly themeService: ThemeService = inject(ThemeService);
+  private readonly cartService = inject(CartService);
+
+  /** Total de unidades del carrito (todos los productos, estén o no disponibles). */
+  readonly cartCount = this.cartService.unitCount;
+
+  /** Lo que se ve en el contador: «99+» desde 100 unidades. */
+  readonly cartCountLabel = computed(() => (this.cartCount() > 99 ? '99+' : String(this.cartCount())));
+
+  /** Lo que lee el lector de pantalla en el enlace del carrito. */
+  readonly cartLinkLabel = computed(() => {
+    const count = this.cartCount();
+
+    return count === 0
+      ? 'Mi carrito'
+      : `Mi carrito, ${count} ${count === 1 ? 'unidad' : 'unidades'}`;
+  });
 
   @ViewChild('profileMenu')
   private profileMenu?: ElementRef<HTMLElement>;

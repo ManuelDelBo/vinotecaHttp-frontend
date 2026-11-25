@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 import { signal } from '@angular/core';
 
 import { AuthService } from '../../services/auth.service';
+import { CartService } from '../../services/cart.service';
 import { ThemeService } from '../../services/theme.service';
 import { Header } from './header';
 
@@ -16,8 +17,10 @@ describe('Header', () => {
     logout: ReturnType<typeof vi.fn>;
   };
   let router: Router;
+  let cartUnits: ReturnType<typeof signal<number>>;
 
-  const configure = async (roles: string[], loggedIn: boolean) => {
+  const configure = async (roles: string[], loggedIn: boolean, units = 0) => {
+    cartUnits = signal(units);
     authService = {
       loggedIn$: of(loggedIn),
       isLoggedIn: vi.fn().mockReturnValue(loggedIn),
@@ -30,6 +33,7 @@ describe('Header', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: authService },
+        { provide: CartService, useValue: { unitCount: cartUnits.asReadonly() } },
         {
           provide: ThemeService,
           useValue: {
@@ -80,6 +84,58 @@ describe('Header', () => {
 
     expect(cart).not.toBeNull();
     expect(cart?.getAttribute('aria-label')).toBe('Mi carrito');
+  });
+
+  describe('cart counter', () => {
+    const badge = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="cart-count"]');
+    const link = () => (fixture.nativeElement as HTMLElement).querySelector('.cart-link') as HTMLElement;
+
+    it('is hidden while the cart is empty', async () => {
+      await configure(['ROLE_CUSTOMER'], true, 0);
+
+      expect(badge()).toBeNull();
+      expect(link().getAttribute('aria-label')).toBe('Mi carrito');
+    });
+
+    it('shows the total number of units, not the number of different products', async () => {
+      await configure(['ROLE_CUSTOMER'], true, 7);
+
+      expect(badge()?.textContent?.trim()).toBe('7');
+      expect(link().getAttribute('aria-label')).toBe('Mi carrito, 7 unidades');
+      expect(link().getAttribute('title')).toBe('Mi carrito, 7 unidades');
+    });
+
+    it('uses the singular for a single unit', async () => {
+      await configure(['ROLE_CUSTOMER'], true, 1);
+
+      expect(link().getAttribute('aria-label')).toBe('Mi carrito, 1 unidad');
+    });
+
+    it('updates by itself when the cart changes (add, edit, remove, clear)', async () => {
+      await configure(['ROLE_CUSTOMER'], true, 2);
+      expect(badge()?.textContent?.trim()).toBe('2');
+
+      cartUnits.set(5);
+      fixture.detectChanges();
+      expect(badge()?.textContent?.trim()).toBe('5');
+
+      cartUnits.set(0);
+      fixture.detectChanges();
+      expect(badge()).toBeNull();
+    });
+
+    it('caps the visible number at 99+', async () => {
+      await configure(['ROLE_CUSTOMER'], true, 100);
+
+      expect(badge()?.textContent?.trim()).toBe('99+');
+      expect(link().getAttribute('aria-label')).toBe('Mi carrito, 100 unidades');
+    });
+
+    it('is not drawn for staff, who do not buy', async () => {
+      await configure(['ROLE_ADMIN'], true, 3);
+
+      expect(badge()).toBeNull();
+    });
   });
 
   it('should open the profile menu with the customer options', async () => {

@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Service } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
 import { Cart, CartItem, CartItemRequest, CartRequest } from '../models/cart';
@@ -13,6 +13,53 @@ export class CartService {
 
     private cartSubject = new BehaviorSubject<Cart | null>(null);
     cart$ = this.cartSubject.asObservable();
+
+    private readonly cartState = signal<Cart | null>(null);
+
+    /** El carrito actual como señal (la misma información que `cartimport { HttpClient } from '@angular/common/http';
+import { computed, inject, Service, signal } from '@angular/core';
+import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
+
+import { Cart, CartItem, CartItemRequest, CartRequest } from '../models/cart';
+import { API_URL } from '../config/api';
+
+@Service()
+export class CartService {
+
+    private http: HttpClient = inject(HttpClient);
+    private url = `${API_URL}/api/carts`;
+
+). */
+    readonly cart = this.cartState.asReadonly();
+
+    /**
+     * Contador del header: TOTAL DE UNIDADES de todos los productos del carrito (la suma de las cantidades),
+     * sin importar si hoy están disponibles. Es el único criterio de «cantidad de artículos» de la aplicación.
+     */
+    readonly unitCount = computed(() =>
+        (this.cartState()?.cartItems ?? []).reduce((total, item) => total + item.quantity, 0));
+
+    /** Cada vez que se limpia el estado local se descartan las lecturas que todavía estaban en camino. */
+    private generation = 0;
+
+    /** Único lugar donde cambia el carrito en memoria: mantiene `cartimport { HttpClient } from '@angular/common/http';
+import { computed, inject, Service, signal } from '@angular/core';
+import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
+
+import { Cart, CartItem, CartItemRequest, CartRequest } from '../models/cart';
+import { API_URL } from '../config/api';
+
+@Service()
+export class CartService {
+
+    private http: HttpClient = inject(HttpClient);
+    private url = `${API_URL}/api/carts`;
+
+, `cart` y `unitCount` juntos. */
+    private setCart(cart: Cart | null): void {
+        this.cartState.set(cart);
+        this.cartSubject.next(cart);
+    }
 
     private mapCart(cart: any): Cart {
         const cartItems: CartItem[] = (cart.cartItems ?? []).map((item: any) => ({
@@ -40,7 +87,7 @@ export class CartService {
     getCart(): Observable<Cart> {
         return this.http.get<any>(this.url).pipe(
             map(cart => this.mapCart(cart)),
-            tap(cart => this.cartSubject.next(cart))
+            tap(cart => this.setCart(cart))
         );
     }
 
@@ -51,7 +98,7 @@ export class CartService {
         return this.getCart().pipe(
             catchError(error => {
                 if (error?.status === 404) {
-                    this.cartSubject.next(null);
+                    this.setCart(null);
                     return of(null);
                 }
 
@@ -65,7 +112,7 @@ export class CartService {
 
         return this.http.post<any>(this.url, request).pipe(
             map(cart => this.mapCart(cart)),
-            tap(cart => this.cartSubject.next(cart))
+            tap(cart => this.setCart(cart))
         );
     }
 
@@ -78,31 +125,56 @@ export class CartService {
 
         return this.http.post<any>(`${this.url}/items`, request).pipe(
             map(cart => this.mapCart(cart)),
-            tap(cart => this.cartSubject.next(cart))
+            tap(cart => this.setCart(cart))
         );
     }
 
     updateItemQuantity(productVariantId: string, quantity: number): Observable<Cart> {
         return this.http.patch<any>(`${this.url}/items/${productVariantId}`, { quantity }).pipe(
             map(cart => this.mapCart(cart)),
-            tap(cart => this.cartSubject.next(cart))
+            tap(cart => this.setCart(cart))
         );
     }
 
     removeItem(productVariantId: string): Observable<Cart> {
         return this.http.delete<any>(`${this.url}/items/${productVariantId}`).pipe(
             map(cart => this.mapCart(cart)),
-            tap(cart => this.cartSubject.next(cart))
+            tap(cart => this.setCart(cart))
         );
     }
 
     clearCart(): Observable<void> {
         return this.http.delete<void>(this.url).pipe(
-            tap(() => this.cartSubject.next(null))
+            tap(() => this.setCart(null))
         );
     }
 
+    /**
+     * Relee el carrito de la cuenta para actualizar el contador (sin sesión o sin carrito, queda en cero).
+     * Si el estado se limpia mientras la lectura está en camino (por ejemplo, se cierra la sesión), el
+     * resultado tardío se descarta: nunca reaparece el carrito de la cuenta anterior.
+     */
+    refresh(): void {
+        const generation = this.generation;
+
+        this.http.get<any>(this.url).pipe(map(cart => this.mapCart(cart))).subscribe({
+            next: cart => {
+                if (generation === this.generation) {
+                    this.setCart(cart);
+                }
+            },
+            error: error => {
+                // 404: la cuenta todavía no tiene carrito. Otros errores: se conserva lo que había.
+                if (generation === this.generation && error?.status === 404) {
+                    this.setCart(null);
+                }
+            }
+        });
+    }
+
+    /** Olvida por completo el carrito en memoria (cierre de sesión, sesión vencida, pedido confirmado). */
     clearLocalState(): void {
-        this.cartSubject.next(null);
+        this.generation++;
+        this.setCart(null);
     }
 }
