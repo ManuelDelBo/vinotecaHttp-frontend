@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { Address } from '../../../models/address';
 import { Cart as CartModel } from '../../../models/cart';
 import { AddressService } from '../../../services/address.service';
 import { CartService } from '../../../services/cart.service';
+import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { OrderService } from '../../../services/order.service';
 import { UserService } from '../../../services/user.service';
 import { Checkout } from './checkout';
@@ -22,9 +23,13 @@ const cart: CartModel = {
       productName: 'Malbec Reserva',
       variantAttribute: '750 ml',
       quantity: 2,
-      unitPrice: 1500
+      unitPrice: 1500,
+      available: true,
+      availability: 'AVAILABLE',
+      availableStock: 10
     }
-  ]
+  ],
+  purchasable: true
 };
 
 const address: Address = {
@@ -48,7 +53,7 @@ describe('Checkout', () => {
   let orderService: { checkout: ReturnType<typeof vi.fn> };
   let router: Router;
 
-  const configure = async (currentCart: CartModel | null, addresses: Address[] = []) => {
+  const configure = async (currentCart: CartModel | null, addresses: Address[] = [], transferGate?: Promise<void>) => {
     cartService = {
       getCartOrNull: vi.fn().mockReturnValue(of(currentCart)),
       clearLocalState: vi.fn()
@@ -66,6 +71,7 @@ describe('Checkout', () => {
       providers: [
         provideRouter([]),
         { provide: CartService, useValue: cartService },
+        { provide: GuestCartTransfer, useValue: { whenIdle: () => transferGate ?? Promise.resolve() } },
         { provide: OrderService, useValue: orderService },
         {
           provide: UserService,
@@ -87,6 +93,20 @@ describe('Checkout', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   };
+
+  it('waits for the guest-cart transfer to finish before reading the cart (VHT-46)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => release = resolve);
+
+    await configure(cart, [address], gate);
+    expect(cartService.getCartOrNull).not.toHaveBeenCalled();
+
+    release();
+    await gate;
+    await Promise.resolve();
+
+    expect(cartService.getCartOrNull).toHaveBeenCalledTimes(1);
+  });
 
   it('should render the cart summary', async () => {
     await configure(cart, [address]);
@@ -132,6 +152,82 @@ describe('Checkout', () => {
       ['/orders', 'order-1'],
       expect.objectContaining({ queryParams: { created: '1' } })
     );
+  });
+
+  // ---------- CAR-01: el checkout no avanza con ítems no disponibles ----------
+
+  it('should not confirm the order while an item is unavailable', async () => {
+    const blockedCart: CartModel = {
+      ...cart,
+      purchasable: false,
+      cartItems: [
+        cart.cartItems[0],
+        {
+          id: 'item-2',
+          productVariantId: 'variant-2',
+          productName: 'Cabernet Roble',
+          variantAttribute: '750 ml',
+          quantity: 1,
+          unitPrice: 2000,
+          available: false,
+          availability: 'VARIANT_INACTIVE',
+          availableStock: 0
+        }
+      ]
+    };
+
+    await configure(blockedCart, [address]);
+    component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(component.canConfirm).toBe(false);
+    expect(element.querySelector('.unavailable-notice')?.textContent).toContain('Cabernet Roble');
+    expect((element.querySelector('.btn-confirm') as HTMLButtonElement).disabled).toBe(true);
+    expect(component.totalUnits).toBe(2);
+
+    component.confirm();
+
+    expect(orderService.checkout).not.toHaveBeenCalled();
+    expect(component.errorMessage).toContain('ya no se pueden comprar');
+  });
+
+  it('should show the backend reason and reload the cart when the order is rejected', async () => {
+    await configure(cart, []);
+    component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+    orderService.checkout.mockReturnValue(throwError(() => ({
+      status: 409,
+      error: 'No se puede finalizar la compra. "Malbec Reserva - 750 ml" no tiene stock disponible.'
+    })));
+    cartService.getCartOrNull.mockClear();
+
+    component.confirm();
+
+    expect(component.errorMessage).toContain('"Malbec Reserva - 750 ml" no tiene stock disponible');
+    expect(component.submitting).toBe(false);
+    // Vuelve a leer el carrito para marcar el producto afectado.
+    expect(cartService.getCartOrNull).toHaveBeenCalledTimes(1);
+  });
+
+  it('should explain the pending orders limit and point to them, keeping the cart', async () => {
+    await configure(cart, []);
+    component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+    orderService.checkout.mockReturnValue(throwError(() => ({
+      status: 409,
+      error: 'Ya tenés 2 órdenes pendientes de pago, que es el máximo permitido. Pagá o cancelá alguna antes de generar una nueva.'
+    })));
+
+    component.confirm();
+    fixture.detectChanges();
+
+    expect(component.pendingLimitReached).toBe(true);
+    expect(component.errorMessage).toContain('2 órdenes pendientes de pago');
+    expect(cartService.clearLocalState).not.toHaveBeenCalled();
+
+    const link = fixture.nativeElement.querySelector('.pending-link') as HTMLAnchorElement;
+    expect(link.textContent).toContain('Ver mis órdenes pendientes');
+    expect(link.getAttribute('href')).toBe('/cart');
   });
 
   it('should send a pickup order without an address', async () => {

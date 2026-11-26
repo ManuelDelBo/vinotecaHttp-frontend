@@ -90,6 +90,10 @@
         {{ successMessage }}
     </div>
 
+    <div class="message error" *ngIf="filtersError">
+        {{ filtersError }}
+    </div>
+
     <div class="message error" *ngIf="errorMessage">
         {{ errorMessage }}
     </div>
@@ -195,6 +199,11 @@
                     <ng-template #noPrice>
                         <span class="price-unavailable">Sin variantes disponibles</span>
                     </ng-template>
+
+                    <!-- Visible y con precio, pero sin unidades para comprar ahora. -->
+                    <span class="stock-badge out-of-stock" *ngIf="product.hasActiveVariants && !product.available">
+                        Sin stock
+                    </span>
                 </div>
             </div>
 

@@ -34,11 +34,30 @@
         <p class="alert alert-success">{{ profileSuccess() }}</p>
         }
 
+        @if (currentUser.pendingEmail) {
+        <div class="alert alert-info" role="status" data-testid="pending-email">
+            <p>
+                Cambio de email pendiente: falta confirmar <strong>{{ currentUser.pendingEmail }}</strong>.
+                Hasta entonces seguís ingresando con <strong>{{ currentUser.email }}</strong>.
+            </p>
+            <button type="button" class="btn-secondary" [disabled]="resendingEmailChange()"
+                (click)="resendEmailChange()">
+                {{ resendingEmailChange() ? 'Enviando...' : 'Reenviar enlace de confirmación' }}
+            </button>
+            @if (emailChangeMessage()) {
+            <p>{{ emailChangeMessage() }}</p>
+            }
+            @if (emailChangeError()) {
+            <p class="alert alert-error">{{ emailChangeError() }}</p>
+            }
+        </div>
+        }
+
         @if (editingProfile()) {
         <form class="profile-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()">
             <h2>Editar datos personales</h2>
             <p class="form-hint">
-                Podés actualizar tu nombre, apellido y email. Los roles, permisos y el estado de la
+                Podés actualizar tu nombre, apellido, email y fecha de nacimiento. Los roles, permisos y el estado de la
                 cuenta no se modifican desde aquí.
             </p>
 
@@ -75,8 +94,19 @@
                     </small>
                     }
                     <small class="field-hint">
-                        Si cambiás el email, vas a tener que iniciar sesión nuevamente.
+                        Si cambiás el email, te enviamos un enlace a la dirección nueva. Hasta que lo confirmes, seguís usando la actual.
                     </small>
+                </div>
+
+                <div class="field">
+                    <label for="profileBirthDate">Fecha de nacimiento *</label>
+                    <app-date-picker inputId="profileBirthDate" label="fecha de nacimiento"
+                        formControlName="birthDate" />
+                    @if (showProfileError('birthDate')) {
+                    <small class="field-error" data-testid="birth-date-error">{{ birthDateMessage }}</small>
+                    } @else {
+                    <small class="field-hint">Tenés que ser mayor de 18 años.</small>
+                    }
                 </div>
             </div>
 
@@ -111,6 +141,13 @@
                 <dd>{{ currentUser.email }}</dd>
             </div>
 
+            @if (currentUser.birthDate) {
+            <div class="data-item">
+                <dt>Fecha de nacimiento</dt>
+                <dd data-testid="profile-birth-date">{{ formatBirthDate(currentUser.birthDate) }}</dd>
+            </div>
+            }
+
             <div class="data-item">
                 <dt>Roles</dt>
                 <dd class="roles">
@@ -126,6 +163,85 @@
         }
 
     </section>
+
+    @if (user()) {
+    <section class="profile-card password-card">
+        <h2>Contraseña</h2>
+
+        @if (passwordSuccess()) {
+        <p class="alert alert-success">{{ passwordSuccess() }}</p>
+        }
+
+        @if (!showPasswordForm()) {
+        <p class="form-hint">
+            Cambiá tu contraseña cuando quieras.
+            @if (passwordRecoveryEnabled()) {
+            Si te olvidaste la actual,
+            <a href="/forgot-password" (click)="openPasswordRecovery($event)" data-testid="profile-recovery-link">pedí un enlace para restablecerla</a>
+            (no hace falta cerrar sesión).
+            }
+        </p>
+        <button type="button" class="btn-secondary" (click)="startPasswordChange()">
+            Cambiar contraseña
+        </button>
+        } @else {
+        <form class="profile-form" [formGroup]="passwordForm" (ngSubmit)="savePassword()">
+            <div class="form-grid">
+                <div class="field field-wide">
+                    <label for="currentPassword">Contraseña actual *</label>
+                    <app-password-toggle label="contraseña actual"><input id="currentPassword" type="password" formControlName="currentPassword"
+                        autocomplete="current-password" /></app-password-toggle>
+                    @if (showPasswordFieldError('currentPassword')) {
+                    <small class="field-error">Ingresá tu contraseña actual.</small>
+                    }
+                </div>
+
+                <div class="field">
+                    <label for="newPassword">Contraseña nueva *</label>
+                    <app-password-toggle label="contraseña nueva"><input id="newPassword" type="password" formControlName="newPassword"
+                        autocomplete="new-password" [attr.maxlength]="passwordMaxLength" /></app-password-toggle>
+                    @if (showPasswordFieldError('newPassword')) {
+                    <small class="field-error">
+                        @if (passwordForm.get('newPassword')?.hasError('maxBytes')) {
+                        Es demasiado larga. Las letras con acento y la ñ cuentan como más de un carácter.
+                        } @else if (passwordForm.get('newPassword')?.hasError('passwordLetter')) {
+                        Debe tener al menos una letra.
+                        } @else if (passwordForm.get('newPassword')?.hasError('passwordNumber')) {
+                        Debe tener al menos un número.
+                        } @else {
+                        Debe tener entre {{ passwordMinLength }} y {{ passwordMaxLength }} caracteres.
+                        }
+                    </small>
+                    }
+                </div>
+
+                <div class="field">
+                    <label for="confirmPassword">Repetí la contraseña nueva *</label>
+                    <app-password-toggle label="repetición de la contraseña"><input id="confirmPassword" type="password" formControlName="confirmPassword"
+                        autocomplete="new-password" /></app-password-toggle>
+                    @if (passwordForm.get('confirmPassword')?.touched && passwordForm.hasError('mismatch')) {
+                    <small class="field-error">Las contraseñas no coinciden.</small>
+                    }
+                </div>
+            </div>
+
+            @if (passwordError()) {
+            <p class="alert alert-error">{{ passwordError() }}</p>
+            }
+
+            <div class="form-actions">
+                <button type="button" class="btn-secondary" (click)="cancelPasswordChange()"
+                    [disabled]="savingPassword()">
+                    Cancelar
+                </button>
+                <button type="submit" class="btn-primary" [disabled]="savingPassword()">
+                    {{ savingPassword() ? 'Guardando...' : 'Guardar contraseña' }}
+                </button>
+            </div>
+        </form>
+        }
+    </section>
+    }
 
     @if (isCustomer) {
     <section class="addresses-section">
@@ -152,68 +268,12 @@
         }
 
         @if (showAddressForm()) {
-        <form class="address-form" [formGroup]="addressForm" (ngSubmit)="saveAddress()">
+        <div class="address-form">
             <h3>{{ isEditing ? 'Editar dirección' : 'Nueva dirección' }}</h3>
 
-            <div class="form-grid">
-                <div class="field">
-                    <label for="street">Calle *</label>
-                    <input id="street" type="text" formControlName="street"
-                        placeholder="Ej.: Av. San Martín" autocomplete="address-line1" />
-                    @if (showError('street')) {
-                    <small class="field-error">La calle es obligatoria.</small>
-                    }
-                </div>
-
-                <div class="field">
-                    <label for="streetNumber">Número *</label>
-                    <input id="streetNumber" type="text" formControlName="streetNumber"
-                        placeholder="Ej.: 1234" autocomplete="address-line2" />
-                    @if (showError('streetNumber')) {
-                    <small class="field-error">El número es obligatorio.</small>
-                    }
-                </div>
-
-                <div class="field">
-                    <label for="city">Ciudad *</label>
-                    <input id="city" type="text" formControlName="city"
-                        placeholder="Ej.: Buenos Aires" autocomplete="address-level2" />
-                    @if (showError('city')) {
-                    <small class="field-error">La ciudad es obligatoria.</small>
-                    }
-                </div>
-
-                <div class="field">
-                    <label for="zipCode">Código postal *</label>
-                    <input id="zipCode" type="text" formControlName="zipCode"
-                        placeholder="Ej.: C1001" autocomplete="postal-code" />
-                    @if (showError('zipCode')) {
-                    <small class="field-error">El código postal es obligatorio.</small>
-                    }
-                </div>
-
-                <div class="field">
-                    <label for="floor">Piso (opcional)</label>
-                    <input id="floor" type="text" formControlName="floor" placeholder="Ej.: 3" />
-                </div>
-
-                <div class="field">
-                    <label for="apartmentNumber">Departamento (opcional)</label>
-                    <input id="apartmentNumber" type="text" formControlName="apartmentNumber"
-                        placeholder="Ej.: B" />
-                </div>
-            </div>
-
-            <div class="form-actions">
-                <button type="button" class="btn-secondary" (click)="cancelForm()" [disabled]="savingAddress()">
-                    Cancelar
-                </button>
-
-                <button type="submit" class="btn-primary" [disabled]="savingAddress()">
-                    {{ savingAddress() ? 'Guardando...' : (isEditing ? 'Guardar cambios' : 'Agregar dirección') }}
-                </button>
-            </div>
-        </form>
+            <app-address-form [address]="editingAddress()" [inlineError]="false" (saved)="onAddressSaved()"
+                (cancelled)="cancelForm()" (failed)="onAddressFailed($event)" (busyChange)="onAddressBusy($event)" />
+        </div>
         }
 
         @if (loadingAddresses()) {

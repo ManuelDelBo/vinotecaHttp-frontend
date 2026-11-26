@@ -33,7 +33,9 @@ export class Home implements OnInit {
         this.productsError = false;
         this.cdr.markForCheck();
 
-        this.productService.getProducts().subscribe({
+        // Catalogo publico: sin productos sin variantes activas y con los
+        // que tienen stock primero.
+        this.productService.getCatalogProducts().subscribe({
             next: products => {
                 this.featuredProducts = products
                     .filter(product => product.active)

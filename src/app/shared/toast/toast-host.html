@@ -1,0 +1,42 @@
+<div class="toast-region" role="region" aria-label="Notificaciones" aria-live="polite">
+    @for (toast of toasts.toasts(); track toast.id) {
+    <div class="toast" [attr.data-variant]="toast.variant" role="status"
+        (mouseenter)="toasts.pause(toast.id)" (mouseleave)="toasts.resume(toast.id)"
+        (focusin)="toasts.pause(toast.id)" (focusout)="toasts.resume(toast.id)">
+
+        <span class="toast-icon" aria-hidden="true">
+            @if (toast.variant === 'error') {
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v5M12 16.5v.01" />
+            </svg>
+            } @else {
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            }
+        </span>
+
+        <div class="toast-body">
+            <p class="toast-message">{{ toast.message }}</p>
+            @if (toast.detail) {
+            <p class="toast-detail">{{ toast.detail }}</p>
+            }
+            @if (toast.action; as action) {
+            <a class="toast-action" [routerLink]="action.routerLink" (click)="toasts.dismiss(toast.id)">
+                {{ action.label }}
+            </a>
+            }
+        </div>
+
+        <button type="button" class="toast-close" aria-label="Cerrar notificación" (click)="toasts.dismiss(toast.id)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+        </button>
+    </div>
+    }
+</div>

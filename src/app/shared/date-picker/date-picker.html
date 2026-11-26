@@ -1,0 +1,115 @@
+<button type="button" class="dp-trigger" [id]="inputId()" [disabled]="disabled()" aria-haspopup="dialog"
+    [attr.aria-expanded]="open()" [attr.aria-label]="display() ? label() + ': ' + display() : 'Elegir ' + label()"
+    (click)="toggle()">
+    <span class="dp-trigger-text" [class.dp-placeholder]="!display()">{{ display() || placeholder() }}</span>
+    <svg class="dp-trigger-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+        <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </svg>
+</button>
+
+@if (open()) {
+<!-- La capa usa el Popover API (capa superior del navegador): el calendario no queda tapado ni recortado por las
+     tarjetas de la pantalla. Hacer clic fuera del calendario, sobre la capa, lo cierra. -->
+<div class="dp-layer" popover="manual" (click)="onLayerClick($event)">
+<div class="dp-panel" role="dialog" aria-modal="false" [attr.aria-label]="'Elegir ' + label()"
+    [style.--dp-top]="panelTop() + 'px'" [style.--dp-left]="panelLeft() + 'px'" (keydown)="onPanelKeydown($event)">
+
+    <div class="dp-header">
+        <button type="button" class="dp-nav" [disabled]="!canMovePrevious()" [attr.aria-label]="previousLabel()"
+            [title]="previousLabel()" (click)="previous()">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" />
+            </svg>
+        </button>
+
+        <div class="dp-title">
+            @if (view() === 'years') {
+            <button type="button" class="dp-title-btn" aria-expanded="true" (click)="showYears()">
+                {{ yearsTitle() }}
+            </button>
+            } @else {
+            @if (view() === 'days') {
+            <button type="button" class="dp-title-btn dp-month-btn" aria-label="Elegir mes" [attr.aria-expanded]="false"
+                (click)="showMonths()">
+                {{ monthNames[viewMonth() - 1] }}
+            </button>
+            }
+            <button type="button" class="dp-title-btn dp-year-btn" aria-label="Elegir año" [attr.aria-expanded]="false"
+                (click)="showYears()">
+                {{ viewYear() }}
+            </button>
+            }
+        </div>
+
+        <button type="button" class="dp-nav" [disabled]="!canMoveNext()" [attr.aria-label]="nextLabel()"
+            [title]="nextLabel()" (click)="next()">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" />
+            </svg>
+        </button>
+    </div>
+
+    @switch (view()) {
+    @case ('days') {
+    <div class="dp-weekdays" aria-hidden="true">
+        @for (weekday of weekdays; track weekday.long) {
+        <span>{{ weekday.short }}</span>
+        }
+    </div>
+
+    <div class="dp-grid" role="group" [attr.aria-label]="monthNames[viewMonth() - 1] + ' de ' + viewYear()"
+        (keydown)="onDaysKeydown($event)">
+        @for (cell of cells(); track $index) {
+        @if (cell) {
+        <button type="button" class="dp-day" [class.dp-selected]="isSelected(cell.iso)"
+            [class.dp-today]="cell.iso === today()" [attr.data-iso]="cell.iso" [attr.aria-label]="dayLabel(cell.iso)"
+            [attr.aria-pressed]="isSelected(cell.iso)" [attr.aria-current]="cell.iso === today() ? 'date' : null"
+            [disabled]="isDayDisabled(cell.iso)" (click)="selectDay(cell.iso)">
+            {{ cell.day }}
+        </button>
+        } @else {
+        <span class="dp-blank"></span>
+        }
+        }
+    </div>
+    }
+    @case ('months') {
+    <div class="dp-choices" role="group" [attr.aria-label]="'Meses de ' + viewYear()">
+        @for (name of monthShortNames; track $index) {
+        <button type="button" class="dp-choice" [class.dp-selected]="viewMonth() === $index + 1"
+            [attr.aria-label]="monthNames[$index] + ' de ' + viewYear()" [disabled]="isMonthDisabled($index + 1)"
+            (click)="pickMonth($index + 1)">
+            {{ name }}
+        </button>
+        }
+    </div>
+    }
+    @case ('years') {
+    <div class="dp-choices" role="group" aria-label="Años">
+        @for (year of years(); track year) {
+        <button type="button" class="dp-choice" [class.dp-selected]="viewYear() === year"
+            [disabled]="isYearDisabled(year)" (click)="pickYear(year)">
+            {{ year }}
+        </button>
+        }
+    </div>
+    }
+    }
+
+    <div class="dp-footer">
+        <p class="dp-selection" aria-live="polite">
+            @if (display()) {
+            Fecha elegida: <strong>{{ display() }}</strong>
+            } @else {
+            Todavía no elegiste una fecha.
+            }
+        </p>
+        <button type="button" class="dp-close" (click)="close(true)">Cerrar</button>
+    </div>
+</div>
+</div>
+}

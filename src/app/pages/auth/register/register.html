@@ -3,41 +3,98 @@
         <h1>Crear cuenta</h1>
         <p>Completá tus datos para registrarte.</p>
 
+        <p class="guest-cart-notice" role="note" data-testid="guest-cart-notice" *ngIf="guestCart.lines().length > 0">
+            Tu carrito de invitado se mantiene. Para recuperar tus productos tenés que confirmar tu correo
+            <strong>desde este mismo navegador</strong>: al confirmarlo, pasan a tu cuenta.
+        </p>
+
         <div class="form-group">
             <label for="name">Nombre</label>
-            <input id="name" type="text" formControlName="name" placeholder="Ingresá tu nombre" />
+            <input id="name" type="text" formControlName="name" placeholder="Ingresá tu nombre"
+                [attr.maxlength]="nameMaxLength" />
             <small *ngIf="registerForm.get('name')?.touched && registerForm.get('name')?.hasError('required')">
                 El nombre es obligatorio.
+            </small>
+            <small *ngIf="registerForm.get('name')?.touched && registerForm.get('name')?.hasError('minlength')">
+                El nombre debe tener al menos {{ nameMinLength }} caracteres.
+            </small>
+            <small *ngIf="registerForm.get('name')?.touched && registerForm.get('name')?.hasError('maxlength')">
+                El nombre no puede superar los {{ nameMaxLength }} caracteres.
             </small>
         </div>
 
         <div class="form-group">
             <label for="lastName">Apellido</label>
-            <input id="lastName" type="text" formControlName="lastName" placeholder="Ingresá tu apellido" />
+            <input id="lastName" type="text" formControlName="lastName" placeholder="Ingresá tu apellido"
+                [attr.maxlength]="nameMaxLength" />
             <small *ngIf="registerForm.get('lastName')?.touched && registerForm.get('lastName')?.hasError('required')">
                 El apellido es obligatorio.
+            </small>
+            <small *ngIf="registerForm.get('lastName')?.touched && registerForm.get('lastName')?.hasError('minlength')">
+                El apellido debe tener al menos {{ nameMinLength }} caracteres.
+            </small>
+            <small *ngIf="registerForm.get('lastName')?.touched && registerForm.get('lastName')?.hasError('maxlength')">
+                El apellido no puede superar los {{ nameMaxLength }} caracteres.
             </small>
         </div>
 
         <div class="form-group">
             <label for="email">Correo electrónico</label>
-            <input id="email" type="email" formControlName="email" placeholder="ejemplo@correo.com" />
+            <input id="email" type="email" formControlName="email" placeholder="ejemplo@correo.com"
+                [attr.maxlength]="emailMaxLength" />
             <small *ngIf="registerForm.get('email')?.touched && registerForm.get('email')?.hasError('required')">
                 El correo electrónico es obligatorio.
             </small>
-            <small *ngIf="registerForm.get('email')?.touched && registerForm.get('email')?.hasError('email')">
+            <small *ngIf="registerForm.get('email')?.touched
+                && !registerForm.get('email')?.hasError('required')
+                && (registerForm.get('email')?.hasError('email') || registerForm.get('email')?.hasError('pattern'))">
                 Ingresá un correo electrónico válido.
+            </small>
+            <small *ngIf="registerForm.get('email')?.touched && registerForm.get('email')?.hasError('maxlength')">
+                El correo electrónico no puede superar los {{ emailMaxLength }} caracteres.
             </small>
         </div>
 
         <div class="form-group">
+            <label for="birthDate">Fecha de nacimiento</label>
+            <input id="birthDate" type="date" formControlName="birthDate" [attr.min]="birthDateMin"
+                [attr.max]="maxBirthDate" autocomplete="bday" />
+            <small *ngIf="birthDateMessage" role="alert" data-testid="birth-date-error">{{ birthDateMessage }}</small>
+        </div>
+
+        <div class="form-group">
             <label for="password">Contraseña</label>
-            <input id="password" type="password" formControlName="password" placeholder="Mínimo 6 caracteres" />
+            <app-password-toggle label="contraseña"><input id="password" type="password" formControlName="password"
+                placeholder="Mínimo {{ passwordMinLength }} caracteres, con letras y números" [attr.maxlength]="passwordMaxLength" /></app-password-toggle>
             <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('required')">
                 La contraseña es obligatoria.
             </small>
             <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('minlength')">
-                La contraseña debe tener al menos 6 caracteres.
+                La contraseña debe tener al menos {{ passwordMinLength }} caracteres.
+            </small>
+            <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('passwordLetter')">
+                La contraseña debe tener al menos una letra.
+            </small>
+            <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('passwordNumber')">
+                La contraseña debe tener al menos un número.
+            </small>
+            <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('maxlength')">
+                La contraseña no puede superar los {{ passwordMaxLength }} caracteres.
+            </small>
+            <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('maxBytes')">
+                La contraseña es demasiado larga. Las letras con acento y la ñ cuentan como más de un carácter.
+            </small>
+        </div>
+
+        <div class="form-group">
+            <label for="confirmPassword">Repetir contraseña</label>
+            <app-password-toggle label="repetición de la contraseña"><input id="confirmPassword" type="password" formControlName="confirmPassword"
+                placeholder="Repetí tu contraseña" autocomplete="new-password" [attr.maxlength]="passwordMaxLength" /></app-password-toggle>
+            <small *ngIf="registerForm.get('confirmPassword')?.touched && registerForm.get('confirmPassword')?.hasError('required')">
+                Repetí la contraseña.
+            </small>
+            <small *ngIf="passwordsMismatch" role="alert" data-testid="password-mismatch">
+                Las contraseñas no coinciden.
             </small>
         </div>
 
@@ -45,7 +102,7 @@
 
         <p>
             ¿Ya tenés una cuenta?
-            <a routerLink="/login">Iniciá sesión</a>
+            <a routerLink="/login" [queryParams]="loginQueryParams">Iniciá sesión</a>
         </p>
     </form>
 </div>

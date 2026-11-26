@@ -1,0 +1,35 @@
+<div class="login-container">
+    <div class="login-form">
+        <h1>Confirmar correo</h1>
+
+        @if (confirmed()) {
+        <div class="verification-notice verification-notice--success" role="status">
+            <p class="verification-notice__title">¡Mail confirmado!</p>
+            <p class="verification-notice__text">Tu cuenta ya está activa. Te llevamos al inicio...</p>
+        </div>
+        <button type="button" (click)="goHome()">Ir al inicio</button>
+        } @else if (alreadyConfirmed()) {
+        <div class="verification-notice verification-notice--success" role="status" data-testid="already-confirmed">
+            <p class="verification-notice__title">Tu cuenta ya está confirmada</p>
+            <p class="verification-notice__text">No hace falta hacer nada más con este enlace.</p>
+        </div>
+        <p><a routerLink="/login">Iniciar sesión</a></p>
+        } @else if (!token) {
+        <div class="verification-notice" role="alert">
+            <p class="verification-notice__text">El enlace no es válido. Pedí uno nuevo para continuar.</p>
+        </div>
+        <p><a routerLink="/check-email">Pedir un enlace nuevo</a></p>
+        } @else {
+        <p>Para terminar, confirmá tu dirección de correo electrónico.</p>
+
+        @if (errorMessage()) {
+        <small class="submit-error" role="alert">{{ errorMessage() }}</small>
+        <p><a routerLink="/check-email">Pedir un enlace nuevo</a></p>
+        }
+
+        <button type="button" [disabled]="confirming()" (click)="confirm()">
+            {{ confirming() ? 'Confirmando...' : 'Confirmar mi dirección de correo' }}
+        </button>
+        }
+    </div>
+</div>

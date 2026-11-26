@@ -8,13 +8,15 @@ import { Cart as CartModel, CartItem } from '../../../models/cart';
 import { CheckoutRequest, DeliveryType } from '../../../models/order';
 import { AddressService } from '../../../services/address.service';
 import { CartService } from '../../../services/cart.service';
+import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { OrderService } from '../../../services/order.service';
 import { UserService } from '../../../services/user.service';
+import { AddressDialog } from '../../../shared/address-dialog/address-dialog';
 
 const IDEMPOTENCY_STORAGE_KEY = 'vinoteca.checkout.idempotency';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, AddressDialog],
   selector: 'app-checkout',
   styleUrl: './checkout.css',
   templateUrl: './checkout.html',
@@ -23,6 +25,7 @@ export class Checkout implements OnInit {
 
   private fb = inject(FormBuilder);
   private cartService = inject(CartService);
+  private guestTransfer = inject(GuestCartTransfer);
   private orderService = inject(OrderService);
   private addressService = inject(AddressService);
   private userService = inject(UserService);
@@ -43,6 +46,10 @@ export class Checkout implements OnInit {
 
   errorMessage = '';
   showAddressError = false;
+  /** Popup para agregar un domicilio sin salir del checkout. */
+  showAddressDialog = false;
+  /** El backend rechazó el pedido por el máximo de órdenes pendientes. */
+  pendingLimitReached = false;
 
   ngOnInit(): void {
     this.form.get('deliveryType')?.valueChanges.subscribe(() => {
@@ -58,7 +65,12 @@ export class Checkout implements OnInit {
       this.cdr.markForCheck();
     });
 
-    this.loadCart();
+    // Si recién se inició sesión con un carrito de invitado, se espera a que termine de pasar a la cuenta.
+    this.loading = true;
+    this.guestTransfer.whenIdle().then(() => {
+      this.loadCart();
+      this.cdr.markForCheck();
+    });
     this.loadAddresses();
   }
 
@@ -66,8 +78,20 @@ export class Checkout implements OnInit {
     return this.form.value.deliveryType === 'DELIVERY';
   }
 
+  /** Unidades que se van a comprar: solo cuentan los ítems disponibles. */
   get totalUnits(): number {
-    return (this.cart?.cartItems ?? []).reduce((sum, item) => sum + item.quantity, 0);
+    return (this.cart?.cartItems ?? [])
+      .filter(item => item.available)
+      .reduce((sum, item) => sum + item.quantity, 0);
+  }
+
+  /** El pedido solo se puede confirmar si todos los ítems están disponibles. */
+  get canConfirm(): boolean {
+    return !!this.cart && this.cart.purchasable;
+  }
+
+  get unavailableItems(): CartItem[] {
+    return (this.cart?.cartItems ?? []).filter(item => !item.available);
   }
 
   loadCart(): void {
@@ -119,6 +143,35 @@ export class Checkout implements OnInit {
     });
   }
 
+  openAddressDialog(): void {
+    this.showAddressDialog = true;
+    this.cdr.markForCheck();
+  }
+
+  closeAddressDialog(): void {
+    this.showAddressDialog = false;
+    this.cdr.markForCheck();
+    this.focusAddAddressButton();
+  }
+
+  /** Al cerrar el popup el foco vuelve al botón que lo abrió (Safari no enfoca los botones al hacer clic). */
+  private focusAddAddressButton(): void {
+    setTimeout(() => document.querySelector<HTMLElement>('[data-testid="add-address"]')?.focus());
+  }
+
+  /**
+   * El domicilio nuevo se guardó en la cuenta: se suma a la lista y queda seleccionado. No hay navegación ni
+   * se toca nada más del formulario, así que lo que ya estaba completado (tipo de entrega, etc.) no se pierde.
+   */
+  onAddressCreated(address: Address): void {
+    this.addresses = [...this.addresses.filter(existing => existing.externalId !== address.externalId), address];
+    this.form.patchValue({ addressId: address.externalId });
+    this.showAddressError = false;
+    this.showAddressDialog = false;
+    this.cdr.markForCheck();
+    this.focusAddAddressButton();
+  }
+
   lineTotal(item: CartItem): number {
     return item.unitPrice * item.quantity;
   }
@@ -138,9 +191,16 @@ export class Checkout implements OnInit {
 
     this.errorMessage = '';
     this.showAddressError = false;
+    this.pendingLimitReached = false;
 
     if (!this.cart || this.cart.cartItems.length === 0) {
       this.errorMessage = 'No hay productos para confirmar.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    if (!this.cart.purchasable) {
+      this.errorMessage = 'Hay productos que ya no se pueden comprar. Volvé al carrito para quitarlos o ajustarlos.';
       this.cdr.markForCheck();
       return;
     }
@@ -183,14 +243,35 @@ export class Checkout implements OnInit {
           if (backendMessage.toLowerCase().includes('idempotency-key')) {
             this.discardIdempotencyKey(request);
             this.errorMessage = 'La operación cambió respecto del intento anterior. Volvé a confirmar el pedido.';
+          } else if (backendMessage.includes('pendientes de pago')) {
+            // Máximo de órdenes pendientes: el carrito no se toca y se
+            // ofrece ir a pagar o cancelar alguna de las anteriores.
+            this.errorMessage = backendMessage;
+            this.pendingLimitReached = true;
           } else {
             this.errorMessage = backendMessage || 'No se pudo confirmar el pedido. Revisá el carrito y volvé a intentarlo.';
+            // Algo cambió desde que se cargó la página (stock o disponibilidad):
+            // se vuelve a leer el carrito para marcar qué producto es.
+            this.refreshCart();
           }
         } else {
           this.errorMessage = this.resolveError(error, 'No se pudo confirmar el pedido.');
         }
 
         this.cdr.markForCheck();
+      }
+    });
+  }
+
+  /** Relee el carrito sin borrar el mensaje de error que se está mostrando. */
+  private refreshCart(): void {
+    this.cartService.getCartOrNull().subscribe({
+      next: cart => {
+        this.cart = cart;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // Se conserva el carrito ya mostrado y el mensaje original.
       }
     });
   }

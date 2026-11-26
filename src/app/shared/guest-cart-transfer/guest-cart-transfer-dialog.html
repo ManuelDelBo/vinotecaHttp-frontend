@@ -1,0 +1,111 @@
+<dialog #dialog class="transfer-dialog" aria-labelledby="transfer-dialog-title" aria-describedby="transfer-dialog-hint"
+    (cancel)="onEscape($event)">
+    <div class="dialog-card">
+
+        @if (choice(); as c) {
+            <div class="dialog-header">
+                <h2 id="transfer-dialog-title">Tenés productos en dos carritos</h2>
+                <p id="transfer-dialog-hint">
+                    Antes de iniciar sesión agregaste productos como invitado, y tu cuenta ya tenía un carrito.
+                    ¿Qué querés hacer?
+                </p>
+            </div>
+
+            <div class="carts">
+                <section aria-label="Carrito de invitado">
+                    <h3>Carrito de invitado</h3>
+                    <ul>
+                        @for (item of guestItems(); track $index) {
+                            <li><span>{{ item.label }}</span><strong>× {{ item.quantity }}</strong></li>
+                        }
+                    </ul>
+                </section>
+
+                <section aria-label="Carrito de tu cuenta">
+                    <h3>Carrito de tu cuenta</h3>
+                    <ul>
+                        @for (item of accountItems(); track $index) {
+                            <li><span>{{ item.label }}</span><strong>× {{ item.quantity }}</strong></li>
+                        }
+                    </ul>
+                </section>
+            </div>
+
+            <div class="options">
+                <button type="button" class="option primary" data-choice="combine" (click)="choose('COMBINE')">
+                    <strong>Combinar</strong>
+                    <span>Suma ambos carritos. Si un producto está en los dos, se suman sus cantidades.</span>
+                </button>
+
+                <button type="button" class="option secondary" data-choice="replace" (click)="choose('REPLACE')">
+                    <strong>Reemplazar</strong>
+                    <span>Tu carrito de la cuenta pasa a tener solo los productos de invitado.</span>
+                </button>
+
+                <button type="button" class="option secondary" data-choice="keep" (click)="choose('KEEP')">
+                    <strong>Conservar el carrito de mi cuenta</strong>
+                    <span>Se descartan los productos que agregaste como invitado.</span>
+                </button>
+            </div>
+
+            <button type="button" class="later" data-choice="later" (click)="later()">Decidir más tarde</button>
+        }
+
+        @if (problemsState(); as p) {
+            <div class="dialog-header">
+                <h2 id="transfer-dialog-title">Algunos productos no se pueden pasar</h2>
+                <p id="transfer-dialog-hint">
+                    No cambiamos nada en el carrito de tu cuenta. Ajustá las cantidades, quitá los productos o
+                    pasá solo los que están disponibles.
+                </p>
+            </div>
+
+            <ul class="problems">
+                @for (problem of problems(); track trackProblem($index, problem)) {
+                    <li class="problem" [class.resolved]="isResolved(problem)">
+                        <div class="problem-text">
+                            <strong>{{ problem.name }}</strong>
+                            <span>{{ problem.message }}</span>
+                            @if (isRemoved(problem)) {
+                                <em>Se va a quitar del carrito de invitado.</em>
+                            } @else if (isResolved(problem)) {
+                                <em>Se va a pasar con la cantidad ajustada.</em>
+                            }
+                        </div>
+
+                        @if (!isResolved(problem)) {
+                            <div class="problem-actions">
+                                @if (canAdjust(problem)) {
+                                    <button type="button" class="chip" data-action="adjust" (click)="adjust(problem)">
+                                        Ajustar a {{ allowedQuantity(problem) }}
+                                    </button>
+                                }
+                                <button type="button" class="chip danger" data-action="remove" (click)="remove(problem)">
+                                    Quitar
+                                </button>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+
+            <div class="footer">
+                <button type="button" class="primary-action" data-action="retry" [disabled]="!canRetry()" (click)="retry()">
+                    Pasar con estos cambios
+                </button>
+
+                @if (canSkip()) {
+                    <button type="button" class="option-secondary" data-action="skip" (click)="skip()">
+                        Pasar solo los disponibles
+                    </button>
+                }
+
+                <button type="button" class="later" data-action="later" (click)="later()">Decidir más tarde</button>
+            </div>
+
+            @if (!canRetry()) {
+                <p class="footer-hint">Resolvé cada producto marcado (ajustar o quitar) para poder continuar.</p>
+            }
+        }
+    </div>
+</dialog>

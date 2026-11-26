@@ -286,6 +286,41 @@
   width: 100%;
 }
 
+/* Contador de unidades del carrito */
+
+.cart-link {
+  position: relative;
+}
+
+.cart-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--wine-surface);
+  border-radius: 999px;
+  background: var(--wine-primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cart-link:hover .cart-badge,
+.cart-link:focus-visible .cart-badge,
+.cart-link.active .cart-badge {
+  background: var(--wine-accent);
+  color: #282127;
+}
+
 /* Texto solo para lectores de pantalla */
 
 .sr-only {

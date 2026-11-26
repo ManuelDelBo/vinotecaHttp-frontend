@@ -1,0 +1,312 @@
+/* VINOTECA UTN - TRANSFERENCIA DEL CARRITO DE INVITADO: mismo fondo, tarjeta y tipografía que los demás diálogos. */
+:host {
+    display: contents;
+}
+
+.transfer-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 20px;
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+    color: var(--wine-text);
+    overflow: hidden;
+}
+
+.transfer-dialog[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.transfer-dialog::backdrop {
+    background: rgba(19, 12, 21, .65);
+    backdrop-filter: blur(5px);
+}
+
+.dialog-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 620px;
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    padding: 28px;
+    border: 1px solid var(--wine-border);
+    border-radius: 18px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    box-shadow: 0 24px 65px rgba(15, 8, 18, .32);
+    animation: dialog-in .22s ease-out both;
+}
+
+.dialog-header {
+    margin-bottom: 20px;
+}
+
+.dialog-header h2 {
+    margin: 0 0 6px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.dialog-header p {
+    margin: 0;
+    color: var(--wine-muted);
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.carts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.carts section {
+    padding: 12px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 12px;
+    background: var(--wine-surface-alt);
+}
+
+.carts h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--wine-muted);
+}
+
+.carts ul,
+.problems {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.carts li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0;
+    font-size: 13px;
+}
+
+.options {
+    display: grid;
+    gap: 10px;
+}
+
+.option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.option span {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.45;
+    opacity: .85;
+}
+
+.option.secondary {
+    border: 1px solid var(--wine-border);
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    transition: border-color .2s ease, background-color .2s ease;
+}
+
+.option.secondary:hover {
+    border-color: var(--wine-accent);
+    background: var(--wine-surface-alt);
+}
+
+.option:focus-visible,
+.chip:focus-visible,
+.later:focus-visible,
+.option-secondary:focus-visible {
+    outline: 2px solid var(--wine-accent);
+    outline-offset: 2px;
+}
+
+.later {
+    display: block;
+    margin: 16px auto 0;
+    padding: 6px 10px;
+    border: 0;
+    background: none;
+    color: var(--wine-muted);
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.problem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--wine-border);
+    border-radius: 12px;
+    background: var(--wine-surface-alt);
+}
+
+.problem.resolved {
+    opacity: .75;
+}
+
+.problem-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.problem-text span,
+.problem-text em {
+    color: var(--wine-muted);
+}
+
+.problem-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+}
+
+.chip {
+    padding: 6px 12px;
+    border: 1px solid var(--wine-border);
+    border-radius: 999px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.chip.danger {
+    color: var(--wine-danger, #a3262b);
+}
+
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.option-secondary {
+    padding: 10px 16px;
+    border: 1px solid var(--wine-border);
+    border-radius: 10px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    cursor: pointer;
+}
+
+.footer .later {
+    margin: 0 0 0 auto;
+}
+
+.footer-hint {
+    margin: 10px 0 0;
+    color: var(--wine-muted);
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    .transfer-dialog {
+        padding: 0;
+    }
+
+    .transfer-dialog[open] {
+        align-items: flex-end;
+    }
+
+    .dialog-card {
+        max-width: none;
+        max-height: 92dvh;
+        padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+        border-bottom: 0;
+        border-radius: 18px 18px 0 0;
+    }
+
+    .carts {
+        grid-template-columns: 1fr;
+    }
+
+    .problem {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .footer .later {
+        margin: 0 auto;
+    }
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dialog-card {
+        animation: none;
+    }
+}
+
+/* Acción principal (los estilos de botones de las páginas son locales de cada componente). */
+.option.primary,
+.primary-action {
+    border: 1px solid var(--wine-primary);
+    background: var(--wine-primary);
+    color: #fff;
+    transition: filter .2s ease;
+}
+
+.primary-action {
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.option.primary:hover,
+.primary-action:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+
+.primary-action:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.primary-action:focus-visible {
+    outline: 2px solid var(--wine-accent);
+    outline-offset: 2px;
+}

@@ -1,0 +1,68 @@
+<div class="login-container">
+    <form [formGroup]="form" (ngSubmit)="resend()" class="login-form">
+        @if (emailConfirmed()) {
+        <h1>Correo confirmado</h1>
+
+        <div class="verification-notice verification-notice--success" role="status" data-testid="email-confirmed">
+            <p class="verification-notice__title">¡Tu correo ya está confirmado!</p>
+            <p class="verification-notice__text">Tu cuenta está activa y ya podés iniciar sesión.</p>
+        </div>
+
+        <p><a routerLink="/login">Iniciar sesión</a></p>
+        } @else {
+        <h1>Revisá tu correo</h1>
+
+        @if (knownEmail()) {
+        <p>
+            Te enviamos un correo a <strong>{{ knownEmail() }}</strong> con un botón para confirmar tu dirección.
+            Tu cuenta se activa cuando lo confirmes. El enlace vence a las 24 horas.
+        </p>
+        } @else {
+        <p>
+            Para recibir de nuevo el correo de confirmación, ingresá el correo con el que te registraste.
+        </p>
+
+        <label for="email">Correo electrónico</label>
+        <input id="email" type="email" formControlName="email" placeholder="ejemplo@correo.com"
+            autocomplete="email" [attr.maxlength]="emailMaxLength" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+        <small>Ingresá un correo electrónico válido.</small>
+        }
+        }
+
+        @if (guestCart.lines().length > 0) {
+        <div class="verification-notice" role="note" data-testid="guest-cart-notice">
+            <p class="verification-notice__text">
+                Tu carrito de invitado sigue guardado en este navegador. Para recuperar tus productos tenés que
+                confirmar tu correo <strong>desde este mismo navegador</strong>: al confirmarlo, pasan a tu cuenta.
+            </p>
+        </div>
+        }
+
+        @if (message()) {
+        <div class="verification-notice verification-notice--success" role="status">
+            <p class="verification-notice__text">{{ message() }}</p>
+        </div>
+        }
+
+        @if (errorMessage()) {
+        <small class="submit-error" role="alert">{{ errorMessage() }}</small>
+        }
+
+        <button type="submit" [disabled]="!canResend">
+            @if (sending()) {
+            Enviando...
+            } @else if (remaining() > 0) {
+            Podrás reenviarlo en {{ remaining() }} s
+            } @else {
+            ¿No te llegó el correo? Reenviar
+            }
+        </button>
+
+        <p>
+            Revisá también la carpeta de spam. ¿Ya confirmaste?
+            <a routerLink="/login">Iniciá sesión</a>
+        </p>
+        }
+    </form>
+</div>

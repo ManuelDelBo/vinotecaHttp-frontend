@@ -17,6 +17,8 @@ import { ModalService } from './modal.service';
         [cancelLabel]="state.cancelLabel ?? 'Cancelar'"
         [showCancel]="state.showCancel !== false"
         [variant]="state.variant ?? 'confirm'"
+        [requiredText]="state.requiredText ?? ''"
+        [requiredTextLabel]="state.requiredTextLabel ?? ''"
         (confirmed)="modal.resolve(true)"
         (cancelled)="modal.resolve(false)" />
     }

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { guestOnlyGuard } from './guards/guest-only-guard';
 import { managementGuard } from './guards/management-guard';
 import { customerGuard } from './guards/customer-guard';
+import { cartAccessGuard } from './guards/cart-access-guard';
 import { adminGuard } from './guards/admin-guard';
 import { authGuard } from './guards/auth-guard';
 
@@ -12,6 +13,9 @@ import { Home } from './pages/home/home';
 import { Login } from './pages/auth/login/login';
 import { Register } from './pages/auth/register/register';
 import { ForgotPassword } from './pages/auth/forgot-password/forgot-password';
+import { ResetPassword } from './pages/auth/reset-password/reset-password';
+import { CheckEmail } from './pages/auth/check-email/check-email';
+import { VerifyEmail } from './pages/auth/verify-email/verify-email';
 
 // Profile
 import { Profile } from './pages/profile/profile';
@@ -35,12 +39,10 @@ import { SupplierForm } from './pages/suppliers/supplier-form/supplier-form';
 
 // Stock
 import { StockMovementList } from './pages/stock/stock-movement-list/stock-movement-list';
-import { StockMovementForm } from './pages/stock/stock-movement-form/stock-movement-form';
 
 // Users
 import { UserList } from './pages/users/user-list/user-list';
 import { UserForm } from './pages/users/user-form/user-form';
-import { UserDetail } from './pages/users/user-detail/user-detail';
 
 // Orders
 import { OrderList } from './pages/orders/order-list/order-list';
@@ -56,9 +58,6 @@ import { Checkout } from './pages/checkout/checkout/checkout';
 import { PaymentList } from './pages/payments/payment-list/payment-list';
 import { PaymentDetail } from './pages/payments/payment-detail/payment-detail';
 
-// Notifications
-import { NotificationList } from './pages/notifications/notification-list/notification-list';
-
 //Management
 import { ManagementHome } from './pages/management/management-home/management-home';
 import { UserRoleList } from './pages/users/user-role-list/user-role-list';
@@ -72,7 +71,18 @@ export const routes: Routes = [
     // Authentication
     { path: 'login', component: Login, canActivate: [guestOnlyGuard] },
     { path: 'register', component: Register, canActivate: [guestOnlyGuard] },
+    // Recuperacion de contrasena: sin guestOnlyGuard a proposito. Quien tiene la sesion abierta puede pedirla
+    // desde el perfil y abrir el enlace del correo en el mismo navegador sin que lo manden al inicio.
     { path: 'forgot-password', component: ForgotPassword },
+    { path: 'reset-password', component: ResetPassword },
+
+    // Verificacion de correo: "revisa tu correo" (sin sesion) y destino del enlace del correo.
+    // verify-email es publica y SIN guestOnlyGuard: una persona con sesion tambien confirma asi
+    // un cambio de correo.
+    // check-email decide sola: con sesion y sin confirmacion pendiente va al inicio, pero si la cuenta que
+    // esperaba se confirmo en otra pestana muestra el aviso (tambien despues de recargar).
+    { path: 'check-email', component: CheckEmail },
+    { path: 'verify-email', component: VerifyEmail },
 
     // Profile
     { path: 'profile', component: Profile, canActivate: [authGuard] },
@@ -81,14 +91,14 @@ export const routes: Routes = [
     { path: 'products', component: ProductList },
     { path: 'products/:id', component: ProductDetail },
 
-    // Shopping cart
+    // Shopping cart: visible sin iniciar sesión (carrito de invitado). Finalizar la compra exige sesión de cliente.
     {
         path: 'cart',
         component: Cart,
-        canActivate: [customerGuard]
+        canActivate: [cartAccessGuard]
     },
 
-    // Checkout
+    // Checkout (requiere sesión de cliente)
     {
         path: 'checkout',
         component: Checkout,
@@ -137,7 +147,6 @@ export const routes: Routes = [
 
             // Stock movements
             { path: 'stock-movements', component: StockMovementList },
-            { path: 'stock-movements/new', component: StockMovementForm },
 
             // Users
             {
@@ -169,8 +178,8 @@ export const routes: Routes = [
                 canActivate: [adminGuard]
             },
             {
-                path: 'users/:id/orders',
-                component: UserDetail,
+                path: 'users/:id/edit',
+                component: UserForm,
                 canActivate: [adminGuard]
             },
 
@@ -180,10 +189,7 @@ export const routes: Routes = [
 
             // Payments
             { path: 'payments', component: PaymentList, canActivate: [adminGuard] },
-            { path: 'payments/:id', component: PaymentDetail, canActivate: [adminGuard] },
-
-            // Notifications
-            { path: 'notifications', component: NotificationList }
+            { path: 'payments/:id', component: PaymentDetail, canActivate: [adminGuard] }
         ]
     },
 

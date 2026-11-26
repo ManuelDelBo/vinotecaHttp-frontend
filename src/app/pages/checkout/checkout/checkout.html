@@ -10,7 +10,10 @@
         <a class="btn-secondary" routerLink="/cart">Volver al carrito</a>
     </div>
 
-    <div class="message error" *ngIf="errorMessage">{{ errorMessage }}</div>
+    <div class="message error" *ngIf="errorMessage">
+        {{ errorMessage }}
+        <a class="pending-link" routerLink="/cart" *ngIf="pendingLimitReached">Ver mis órdenes pendientes</a>
+    </div>
 
     <div class="loading" *ngIf="loading">Cargando tu pedido...</div>
 
@@ -25,6 +28,19 @@
             (ngSubmit)="confirm()">
 
             <div class="checkout-main">
+
+                <section class="card unavailable-notice" *ngIf="!canConfirm">
+                    <h2>Hay productos que no se pueden comprar</h2>
+                    <p>
+                        Quitá o ajustá estos productos en el carrito para poder confirmar el pedido:
+                    </p>
+                    <ul>
+                        <li *ngFor="let item of unavailableItems; trackBy: trackByVariant">
+                            {{ item.productName }} · {{ item.variantAttribute }}
+                        </li>
+                    </ul>
+                    <a class="btn-primary" routerLink="/cart">Volver al carrito</a>
+                </section>
 
                 <section class="card">
                     <h2>Método de entrega</h2>
@@ -55,7 +71,7 @@
 
                     <div class="empty-address" *ngIf="!loadingAddresses && addresses.length === 0">
                         <p>No tenés direcciones guardadas. Agregá una para recibir el pedido a domicilio.</p>
-                        <a class="btn-primary" routerLink="/profile">Agregar dirección</a>
+                        <button type="button" class="btn-primary" data-testid="add-address" (click)="openAddressDialog()">Agregar dirección</button>
                     </div>
 
                     <div class="address-options" *ngIf="!loadingAddresses && addresses.length > 0">
@@ -73,6 +89,11 @@
                         </label>
                     </div>
 
+                    <button type="button" class="btn-secondary add-address" data-testid="add-address"
+                        *ngIf="!loadingAddresses && addresses.length > 0" (click)="openAddressDialog()">
+                        + Agregar nuevo domicilio
+                    </button>
+
                     <p class="field-error" *ngIf="showAddressError">Seleccioná una dirección de entrega.</p>
                 </section>
 
@@ -80,13 +101,16 @@
                     <h2>Resumen del pedido</h2>
 
                     <div class="summary-items">
-                        <div class="summary-item" *ngFor="let item of cart.cartItems; trackBy: trackByVariant">
+                        <div class="summary-item" *ngFor="let item of cart.cartItems; trackBy: trackByVariant"
+                            [class.unavailable]="!item.available">
                             <div class="summary-info">
                                 <strong>{{ item.productName }}</strong>
                                 <span>{{ item.variantAttribute }}</span>
+                                <span class="unavailable-tag" *ngIf="!item.available">No disponible</span>
                             </div>
                             <div class="summary-qty">{{ item.quantity }} × $ {{ item.unitPrice | number:'1.2-2' }}</div>
-                            <div class="summary-subtotal">$ {{ lineTotal(item) | number:'1.2-2' }}</div>
+                            <div class="summary-subtotal" *ngIf="item.available">$ {{ lineTotal(item) | number:'1.2-2' }}</div>
+                            <div class="summary-subtotal" *ngIf="!item.available">No se cobra</div>
                         </div>
                     </div>
                 </section>
@@ -113,7 +137,7 @@
 
                 <p class="summary-note">El precio final lo calcula el backend al confirmar la compra.</p>
 
-                <button type="submit" class="btn-primary btn-confirm" [disabled]="submitting">
+                <button type="submit" class="btn-primary btn-confirm" [disabled]="submitting || !canConfirm">
                     {{ submitting ? 'Confirmando...' : 'Confirmar pedido' }}
                 </button>
 
@@ -124,5 +148,8 @@
 
         </form>
     </ng-container>
+
+    <!-- Fuera del <form> del checkout: el popup tiene su propio formulario. -->
+    <app-address-dialog *ngIf="showAddressDialog" (saved)="onAddressCreated($event)" (closed)="closeAddressDialog()"></app-address-dialog>
 
 </div>

@@ -5,8 +5,8 @@ export interface OrderItem {
     quantity: number;
     unitPrice: number;
     subtotal: number;
-    // Datos de apoyo para la UI. No forman parte del DTO de orden:
-    // se completan consultando la variante actual cuando está disponible.
+    // Nombre del producto y de la variante al momento de la compra. Los
+    // devuelve el backend junto con el pedido.
     productName?: string | null;
     variantAttribute?: string | null;
 }

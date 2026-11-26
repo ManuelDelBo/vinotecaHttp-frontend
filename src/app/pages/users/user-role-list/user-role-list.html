@@ -5,7 +5,9 @@
             <h1>{{ showingInactive() ? title + ' deshabilitados' : title }}</h1>
             <p>
                 {{ showingInactive()
-                    ? 'Consultá y reactivá los usuarios deshabilitados.'
+                    ? (canPurge
+                        ? 'Consultá, reactivá o eliminá definitivamente los clientes deshabilitados.'
+                        : 'Consultá y reactivá los usuarios deshabilitados.')
                     : 'Administrá los usuarios registrados en esta sección.' }}
             </p>
         </div>
@@ -40,6 +42,20 @@
                     <div class="datos-usuario">
                         <h3>{{ user.name }} {{ user.lastName }}</h3>
                         <p>{{ user.email }}</p>
+                        @if (role === 'ROLE_CUSTOMER' && user.verificationStatus) {
+                            <span class="estado-verificacion"
+                                [class.estado-verificado]="user.verificationStatus === 'VERIFIED'"
+                                [class.estado-pendiente]="user.verificationStatus === 'PENDING'"
+                                [class.estado-vencido]="user.verificationStatus === 'LINK_EXPIRED'"
+                                data-testid="estado-verificacion">
+                                {{ statusLabel(user) }}
+                            </span>
+                            @if (isUnverified(user)) {
+                                <p class="aviso-sin-verificar">
+                                    No confirmó su correo y no puede iniciar sesión. La cuenta se elimina sola a los 7 días del registro.
+                                </p>
+                            }
+                        }
                     </div>
 
                     <div class="acciones-usuario">
@@ -50,6 +66,12 @@
                                 Reactivar
                             </button>
 
+                            @if (canPurge) {
+                                <button type="button" class="btn-eliminar-definitivo" (click)="purgeUser(user)">
+                                    Eliminar definitivamente
+                                </button>
+                            }
+
                         } @else {
 
                             @if (role === 'ROLE_CUSTOMER') {
@@ -59,6 +81,10 @@
                                     Ver órdenes
                                 </a>
                             }
+
+                            <a [routerLink]="['/management/users', user.id, 'edit']">
+                                Editar
+                            </a>
 
                             <button type="button" (click)="deleteUser(user)">
                                 Deshabilitar

@@ -3,12 +3,13 @@ import { inject, Service } from '@angular/core';
 import { map } from 'rxjs';
 
 import { ProductImage } from '../models/product-image';
+import { API_URL } from '../config/api';
 
 @Service()
 export class ProductImageService {
 
     private http: HttpClient = inject(HttpClient);
-    private apiUrl = 'http://localhost:8081';
+    private apiUrl = API_URL;
     private url = `${this.apiUrl}/api/products`;
 
     private mapImage(image: any): ProductImage {

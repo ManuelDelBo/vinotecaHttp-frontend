@@ -480,3 +480,202 @@
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Disponibilidad de los ítems
+   --------------------------------------------------------------------------- */
+
+.message.warning {
+  background: #fbf3e0;
+  color: #7a5a14;
+  border: 1px solid #ecd9a8;
+}
+
+.cart-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.cart-notice p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.cart-item.unavailable {
+  background: #faf8f5;
+  border-style: dashed;
+}
+
+.cart-item.unavailable .item-info h3,
+.cart-item.unavailable .item-price strong {
+  color: var(--wine-muted, #85877f);
+}
+
+.availability-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f8e9e6;
+  color: #923b35;
+  border: 1px solid #edccc5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.availability-badge.adjustable {
+  background: #fbf3e0;
+  color: #7a5a14;
+  border-color: #ecd9a8;
+}
+
+.availability-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.field-error {
+  margin: 6px 0 0;
+  color: #923b35;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.btn-adjust {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--wine-primary, #718568);
+  background: transparent;
+  color: var(--wine-primary, #718568);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-adjust:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.item-total strong.not-counted {
+  color: var(--wine-muted, #85877f);
+  font-size: 13px;
+}
+
+.summary-note {
+  margin: 10px 0;
+  color: var(--wine-muted, #777d73);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.summary-note.blocked {
+  color: #923b35;
+}
+
+/* ---------------------------------------------------------------------------
+   Órdenes pendientes de pago
+   --------------------------------------------------------------------------- */
+
+.pending-orders {
+  margin-bottom: 24px;
+  padding: 20px;
+  background: var(--wine-surface, #fff);
+  border: 1px solid #ecd9a8;
+  border-left: 4px solid #c9a23f;
+  border-radius: 12px;
+  box-shadow: var(--wine-shadow, 0 5px 20px rgba(0, 0, 0, .05));
+}
+
+.pending-orders h2 {
+  margin: 0 0 6px;
+  color: var(--wine-text, #344b38);
+  font-size: 18px;
+}
+
+.pending-intro,
+.pending-limit {
+  margin: 0 0 14px;
+  color: var(--wine-muted, #777d73);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pending-limit {
+  margin: 14px 0 0;
+  color: #7a5a14;
+}
+
+.pending-order {
+  padding: 14px 0;
+  border-top: 1px solid var(--wine-border, #e9e8e1);
+}
+
+.pending-order-header,
+.pending-order-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pending-expiry {
+  color: #7a5a14;
+  font-size: 12px;
+}
+
+.pending-items {
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pending-items li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 14px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------------------------------------------------------------------------
+   Carrito de invitado
+   --------------------------------------------------------------------------- */
+
+.message.info {
+  background: #eef0f6;
+  color: #3b4468;
+  border: 1px solid #d3d8ea;
+}
+
+.message.info p,
+.transfer-notice p {
+  margin: 0;
+}
+
+.message.info a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.transfer-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

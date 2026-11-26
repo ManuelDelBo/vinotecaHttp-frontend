@@ -61,6 +61,9 @@
                     <span class="status-badge" [ngClass]="statusClass(order.status)">
                         {{ statusLabel(order.status) }}
                     </span>
+                    <small class="order-expiry" *ngIf="order.status === 'PENDING_PAYMENT' && order.expiresAt">
+                        Pagala hasta el {{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+                    </small>
                 </div>
 
                 <div class="order-action">

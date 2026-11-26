@@ -2,16 +2,14 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 
 import { Product } from '../../../models/product';
-import { Category } from '../../../models/category';
-import { Brand } from '../../../models/brand';
-import { Supplier } from '../../../models/supplier';
+import { CatalogOption } from '../../../models/catalog';
 
 import { ProductService } from '../../../services/product.service';
-import { CategoryService } from '../../../services/category.service';
-import { BrandService } from '../../../services/brand.service';
-import { SupplierService } from '../../../services/supplier.service';
+import { CatalogService } from '../../../services/catalog.service';
+import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 
 @Component({
@@ -23,18 +21,17 @@ import { ModalService } from '../../../shared/modal/modal.service';
 export class ProductList implements OnInit {
 
     private productService = inject(ProductService);
-    private categoryService = inject(CategoryService);
-    private brandService = inject(BrandService);
-    private supplierService = inject(SupplierService);
+    private catalogService = inject(CatalogService);
+    private variantService = inject(ProductVariantService);
     private route = inject(ActivatedRoute);
     private router = inject(Router);
     private cdr = inject(ChangeDetectorRef);
     private modal = inject(ModalService);
 
     products: Product[] = [];
-    categories: Category[] = [];
-    brands: Brand[] = [];
-    suppliers: Supplier[] = [];
+    categories: CatalogOption[] = [];
+    brands: CatalogOption[] = [];
+    suppliers: CatalogOption[] = [];
     currentPage = 1;
     pageSize = 12;
     sortBy = 'name-asc';
@@ -54,6 +51,8 @@ export class ProductList implements OnInit {
     loading = false;
     errorMessage = '';
     successMessage = '';
+    /** Aviso cuando no se pudieron cargar las opciones de algún filtro. */
+    filtersError = '';
 
     private ignoreQueryChange = false;
 
@@ -84,7 +83,17 @@ export class ProductList implements OnInit {
     }
 
     get sortedProducts(): Product[] {
-        const sorted = [...this.products];
+        const sorted = this.sortByCriterion([...this.products]);
+
+        // En el catálogo público, los productos con stock van siempre antes
+        // que los que no tienen, cualquiera sea el orden elegido. El orden
+        // elegido se respeta dentro de cada grupo (sort es estable).
+        return this.isManagement
+            ? sorted
+            : sorted.sort((a, b) => Number(b.available) - Number(a.available));
+    }
+
+    private sortByCriterion(sorted: Product[]): Product[] {
 
         switch (this.sortBy) {
             case 'name-asc':
@@ -162,49 +171,54 @@ export class ProductList implements OnInit {
     }
 
     loadFilters(): void {
-        this.categoryService.getCategories().subscribe({
+        // Las opciones salen del catálogo público: funcionan igual para
+        // visitantes, clientes y gestión, y solo traen elementos activos.
+        this.filtersError = '';
+
+        this.catalogService.getCategories().subscribe({
             next: categories => {
-                this.categories = categories.filter(c => c.active);
+                this.categories = categories;
                 this.syncContextNames();
                 this.cdr.markForCheck();
             },
-            error: () => {
-                // Un invitado no tiene permisos de gestión: el catálogo
-                // sigue funcionando sin este filtro.
-                this.categories = [];
-                this.cdr.markForCheck();
-            }
+            error: () => this.onFilterLoadError('categories')
         });
 
-        this.brandService.getBrands().subscribe({
+        this.catalogService.getBrands().subscribe({
             next: brands => {
-                this.brands = brands.filter(b => b.active);
+                this.brands = brands;
                 this.syncContextNames();
                 this.cdr.markForCheck();
             },
-            error: () => {
-                this.brands = [];
-                this.cdr.markForCheck();
-            }
+            error: () => this.onFilterLoadError('brands')
         });
 
-        this.supplierService.getSuppliers().subscribe({
+        this.catalogService.getSuppliers().subscribe({
             next: suppliers => {
-                this.suppliers = suppliers.filter(s => s.active);
+                this.suppliers = suppliers;
                 this.syncContextNames();
                 this.cdr.markForCheck();
             },
-            error: () => {
-                this.suppliers = [];
-                this.cdr.markForCheck();
-            }
+            error: () => this.onFilterLoadError('suppliers')
         });
     }
 
-    loadProducts(): void {
+    private onFilterLoadError(filter: 'categories' | 'brands' | 'suppliers'): void {
+        this[filter] = [];
+        // El catálogo sigue funcionando, pero el problema se informa en lugar
+        // de dejar el desplegable vacío sin explicación.
+        this.filtersError = 'No se pudieron cargar todos los filtros. Recargá la página para volver a intentarlo.';
+        this.cdr.markForCheck();
+    }
+
+    /** @param keepMessages conserva el aviso de la acción recién hecha. */
+    loadProducts(keepMessages = false): void {
         this.loading = true;
-        this.errorMessage = '';
-        this.successMessage = '';
+
+        if (!keepMessages) {
+            this.errorMessage = '';
+            this.successMessage = '';
+        }
 
         const filters = {
             name: this.searchName.trim() || undefined,
@@ -213,9 +227,13 @@ export class ProductList implements OnInit {
             supplierId: this.selectedSupplier || undefined
         };
 
-        const request = this.showingInactive
-            ? this.productService.getInactiveProducts(filters)
-            : this.productService.getProducts(filters);
+        // El catálogo público oculta los productos sin variantes activas e
+        // informa la disponibilidad; la gestión ve todos los productos.
+        const request = !this.isManagement
+            ? this.productService.getCatalogProducts(filters)
+            : this.showingInactive
+                ? this.productService.getInactiveProducts(filters)
+                : this.productService.getProducts(filters);
 
         request.subscribe({
             next: products => {
@@ -321,7 +339,7 @@ export class ProductList implements OnInit {
                     ? `Producto deshabilitado. También se deshabilitaron ${variantsCount} variante(s).`
                     : 'Producto deshabilitado correctamente.';
 
-                this.loadProducts();
+                this.loadProducts(true);
             },
             error: error => {
                 console.error('Error disabling product:', error);
@@ -341,16 +359,51 @@ export class ProductList implements OnInit {
 
         if (!confirmed) return;
 
-        this.productService.activateProduct(product.id).subscribe({
+        const activateVariants = await this.askToActivateVariants(product);
+
+        this.productService.activateProduct(product.id, activateVariants).subscribe({
             next: () => {
-                this.successMessage = 'Producto activado correctamente.';
-                this.loadProducts();
+                this.successMessage = activateVariants
+                    ? 'Producto y variantes activados correctamente.'
+                    : 'Producto activado correctamente. Sus variantes inactivas siguen así hasta que las reactives.';
+                this.loadProducts(true);
             },
             error: error => {
                 console.error('Error activating product:', error);
                 this.errorMessage =
                     'No se pudo activar el producto. Verificá que su proveedor, categoría y marca estén activos.';
             }
+        });
+    }
+
+    /**
+     * Al reactivar un producto, sus variantes siguen inactivas. Si tiene
+     * alguna, se pregunta explícitamente si reactivarlas, indicando cuántas.
+     */
+    private async askToActivateVariants(product: Product): Promise<boolean> {
+        let inactiveCount = 0;
+
+        try {
+            const variants = await firstValueFrom(
+                this.variantService.getInactiveVariantsByProduct(product.id)
+            );
+            inactiveCount = variants.length;
+        } catch {
+            // Si no se pueden consultar, se activa solo el producto.
+            return false;
+        }
+
+        if (inactiveCount === 0) {
+            return false;
+        }
+
+        return this.modal.confirm({
+            title: 'Reactivar variantes',
+            message: `"${product.name}" tiene ${inactiveCount} variante(s) inactiva(s). ¿Querés reactivarlas también?`,
+            detail: 'Si elegís "Solo el producto", el producto no se podrá comprar hasta que reactives alguna variante.',
+            confirmLabel: `Reactivar ${inactiveCount} variante(s)`,
+            cancelLabel: 'Solo el producto',
+            variant: 'confirm'
         });
     }
 
