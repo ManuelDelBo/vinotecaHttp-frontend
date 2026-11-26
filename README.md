@@ -1,65 +1,47 @@
-# Vinoteca (frontend)
+# Vinoteca UTN — Frontend
 
-Aplicación web de la vinoteca, hecha con [Angular](https://angular.dev) 22 y probada con [Vitest](https://vitest.dev/). Consume la API del repositorio `corralon-api-utn`.
+Aplicación web de comercio electrónico de vinos, desarrollada como proyecto académico. Incluye catálogo público, autenticación, carrito, checkout y un área de gestión con acceso según roles.
 
-> Guía completa de instalación, configuración, ejecución y pruebas (backend y frontend): `docs/guia-final.md` en el repositorio del backend.
+## Tecnologías
+- Angular 22 (componentes standalone), TypeScript, HTML y CSS.
+- Angular Router, HttpClient, formularios reactivos y RxJS.
+- Tailwind CSS 4 y variables CSS para la identidad visual.
+- API REST externa (backend Spring Boot, repositorio separado).
 
-## Qué incluye
+## Requisitos e instalación
+1. Instalar Node.js y npm compatibles con Angular 22.
+2. Clonar el repositorio y ejecutar `npm install`.
+3. Levantar el backend y su base de datos, verificando que la API esté disponible en `http://localhost:8081`.
+4. Ejecutar `npm start` y abrir `http://localhost:4200`.
 
-- Catálogo público con filtros y disponibilidad («Sin stock»), detalle de producto con variantes.
-- Carrito, checkout (envío o retiro), pedidos con fecha límite de pago, pago simulado y cancelación.
-- Perfil: datos personales, direcciones y cambio de contraseña.
-- Gestión interna según permisos: productos con variantes e imágenes, categorías, marcas, proveedores, stock, usuarios y pedidos.
-- Registro, ingreso y cierre de sesión por vencimiento del token.
+**Configuración:** en esta entrega las URL de la API están definidas en servicios Angular y en `src/app/interceptors/auth-interceptor.ts` con `http://localhost:8081`. Para desplegar en otro entorno hay que adaptar esas direcciones y configurar CORS en el backend. El frontend por sí solo no reemplaza la API ni la base de datos.
 
-Pendiente (etapa de notificaciones y ofertas): recuperación de contraseña por email, notificaciones y ofertas. Las pantallas de recuperación existen pero su enlace está oculto (`src/app/config/features.ts`).
+## Funcionalidades
+- Inicio, catálogo, filtros y detalle de productos.
+- Registro, ingreso, recuperación de contraseña y perfil.
+- Carrito, checkout, órdenes y consultas de pedidos.
+- Panel de gestión: productos, categorías, marcas, proveedores, movimientos de stock, usuarios, pedidos, pagos y notificaciones, según permisos.
+- Interfaz responsive, tema claro/oscuro y transiciones visuales.
 
-## Requisitos
+## Organización del código
+- `src/app/pages/`: vistas y formularios organizados por dominio.
+- `src/app/services/`: comunicación HTTP y estado de autenticación/tema.
+- `src/app/models/`: tipos e interfaces de datos.
+- `src/app/guards/`: control de acceso a rutas.
+- `src/app/interceptors/`: incorporación del token de autenticación.
+- `src/app/app.routes.ts`: definición de rutas públicas y restringidas.
+- `src/styles.css`: estilos globales, variables de tema y animaciones.
 
-Node.js y npm compatibles con Angular 22 y el backend en `http://localhost:8081`.
+## Autenticación y seguridad
+El login solicita credenciales al backend y recibe un token JWT. `AuthService` administra el estado de sesión; el interceptor adjunta `Authorization: Bearer` a solicitudes dirigidas a la API, excepto login y registro. Los guards restringen la navegación por sesión y roles. **La autorización definitiva debe validarse en el backend**, no solamente en Angular.
 
-```bash
-npm install
-```
+## Comandos
+- `npm start`: servidor de desarrollo.
+- `npm run build`: compilación.
+- `npm test`: pruebas unitarias.
 
-## Configuración
+## Documentación complementaria
+Consultar `DOCUMENTACION_TECNICA.docx` para arquitectura, decisiones de diseño y recorrido funcional.
 
-La URL del backend está en `src/environments/`:
-
-| Archivo | Uso |
-|---|---|
-| `environment.ts` | Desarrollo (`apiUrl: 'http://localhost:8081'`) |
-| `environment.production.ts` | Build de producción: **cambiar `apiUrl` por la URL pública del backend antes de desplegar** |
-
-El backend debe permitir el origen del frontend en `APP_CORS_ALLOWED_ORIGINS` (por defecto `http://localhost:4200`).
-
-## Ejecución
-
-```bash
-npx ng serve          # http://localhost:4200
-```
-
-## Pruebas y build
-
-```bash
-npx ng test --watch=false     # Vitest
-npx ng build                  # build de producción en dist/
-```
-
-El build avisa que el bundle inicial supera el presupuesto de 500 kB (límite de error: 1 MB). Es una advertencia conocida.
-
-## Estructura
-
-```
-src/app/
-├── config/        # api.ts (URL del backend), features.ts (banderas)
-├── guards/        # auth, cliente, gestión, administrador, solo invitados
-├── interceptors/  # token, vencimiento de sesión (401) y aviso de permisos (403)
-├── models/        # Tipos de la API
-├── pages/         # Pantallas por área (auth, products, cart, orders, users, ...)
-├── services/      # Acceso a la API
-└── shared/        # Header, modales, validaciones compartidas con el backend
-src/environments/  # Configuración por entorno
-```
-
-Las pantallas vacías (`dashboard`, notificaciones, ofertas, `stock-movement-form`, `user-detail`) se conservan sin ruta para futuras etapas.
+## Alcance
+Este repositorio contiene el **frontend**. El backend, la persistencia y los servicios de negocio se ejecutan por separado. No se incluyen claves ni usuarios de prueba en este README.
