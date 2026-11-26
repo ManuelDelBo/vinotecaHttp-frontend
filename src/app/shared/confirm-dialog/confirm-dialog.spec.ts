@@ -111,4 +111,66 @@ describe('ConfirmDialog', () => {
     expect(cancelled).not.toHaveBeenCalled();
     expect(confirmed).not.toHaveBeenCalled();
   });
+
+  describe('required text (permanent deletions)', () => {
+    const typeInto = (value: string) => {
+      const input = fixture.nativeElement.querySelector('input.dialog-input') as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    const confirmButton = () => fixture.nativeElement.querySelector('.btn-confirm') as HTMLButtonElement;
+
+    it('does not show any input when no text is required', async () => {
+      await create();
+
+      expect(fixture.nativeElement.querySelector('input.dialog-input')).toBeNull();
+      expect(confirmButton().disabled).toBe(false);
+    });
+
+    it('keeps the confirm button disabled until the exact text is typed', async () => {
+      await create({ requiredText: 'cliente@test.com', variant: 'danger' });
+      const confirmed = vi.fn();
+      component.confirmed.subscribe(confirmed);
+
+      expect(confirmButton().disabled).toBe(true);
+      component.onConfirm();
+      expect(confirmed).not.toHaveBeenCalled();
+
+      typeInto('cliente@test.co');
+      expect(confirmButton().disabled).toBe(true);
+
+      typeInto('otro@test.com');
+      expect(confirmButton().disabled).toBe(true);
+
+      typeInto('cliente@test.com');
+      expect(confirmButton().disabled).toBe(false);
+
+      confirmButton().click();
+      expect(confirmed).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores case and surrounding spaces, and focuses the input first', async () => {
+      await create({ requiredText: 'Cliente@Test.com' });
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input.dialog-input'));
+
+      typeInto('  cliente@test.COM ');
+
+      expect(confirmButton().disabled).toBe(false);
+    });
+
+    it('does not confirm with Enter while the text does not match', async () => {
+      await create({ requiredText: 'cliente@test.com' });
+      const confirmed = vi.fn();
+      component.confirmed.subscribe(confirmed);
+
+      typeInto('mal');
+      (fixture.nativeElement.querySelector('input.dialog-input') as HTMLInputElement)
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+      expect(confirmed).not.toHaveBeenCalled();
+    });
+  });
 });

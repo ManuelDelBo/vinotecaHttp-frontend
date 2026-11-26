@@ -185,15 +185,15 @@
                     </button>
 
                     <p class="cart-error" *ngIf="cartError">{{ cartError }}</p>
-                    <p class="cart-success" *ngIf="cartMessage">{{ cartMessage }}</p>
                 </div>
             </div>
         </section>
 
         <section class="guest-note" *ngIf="!isStaff && !isCustomer">
             <p>
+                Podés armar tu carrito sin iniciar sesión.
                 <a routerLink="/login" [queryParams]="loginQueryParams">Iniciá sesión</a>
-                como cliente para poder comprar este producto.
+                como cliente para finalizar la compra.
             </p>
         </section>
 

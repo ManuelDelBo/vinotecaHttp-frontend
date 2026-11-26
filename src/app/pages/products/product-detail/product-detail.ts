@@ -12,6 +12,7 @@ import { ProductVariant, ProductVariantRequest } from '../../../models/product-v
 import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { CartService } from '../../../services/cart.service';
+import { ToastService } from '../../../shared/toast/toast.service';
 import { AuthService } from '../../../services/auth.service';
 import { CatalogService } from '../../../services/catalog.service';
 import { ModalService } from '../../../shared/modal/modal.service';
@@ -54,6 +55,7 @@ export class ProductDetail implements OnInit {
   private productService = inject(ProductService);
   private variantService = inject(ProductVariantService);
   private cartService = inject(CartService);
+  private toast = inject(ToastService);
   private catalogService = inject(CatalogService);
   private modal = inject(ModalService);
   private authService = inject(AuthService);
@@ -74,7 +76,6 @@ export class ProductDetail implements OnInit {
   // null mientras el campo está vacío o tiene un valor que no es un número.
   quantity: number | null = 1;
   addingToCart = false;
-  cartMessage = '';
   cartError = '';
 
   editingVariant: ProductVariant | null = null;
@@ -112,7 +113,12 @@ export class ProductDetail implements OnInit {
     return this.authService.hasRole('ROLE_CUSTOMER');
   }
 
+  /** Un invitado (sin sesión) también puede armar su carrito; para finalizar la compra tiene que iniciar sesión. */
   get canBuy(): boolean {
+    if (!this.authService.isLoggedIn()) {
+      return true;
+    }
+
     return this.isCustomer &&
       this.authService.hasPermission('CART_CREATE_OR_UPDATE');
   }
@@ -209,7 +215,6 @@ export class ProductDetail implements OnInit {
     this.selectedImageUrl = this.resolveInitialImage(product);
     this.quantity = 1;
     this.selectedVariantId = null;
-    this.cartMessage = '';
     this.cartError = '';
   }
 
@@ -410,7 +415,6 @@ export class ProductDetail implements OnInit {
     this.selectedVariantId = variant.id;
     this.quantity = 1;
     this.cartError = '';
-    this.cartMessage = '';
     this.cdr.markForCheck();
   }
 
@@ -418,13 +422,18 @@ export class ProductDetail implements OnInit {
     // El valor ingresado no se modifica: si es inválido se muestra el motivo
     // (quantityError) y no se permite agregar.
     this.cartError = '';
-    this.cartMessage = '';
     this.cdr.markForCheck();
+  }
+
+  /** Producto y variante para el aviso: «Malbec Reserva · 750 ml». */
+  private cartItemLabel(variant: ProductVariant): string {
+    const name = this.product?.name?.trim();
+
+    return name ? `${name} · ${variant.attribute}` : variant.attribute;
   }
 
   addToCart(): void {
     this.cartError = '';
-    this.cartMessage = '';
 
     const variant = this.selectedVariant;
 
@@ -459,7 +468,13 @@ export class ProductDetail implements OnInit {
     this.cartService.addItem(variant.id, quantity).subscribe({
       next: () => {
         this.addingToCart = false;
-        this.cartMessage = `Se agregó "${variant.attribute}" al carrito.`;
+        // Aviso no bloqueante con el botón «Ir al carrito»: no redirige, la persona sigue navegando.
+        this.toast.show({
+          key: 'cart-added',
+          message: `Agregaste "${this.cartItemLabel(variant)}" al carrito`,
+          detail: quantity === 1 ? '1 unidad' : `${quantity} unidades`,
+          action: { label: 'Ir al carrito', routerLink: '/cart' }
+        });
         this.cdr.markForCheck();
       },
       error: error => {

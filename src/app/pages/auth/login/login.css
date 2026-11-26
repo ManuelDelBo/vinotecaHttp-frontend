@@ -274,3 +274,83 @@
 .login-form .forgot-link {
   margin-top: 18px;
 }
+
+/* ==========================================
+   AVISOS DE VERIFICACIÓN DE CORREO Y DE RECUPERACIÓN DE CONTRASEÑA
+   Mismas variables que el resto del formulario (claro y oscuro): fondo integrado
+   con el contenedor, borde sutil y acento malva.
+   ========================================== */
+
+.login-form .verification-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+
+  margin: 0 0 22px;
+  padding: 18px 18px 18px 20px;
+  box-sizing: border-box;
+
+  background: var(--wine-surface-alt);
+  background: color-mix(in srgb, var(--wine-primary) 10%, var(--wine-surface));
+  border: 1px solid var(--wine-border);
+  border: 1px solid color-mix(in srgb, var(--wine-primary) 32%, var(--wine-border));
+  border-left: 4px solid var(--wine-primary);
+  border-radius: 12px;
+
+  color: var(--wine-text);
+  text-align: left;
+}
+
+.login-form .verification-notice--success {
+  background: color-mix(in srgb, var(--wine-primary) 16%, var(--wine-surface));
+  border-left-color: var(--wine-primary);
+}
+
+.login-form .verification-notice--error {
+  background: color-mix(in srgb, #c2566b 12%, var(--wine-surface));
+  border-color: color-mix(in srgb, #c2566b 40%, var(--wine-border));
+  border-left-color: #c2566b;
+}
+
+.login-form .verification-notice p {
+  margin: 0;
+  text-align: left;
+  color: var(--wine-text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.login-form .verification-notice .verification-notice__title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+}
+
+.login-form .verification-notice .verification-notice__text {
+  color: var(--wine-muted);
+}
+
+/* Mismo botón que "Ingresar" (se hereda de .login-form button): ancho completo y separado del texto. */
+.login-form .verification-notice .verification-notice__action {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.login-form .verification-notice .verification-notice__feedback {
+  margin-top: 2px;
+  color: var(--wine-text);
+  font-size: 13px;
+}
+
+.login-form .verification-notice .verification-notice__feedback--error {
+  color: var(--wine-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .login-form .verification-notice {
+    padding: 16px 14px 16px 16px;
+  }
+}

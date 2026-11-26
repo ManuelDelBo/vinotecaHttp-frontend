@@ -269,3 +269,16 @@
     margin-bottom: 26px;
   }
 }
+
+.guest-cart-notice {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--wine-border);
+  border-left: 4px solid var(--wine-primary);
+  border-radius: 10px;
+  background: var(--wine-surface-alt);
+  color: var(--wine-text);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}

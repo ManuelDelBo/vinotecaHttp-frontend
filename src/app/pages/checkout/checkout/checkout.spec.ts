@@ -6,6 +6,7 @@ import { Address } from '../../../models/address';
 import { Cart as CartModel } from '../../../models/cart';
 import { AddressService } from '../../../services/address.service';
 import { CartService } from '../../../services/cart.service';
+import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { OrderService } from '../../../services/order.service';
 import { UserService } from '../../../services/user.service';
 import { Checkout } from './checkout';
@@ -52,7 +53,7 @@ describe('Checkout', () => {
   let orderService: { checkout: ReturnType<typeof vi.fn> };
   let router: Router;
 
-  const configure = async (currentCart: CartModel | null, addresses: Address[] = []) => {
+  const configure = async (currentCart: CartModel | null, addresses: Address[] = [], transferGate?: Promise<void>) => {
     cartService = {
       getCartOrNull: vi.fn().mockReturnValue(of(currentCart)),
       clearLocalState: vi.fn()
@@ -70,6 +71,7 @@ describe('Checkout', () => {
       providers: [
         provideRouter([]),
         { provide: CartService, useValue: cartService },
+        { provide: GuestCartTransfer, useValue: { whenIdle: () => transferGate ?? Promise.resolve() } },
         { provide: OrderService, useValue: orderService },
         {
           provide: UserService,
@@ -91,6 +93,20 @@ describe('Checkout', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   };
+
+  it('waits for the guest-cart transfer to finish before reading the cart (VHT-46)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => release = resolve);
+
+    await configure(cart, [address], gate);
+    expect(cartService.getCartOrNull).not.toHaveBeenCalled();
+
+    release();
+    await gate;
+    await Promise.resolve();
+
+    expect(cartService.getCartOrNull).toHaveBeenCalledTimes(1);
+  });
 
   it('should render the cart summary', async () => {
     await configure(cart, [address]);

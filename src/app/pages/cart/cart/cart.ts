@@ -8,6 +8,7 @@ import { MAX_PENDING_ORDERS, Order } from '../../../models/order';
 import { CartService } from '../../../services/cart.service';
 import { OrderService } from '../../../services/order.service';
 import { AuthService } from '../../../services/auth.service';
+import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
@@ -25,6 +26,7 @@ export class Cart implements OnInit {
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
   private modal = inject(ModalService);
+  readonly transfer = inject(GuestCartTransfer);
 
   readonly minQuantity = MIN_ITEM_QUANTITY;
 
@@ -51,6 +53,16 @@ export class Cart implements OnInit {
     return this.authService.isLoggedIn();
   }
 
+  /** Sin sesión: se muestra el carrito de invitado (guardado en este navegador). */
+  get isGuest(): boolean {
+    return !this.authService.isLoggedIn();
+  }
+
+  /** Reintenta pasar a la cuenta los productos de invitado que quedaron pendientes. */
+  retryTransfer(): void {
+    void this.transfer.retry();
+  }
+
   /** Unidades que se van a comprar: solo cuentan los ítems disponibles. */
   get totalUnits(): number {
     return (this.cart?.cartItems ?? [])
@@ -72,18 +84,17 @@ export class Cart implements OnInit {
   }
 
   ngOnInit(): void {
-    if (!this.loggedIn) {
-      this.loading = false;
-      return;
-    }
-
     this.subscription = this.cartService.cart$.subscribe(cart => {
       this.cart = cart;
       this.cdr.markForCheck();
     });
 
     this.loadCart();
-    this.loadPendingOrders();
+
+    // Las órdenes son de la cuenta: el invitado no tiene.
+    if (this.loggedIn) {
+      this.loadPendingOrders();
+    }
   }
 
   ngOnDestroy(): void {

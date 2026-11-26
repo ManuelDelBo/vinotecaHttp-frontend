@@ -1,0 +1,151 @@
+/* VINOTECA UTN - POPUP DE DOMICILIO: mismo fondo, tarjeta y tipografía que los diálogos de la tienda. */
+:host {
+    display: contents;
+}
+
+/* El <dialog> ocupa toda la pantalla (transparente) y centra la tarjeta: un clic fuera de la tarjeta es un clic
+   sobre el propio <dialog>. El oscurecido va en ::backdrop. */
+.address-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 20px;
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+    color: var(--wine-text);
+    overflow: hidden;
+}
+
+.address-dialog[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.address-dialog::backdrop {
+    background: rgba(19, 12, 21, .65);
+    backdrop-filter: blur(5px);
+}
+
+.dialog-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    padding: 28px;
+    border: 1px solid var(--wine-border);
+    border-radius: 18px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    box-shadow: 0 24px 65px rgba(15, 8, 18, .32);
+    animation: dialog-in .22s ease-out both;
+}
+
+.dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.dialog-header h2 {
+    margin: 0 0 6px;
+    color: var(--wine-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.dialog-header p {
+    margin: 0;
+    color: var(--wine-muted);
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.dialog-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-muted);
+    cursor: pointer;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+
+.dialog-close:hover {
+    background: var(--wine-surface-alt);
+    border-color: var(--wine-accent);
+    color: var(--wine-text);
+}
+
+.dialog-close:focus-visible {
+    outline: 2px solid var(--wine-accent);
+    outline-offset: 2px;
+}
+
+/* Celulares: panel inferior a todo el ancho. */
+@media (max-width: 600px) {
+    .address-dialog {
+        padding: 0;
+    }
+
+    .address-dialog[open] {
+        align-items: flex-end;
+    }
+
+    .dialog-card {
+        max-width: none;
+        max-height: 92dvh;
+        padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+        border-bottom: 0;
+        border-radius: 18px 18px 0 0;
+        animation: sheet-in .24s ease-out both;
+    }
+
+    .dialog-header h2 {
+        font-size: 20px;
+    }
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes sheet-in {
+    from {
+        transform: translateY(32px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dialog-card {
+        animation: none;
+    }
+}

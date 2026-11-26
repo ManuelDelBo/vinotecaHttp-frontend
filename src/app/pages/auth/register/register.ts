@@ -3,13 +3,15 @@ import { Component, OnInit, inject } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
-  ReactiveFormsModule
+  ReactiveFormsModule,
+  Validators
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
+import { GuestCartStore } from '../../../services/guest-cart.store';
 import { RegisterRequest } from '../../../models/user';
 import { ModalService } from '../../../shared/modal/modal.service';
-import { RETURN_URL_PARAM, returnUrlParams, safeReturnUrl } from '../../../shared/navigation/return-url';
+import { RETURN_URL_PARAM, returnUrlParams } from '../../../shared/navigation/return-url';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import {
   USER_EMAIL_MAX_LENGTH,
@@ -19,12 +21,19 @@ import {
   USER_PASSWORD_MAX_LENGTH,
   USER_PASSWORD_MIN_LENGTH,
   emailValidators,
+  BIRTH_DATE_MESSAGES,
+  USER_BIRTH_DATE_MIN,
+  birthDateProblem,
+  birthDateValidator,
   newPasswordValidators,
-  personNameValidators
+  passwordsMatchValidator,
+  personNameValidators,
+  todayIso
 } from '../../../shared/validation/user-rules';
+import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, PasswordToggle],
   selector: 'app-register',
   styleUrl: './register.css',
   templateUrl: './register.html',
@@ -38,7 +47,13 @@ export class Register implements OnInit {
   readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
   readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
 
+  /** El selector de fecha no deja elegir días futuros ni anteriores a 1900. */
+  readonly birthDateMin = USER_BIRTH_DATE_MIN;
+  readonly maxBirthDate = todayIso();
+
   private modal = inject(ModalService);
+  /** Si hay productos de invitado, se avisa que se recuperan al confirmar el correo en este navegador. */
+  readonly guestCart = inject(GuestCartStore);
   private route = inject(ActivatedRoute);
 
   /** Página que se quería visitar antes de registrarse, si la hay. */
@@ -64,8 +79,28 @@ export class Register implements OnInit {
       name: ['', personNameValidators],
       lastName: ['', personNameValidators],
       email: ['', emailValidators],
-      password: ['', newPasswordValidators]
-    });
+      birthDate: ['', birthDateValidator],
+      password: ['', newPasswordValidators],
+      // Solo del frontend: no se envía al backend.
+      confirmPassword: ['', Validators.required]
+    }, { validators: passwordsMatchValidator('password', 'confirmPassword') });
+  }
+
+  /** Mensaje del motivo por el que la fecha de nacimiento no sirve (vacío si es válida o no se tocó). */
+  get birthDateMessage(): string {
+    const control = this.registerForm.get('birthDate');
+    const problem = control?.touched ? birthDateProblem(control.value) : null;
+
+    return problem ? BIRTH_DATE_MESSAGES[problem] : '';
+  }
+
+  /** Las dos contraseñas no coinciden (y la repetición ya se escribió o tocó). */
+  get passwordsMismatch(): boolean {
+    const confirmation = this.registerForm.get('confirmPassword');
+
+    return !!confirmation?.touched
+      && !confirmation.hasError('required')
+      && this.registerForm.hasError('mismatch');
   }
 
   async onSubmit(): Promise<void> {
@@ -80,25 +115,18 @@ export class Register implements OnInit {
       name: form.name.trim(),
       lastName: form.lastName.trim(),
       email: form.email.trim(),
-      password: form.password
+      password: form.password,
+      birthDate: form.birthDate
     };
 
     this.authService.register(userData).subscribe({
-      next: async (usuario) => {
-        // AuthService.register ya dejó la sesión iniciada con el token que
-        // devuelve el backend.
-        await this.modal.success(
-          '¡Cuenta creada!',
-          `Bienvenido/a ${usuario.name} ${usuario.lastName}. Ya podés comenzar a comprar con ${usuario.email}.`
-        );
-
-        if (this.authService.isLoggedIn()) {
-          this.router.navigateByUrl(safeReturnUrl(this.returnUrl));
-        } else {
-          // Si por algún motivo no llegó el token, se pide iniciar sesión
-          // conservando la página de retorno.
-          this.router.navigate(['/login'], { queryParams: this.loginQueryParams });
-        }
+      next: usuario => {
+        // La cuenta queda pendiente: el backend no entrega token ni inicia sesión.
+        // Se pasa a "revisá tu correo"; la dirección viaja en el estado de la
+        // navegación (no en la URL) y justSent activa la cuenta regresiva del reenvío.
+        this.router.navigate(['/check-email'], {
+          state: { email: usuario.email ?? userData.email, justSent: true, sentAt: Date.now() }
+        });
       },
       error: (e) => {
         console.error(e);
@@ -107,6 +135,12 @@ export class Register implements OnInit {
           this.modal.error(
             'Email ya registrado',
             'Ese correo electrónico ya está registrado. Probá con otro o iniciá sesión.'
+          );
+        } else if (e.status === 429) {
+          // Límite del registro por IP o por correo: el backend explica cuánto esperar.
+          this.modal.error(
+            'Demasiados intentos',
+            apiErrorMessage(e, 'Hiciste demasiados registros. Esperá un rato antes de volver a intentar.')
           );
         } else if (e.status === 400) {
           this.modal.error(

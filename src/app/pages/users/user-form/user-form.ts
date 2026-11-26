@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { UserService } from '../../../services/user.service';
@@ -14,11 +15,17 @@ import {
     USER_PASSWORD_MAX_BYTES,
     USER_PASSWORD_MAX_LENGTH,
     USER_PASSWORD_MIN_LENGTH,
+    BIRTH_DATE_MESSAGES,
+    USER_BIRTH_DATE_MIN,
+    birthDateProblem,
+    hasPasswordLetter,
+    hasPasswordNumber,
+    todayIso,
     utf8Length
 } from '../../../shared/validation/user-rules';
 
 @Component({
-    imports: [FormsModule],
+    imports: [FormsModule, PasswordToggle],
     selector: 'app-user-form',
     styleUrl: './user-form.css',
     templateUrl: './user-form.html',
@@ -34,6 +41,11 @@ export class UserForm {
     readonly emailMaxLength = USER_EMAIL_MAX_LENGTH;
     readonly emailPattern = USER_EMAIL_PATTERN;
     readonly passwordMinLength = USER_PASSWORD_MIN_LENGTH;
+    readonly birthDateMin = USER_BIRTH_DATE_MIN;
+    readonly maxBirthDate = todayIso();
+    readonly birthDateMessages = BIRTH_DATE_MESSAGES;
+    readonly hasPasswordLetter = hasPasswordLetter;
+    readonly hasPasswordNumber = hasPasswordNumber;
     readonly passwordMaxLength = USER_PASSWORD_MAX_LENGTH;
 
     user: UserRequest = {
@@ -41,6 +53,7 @@ export class UserForm {
         name: '',
         lastName: '',
         password: '',
+        birthDate: '',
         role: 'ROLE_EMPLOYEE'
     };
 
@@ -95,6 +108,7 @@ export class UserForm {
                     name: user.name,
                     lastName: user.lastName,
                     password: '',
+                    birthDate: '',
                     role
                 };
                 this.isCustomer = role === 'ROLE_CUSTOMER';
@@ -117,6 +131,11 @@ export class UserForm {
         return this.user.role === 'ROLE_CUSTOMER' ? 'customer' : 'employee';
     }
 
+    /** Motivo por el que la fecha de nacimiento escrita no sirve, o null. */
+    birthDateIssue() {
+        return birthDateProblem(this.user.birthDate);
+    }
+
     saveUser(form: any): void {
         this.errorMessage = '';
 
@@ -127,6 +146,20 @@ export class UserForm {
 
         if (this.editMode) {
             this.updateUser();
+            return;
+        }
+
+        // Mayoría de edad (el backend la vuelve a validar).
+        const birthDateIssue = birthDateProblem(this.user.birthDate);
+
+        if (birthDateIssue) {
+            this.errorMessage = BIRTH_DATE_MESSAGES[birthDateIssue];
+            return;
+        }
+
+        // Misma política que el backend: al menos una letra y un número.
+        if (!hasPasswordLetter(this.user.password) || !hasPasswordNumber(this.user.password)) {
+            this.errorMessage = 'La contraseña debe tener al menos una letra y un número.';
             return;
         }
 

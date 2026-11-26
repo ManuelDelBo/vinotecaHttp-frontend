@@ -71,7 +71,7 @@
 
                     <div class="empty-address" *ngIf="!loadingAddresses && addresses.length === 0">
                         <p>No tenés direcciones guardadas. Agregá una para recibir el pedido a domicilio.</p>
-                        <a class="btn-primary" routerLink="/profile">Agregar dirección</a>
+                        <button type="button" class="btn-primary" data-testid="add-address" (click)="openAddressDialog()">Agregar dirección</button>
                     </div>
 
                     <div class="address-options" *ngIf="!loadingAddresses && addresses.length > 0">
@@ -88,6 +88,11 @@
                             </span>
                         </label>
                     </div>
+
+                    <button type="button" class="btn-secondary add-address" data-testid="add-address"
+                        *ngIf="!loadingAddresses && addresses.length > 0" (click)="openAddressDialog()">
+                        + Agregar nuevo domicilio
+                    </button>
 
                     <p class="field-error" *ngIf="showAddressError">Seleccioná una dirección de entrega.</p>
                 </section>
@@ -143,5 +148,8 @@
 
         </form>
     </ng-container>
+
+    <!-- Fuera del <form> del checkout: el popup tiene su propio formulario. -->
+    <app-address-dialog *ngIf="showAddressDialog" (saved)="onAddressCreated($event)" (closed)="closeAddressDialog()"></app-address-dialog>
 
 </div>

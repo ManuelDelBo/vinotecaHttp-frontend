@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { ChangePasswordRequest, User, UserProfileUpdate, UserRequest, UserUpdateRequest } from '../models/user';
+import { ChangePasswordRequest, User, UserProfileUpdate, UserPurgeResult, UserRequest, UserSummary, UserUpdateRequest } from '../models/user';
 import { API_URL } from '../config/api';
 
 @Service()
@@ -17,6 +17,11 @@ export class UserService {
                 id: user.id ?? (user as any).externalId
             })))
         );
+    }
+
+    /** Totales de la gestión de usuarios (calculados en el backend). */
+    getSummary(): Observable<UserSummary> {
+        return this.http.get<UserSummary>(`${this.url}/summary`);
     }
 
     getInactiveUsers(): Observable<User[]> {
@@ -44,6 +49,11 @@ export class UserService {
                 id: user.externalId ?? user.id
             }))
         );
+    }
+
+    /** Reenvía el enlace de confirmación de un cambio de correo pendiente (requiere sesión). */
+    resendEmailChangeVerification(): Observable<void> {
+        return this.http.post<void>(`${this.url}/me/email-verification`, {});
     }
 
     getUserById(id: string): Observable<User> {
@@ -75,6 +85,14 @@ export class UserService {
 
     deleteUser(id: string): Observable<void> {
         return this.http.delete<void>(`${this.url}/${id}`);
+    }
+
+    /**
+     * Elimina definitivamente a un cliente DESHABILITADO (solo ADMIN). El backend repite todas las
+     * validaciones; `confirmEmail` debe ser el correo exacto de la cuenta.
+     */
+    purgeUser(id: string, confirmEmail: string): Observable<UserPurgeResult> {
+        return this.http.delete<UserPurgeResult>(`${this.url}/${id}/permanent`, { body: { confirmEmail } });
     }
 
     activateUser(id: string): Observable<void> {

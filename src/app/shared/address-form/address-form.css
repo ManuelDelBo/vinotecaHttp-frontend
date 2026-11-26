@@ -1,0 +1,151 @@
+/* VINOTECA UTN - FORMULARIO DE DOMICILIO (compartido por Mi perfil y el checkout).
+   Mismos valores que usaba Mi perfil: campos, errores, botones y alertas. */
+:host {
+    display: block;
+    color: var(--wine-text);
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 20px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.field label {
+    color: var(--wine-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+
+.field input::placeholder {
+    color: var(--wine-muted);
+    opacity: .8;
+}
+
+.field input:focus {
+    border-color: var(--wine-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
+}
+
+.field input.ng-invalid.ng-touched {
+    border-color: #bf6067;
+}
+
+.field-error {
+    color: #c05c65;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.alert {
+    margin: 0 0 20px;
+    padding: 13px 17px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.alert-error {
+    border: 1px solid #e5b4b4;
+    border-left: 4px solid #b84b53;
+    background: #fbecee;
+    color: #922d3c;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+button {
+    padding: 11px 18px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .2s ease, box-shadow .2s ease, opacity .2s ease;
+}
+
+button:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+    transform: none;
+}
+
+button:focus-visible {
+    outline: 2px solid var(--wine-accent);
+    outline-offset: 3px;
+}
+
+.btn-primary {
+    background: var(--wine-primary);
+    color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background: var(--wine-primary-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--wine-shadow);
+}
+
+.btn-secondary {
+    border-color: var(--wine-border);
+    background: var(--wine-surface);
+    color: var(--wine-text);
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background: var(--wine-surface-alt);
+    border-color: var(--wine-accent);
+}
+
+@media (max-width: 700px) {
+    .form-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .form-actions button {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button {
+        transition: none;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        transform: none;
+    }
+}

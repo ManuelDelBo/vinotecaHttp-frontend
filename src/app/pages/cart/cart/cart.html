@@ -16,10 +16,19 @@
     <div class="loading" *ngIf="loading">Cargando tu carrito...</div>
 
     <ng-container *ngIf="!loading">
-        <div class="empty-state" *ngIf="!loggedIn">
-            <h3>Iniciá sesión para ver tu carrito</h3>
-            <p>Tu carrito está disponible únicamente para clientes identificados.</p>
-            <a class="btn-primary" routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">Iniciar sesión</a>
+        <!-- Carrito de invitado: se arma sin iniciar sesión; para finalizar la compra hace falta una cuenta. -->
+        <div class="message info guest-notice" *ngIf="isGuest && cart && cart.cartItems.length > 0">
+            <p>
+                Estás armando tu carrito como invitado: queda guardado en este navegador.
+                Para finalizar la compra, <a routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">iniciá sesión</a>
+                o <a routerLink="/register">creá una cuenta</a>.
+            </p>
+        </div>
+
+        <!-- Productos de invitado que todavía no pasaron a la cuenta (se difirió o falló el intento). -->
+        <div class="message warning transfer-notice" *ngIf="transfer.pending()">
+            <p>Tenés productos de tu carrito de invitado que todavía no pasaron a tu cuenta.</p>
+            <button type="button" class="btn-primary" (click)="retryTransfer()">Pasarlos ahora</button>
         </div>
 
         <!-- Órdenes confirmadas que todavía no se pagaron. Son independientes
@@ -73,7 +82,7 @@
             </p>
         </section>
 
-        <div class="empty-state" *ngIf="loggedIn && (!cart || cart.cartItems.length === 0)">
+        <div class="empty-state" *ngIf="!cart || cart.cartItems.length === 0">
             <h3>Tu carrito está vacío</h3>
             <p>Agregá productos desde el catálogo para verlos acá.</p>
             <a class="btn-primary" routerLink="/products">Ver catálogo</a>
@@ -174,11 +183,14 @@
                 </p>
 
                 <a class="btn-primary btn-checkout" routerLink="/checkout" *ngIf="canCheckout">
-                    Finalizar compra
+                    {{ isGuest ? 'Iniciar sesión para finalizar' : 'Finalizar compra' }}
                 </a>
                 <button type="button" class="btn-primary btn-checkout" disabled *ngIf="!canCheckout">
                     Finalizar compra
                 </button>
+                <p class="summary-note" *ngIf="isGuest && canCheckout">
+                    Para finalizar la compra necesitás una cuenta. Tu carrito se guarda y pasa a tu cuenta al ingresar.
+                </p>
                 <p class="summary-note blocked" *ngIf="!canCheckout">
                     Para finalizar la compra, quitá o ajustá los productos marcados.
                 </p>

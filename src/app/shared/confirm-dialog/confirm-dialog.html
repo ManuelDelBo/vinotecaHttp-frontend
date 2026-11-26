@@ -18,6 +18,15 @@
         <div class="dialog-warning">{{ warning }}</div>
         }
 
+        @if (requiredText) {
+        <label class="dialog-input-label" [for]="inputId">
+            {{ requiredTextLabel || 'Para confirmar, escribí: ' + requiredText }}
+        </label>
+        <input #requiredInput [id]="inputId" type="text" class="dialog-input" autocomplete="off"
+            autocapitalize="off" spellcheck="false" [value]="typedText" (input)="onTyped($event)"
+            (keydown.enter)="onConfirm()" />
+        }
+
         <div class="dialog-actions">
             @if (showCancel) {
             <button #cancelButton type="button" class="btn-cancel" [disabled]="busy" (click)="onCancel()">
@@ -25,7 +34,7 @@
             </button>
             }
 
-            <button #confirmButton type="button" class="btn-confirm" [disabled]="busy" (click)="onConfirm()">
+            <button #confirmButton type="button" class="btn-confirm" [disabled]="busy || !textMatches" (click)="onConfirm()">
                 {{ busy ? 'Procesando...' : confirmLabel }}
             </button>
         </div>

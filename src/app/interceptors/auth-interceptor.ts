@@ -27,7 +27,11 @@ let forbiddenNoticeOpen = false;
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isApiRequest = req.url.startsWith(API_URL);
 
-  const isAuthRequest = req.url.includes('/api/auth/login') || req.url.includes('/api/auth/register')
+  // Endpoints públicos de autenticación: nunca llevan el token guardado (uno vencido
+  // o de otra cuenta no debe cerrar la sesión ni alterar el resultado).
+  const isAuthRequest = ['/api/auth/login', '/api/auth/register', '/api/auth/verify-email', '/api/auth/resend-verification',
+    '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/password-recovery']
+    .some(path => req.url.includes(path));
 
   const token = localStorage.getItem(TOKEN_KEY)
 

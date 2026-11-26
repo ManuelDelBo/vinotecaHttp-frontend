@@ -6,6 +6,7 @@ import { Cart as CartModel } from '../../../models/cart';
 import { AuthService } from '../../../services/auth.service';
 import { Order } from '../../../models/order';
 import { CartService } from '../../../services/cart.service';
+import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { OrderService } from '../../../services/order.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { Cart } from './cart';
@@ -87,7 +88,11 @@ describe('Cart', () => {
     pendingOrders = [];
   });
 
-  const configure = async (currentCart: CartModel | null) => {
+  let transfer: { pending: ReturnType<typeof vi.fn>; retry: ReturnType<typeof vi.fn> };
+
+  const configure = async (currentCart: CartModel | null, loggedIn = true, transferPending = false) => {
+    transfer = { pending: vi.fn().mockReturnValue(transferPending), retry: vi.fn().mockResolvedValue(undefined) };
+
     cartService = {
       cart$: of(currentCart),
       getCartOrNull: vi.fn().mockReturnValue(of(currentCart)),
@@ -110,7 +115,8 @@ describe('Cart', () => {
         provideRouter([]),
         { provide: CartService, useValue: cartService },
         { provide: OrderService, useValue: orderService },
-        { provide: AuthService, useValue: { isLoggedIn: () => true } },
+        { provide: AuthService, useValue: { isLoggedIn: () => loggedIn } },
+        { provide: GuestCartTransfer, useValue: transfer },
         { provide: ModalService, useValue: modal }
       ]
     }).compileComponents();
@@ -155,6 +161,74 @@ describe('Cart', () => {
     await component.removeItem(cart.cartItems[0]);
 
     expect(cartService.removeItem).not.toHaveBeenCalled();
+  });
+
+  // ---------- VHT-46: carrito de invitado ----------
+
+  describe('as a guest', () => {
+    it('shows the cart without a session, with the guest notice and the login / register links', async () => {
+      await configure(cart, false);
+
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(cartService.getCartOrNull).toHaveBeenCalled();
+      expect(element.querySelectorAll('.cart-item').length).toBe(1);
+      expect(element.querySelector('.guest-notice')?.textContent).toContain('invitado');
+      expect(element.querySelector('.guest-notice a[href^="/login"]')).not.toBeNull();
+      expect(element.querySelector('.guest-notice a[href="/register"]')).not.toBeNull();
+    });
+
+    it('does not ask for pending orders (they belong to an account)', async () => {
+      await configure(cart, false);
+
+      expect(orderService.getMyPendingOrders).not.toHaveBeenCalled();
+    });
+
+    it('finishing the purchase leads to /checkout, which asks for a session', async () => {
+      await configure(cart, false);
+
+      const checkout = fixture.nativeElement.querySelector('.btn-checkout') as HTMLAnchorElement;
+
+      expect(checkout.getAttribute('href')).toBe('/checkout');
+      expect(checkout.textContent).toContain('Iniciar sesión para finalizar');
+    });
+
+    it('shows the empty state, not a login wall, when the guest has no products', async () => {
+      await configure(null, false);
+
+      expect(fixture.nativeElement.textContent).toContain('Tu carrito está vacío');
+      expect(fixture.nativeElement.querySelector('.guest-notice')).toBeNull();
+    });
+
+    it('changes quantities and removes lines through the same cart service', async () => {
+      await configure(cart, false);
+
+      component.changeQuantity(cart.cartItems[0], 1);
+      expect(cartService.updateItemQuantity).toHaveBeenCalledWith('variant-1', 3);
+
+      await component.removeItem(cart.cartItems[0]);
+      expect(cartService.removeItem).toHaveBeenCalledWith('variant-1');
+    });
+  });
+
+  describe('products waiting to move to the account', () => {
+    it('offers to transfer them now when a previous attempt was deferred or failed', async () => {
+      await configure(cart, true, true);
+
+      const banner = fixture.nativeElement.querySelector('.transfer-notice') as HTMLElement;
+
+      expect(banner.textContent).toContain('todavía no pasaron a tu cuenta');
+
+      (banner.querySelector('button') as HTMLButtonElement).click();
+
+      expect(transfer.retry).toHaveBeenCalled();
+    });
+
+    it('shows nothing when there is nothing pending', async () => {
+      await configure(cart, true, false);
+
+      expect(fixture.nativeElement.querySelector('.transfer-notice')).toBeNull();
+    });
   });
 
   // ---------- Etapa 4: órdenes pendientes de pago ----------

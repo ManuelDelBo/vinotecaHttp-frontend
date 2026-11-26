@@ -1,0 +1,64 @@
+<form class="address-fields" [formGroup]="form()" (ngSubmit)="submit()">
+    @if (inlineError() && error()) {
+    <p class="alert alert-error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="form-grid">
+        <div class="field">
+            <label for="street">Calle *</label>
+            <input id="street" type="text" formControlName="street"
+                placeholder="Ej.: Av. San Martín" autocomplete="address-line1" />
+            @if (showError('street')) {
+            <small class="field-error">La calle es obligatoria.</small>
+            }
+        </div>
+
+        <div class="field">
+            <label for="streetNumber">Número *</label>
+            <input id="streetNumber" type="text" formControlName="streetNumber"
+                placeholder="Ej.: 1234" autocomplete="address-line2" />
+            @if (showError('streetNumber')) {
+            <small class="field-error">El número es obligatorio.</small>
+            }
+        </div>
+
+        <div class="field">
+            <label for="city">Ciudad *</label>
+            <input id="city" type="text" formControlName="city"
+                placeholder="Ej.: Buenos Aires" autocomplete="address-level2" />
+            @if (showError('city')) {
+            <small class="field-error">La ciudad es obligatoria.</small>
+            }
+        </div>
+
+        <div class="field">
+            <label for="zipCode">Código postal *</label>
+            <input id="zipCode" type="text" formControlName="zipCode"
+                placeholder="Ej.: C1001" autocomplete="postal-code" />
+            @if (showError('zipCode')) {
+            <small class="field-error">El código postal es obligatorio.</small>
+            }
+        </div>
+
+        <div class="field">
+            <label for="floor">Piso (opcional)</label>
+            <input id="floor" type="text" formControlName="floor" placeholder="Ej.: 3" />
+        </div>
+
+        <div class="field">
+            <label for="apartmentNumber">Departamento (opcional)</label>
+            <input id="apartmentNumber" type="text" formControlName="apartmentNumber"
+                placeholder="Ej.: B" />
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="button" class="btn-secondary" (click)="cancel()" [disabled]="saving()">
+            Cancelar
+        </button>
+
+        <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : (isEditing ? 'Guardar cambios' : 'Agregar dirección') }}
+        </button>
+    </div>
+</form>

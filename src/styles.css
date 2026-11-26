@@ -53,6 +53,12 @@ body {
    MODO OSCURO
    ==================================== */
 
+/* El ojo propio (app-password-toggle) reemplaza al del navegador: sin dos íconos en Edge. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 html.dark {
   color-scheme: dark;
 
