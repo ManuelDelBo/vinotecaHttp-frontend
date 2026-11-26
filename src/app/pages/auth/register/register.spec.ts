@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { AuthService } from '../../../services/auth.service';
+import { GuestCartStore } from '../../../services/guest-cart.store';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { todayIso } from '../../../shared/validation/user-rules';
 import { Register } from './register';
@@ -356,5 +357,23 @@ describe('Register', () => {
     await settle();
 
     expect(modal.error).toHaveBeenCalledWith('Datos inválidos', expect.stringContaining('fecha de nacimiento'));
+  });
+  describe('guest cart (VHT-46)', () => {
+    it('warns that the cart is recovered by confirming the email in this same browser', async () => {
+      await configure();
+      TestBed.inject(GuestCartStore).replaceAll([{ productVariantId: 'v1', quantity: 2 }]);
+      harness.detectChanges();
+
+      const notice = element.querySelector('[data-testid="guest-cart-notice"]') as HTMLElement;
+
+      expect(notice).not.toBeNull();
+      expect(notice.textContent).toContain('desde este mismo navegador');
+    });
+
+    it('shows no notice when there is no guest cart', async () => {
+      await configure();
+
+      expect(element.querySelector('[data-testid="guest-cart-notice"]')).toBeNull();
+    });
   });
 });

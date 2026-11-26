@@ -64,6 +64,11 @@ export class Header {
     return this.authService.hasRole('ROLE_CUSTOMER');
   }
 
+  /** El carrito se muestra a los clientes y también a los invitados (sin sesión); no al personal. */
+  get showCart(): boolean {
+    return !this.authService.isLoggedIn() || this.isCustomer;
+  }
+
   get isAdminOrEmployee(): boolean {
     return this.authService.hasRole('ROLE_ADMIN') ||
       this.authService.hasRole('ROLE_EMPLOYEE');

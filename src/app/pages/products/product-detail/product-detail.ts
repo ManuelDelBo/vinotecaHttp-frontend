@@ -113,7 +113,12 @@ export class ProductDetail implements OnInit {
     return this.authService.hasRole('ROLE_CUSTOMER');
   }
 
+  /** Un invitado (sin sesión) también puede armar su carrito; para finalizar la compra tiene que iniciar sesión. */
   get canBuy(): boolean {
+    if (!this.authService.isLoggedIn()) {
+      return true;
+    }
+
     return this.isCustomer &&
       this.authService.hasPermission('CART_CREATE_OR_UPDATE');
   }

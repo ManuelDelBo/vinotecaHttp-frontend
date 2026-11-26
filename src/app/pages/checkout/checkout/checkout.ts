@@ -8,6 +8,7 @@ import { Cart as CartModel, CartItem } from '../../../models/cart';
 import { CheckoutRequest, DeliveryType } from '../../../models/order';
 import { AddressService } from '../../../services/address.service';
 import { CartService } from '../../../services/cart.service';
+import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { OrderService } from '../../../services/order.service';
 import { UserService } from '../../../services/user.service';
 import { AddressDialog } from '../../../shared/address-dialog/address-dialog';
@@ -24,6 +25,7 @@ export class Checkout implements OnInit {
 
   private fb = inject(FormBuilder);
   private cartService = inject(CartService);
+  private guestTransfer = inject(GuestCartTransfer);
   private orderService = inject(OrderService);
   private addressService = inject(AddressService);
   private userService = inject(UserService);
@@ -63,7 +65,12 @@ export class Checkout implements OnInit {
       this.cdr.markForCheck();
     });
 
-    this.loadCart();
+    // Si recién se inició sesión con un carrito de invitado, se espera a que termine de pasar a la cuenta.
+    this.loading = true;
+    this.guestTransfer.whenIdle().then(() => {
+      this.loadCart();
+      this.cdr.markForCheck();
+    });
     this.loadAddresses();
   }
 

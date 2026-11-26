@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AuthService } from '../../../services/auth.service';
+import { GUEST_CART_KEY } from '../../../services/guest-cart.store';
 import { announceEmailVerified, EMAIL_VERIFIED_KEY, readEmailVerified } from '../../../shared/verification/email-verified-signal';
 import { CheckEmail, RESEND_INTERVAL_SECONDS } from './check-email';
 
@@ -244,5 +245,25 @@ describe('CheckEmail', () => {
     vi.advanceTimersByTime(10 * 60 * 1000);
 
     http.expectNone(() => true);
+  });
+  describe('guest cart (VHT-46)', () => {
+    it('tells the person the cart is recovered by confirming the email in this same browser', async () => {
+      localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ productVariantId: 'v1', quantity: 2 }]));
+      await configure({ email: 'ana@test.com', justSent: true }, false);
+
+      const notice = fixture.nativeElement.querySelector('[data-testid="guest-cart-notice"]') as HTMLElement;
+
+      expect(notice).not.toBeNull();
+      expect(notice.textContent).toContain('confirmar tu correo');
+      expect(notice.textContent).toContain('desde este mismo navegador');
+      // Sigue guardado: verificar en otro momento (en este navegador) todavía lo recupera.
+      expect(localStorage.getItem(GUEST_CART_KEY)).not.toBeNull();
+    });
+
+    it('shows no notice without a guest cart', async () => {
+      await configure({ email: 'ana@test.com', justSent: true });
+
+      expect(fixture.nativeElement.querySelector('[data-testid="guest-cart-notice"]')).toBeNull();
+    });
   });
 });

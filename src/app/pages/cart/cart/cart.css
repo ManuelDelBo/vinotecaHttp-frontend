@@ -650,3 +650,32 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* ---------------------------------------------------------------------------
+   Carrito de invitado
+   --------------------------------------------------------------------------- */
+
+.message.info {
+  background: #eef0f6;
+  color: #3b4468;
+  border: 1px solid #d3d8ea;
+}
+
+.message.info p,
+.transfer-notice p {
+  margin: 0;
+}
+
+.message.info a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.transfer-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

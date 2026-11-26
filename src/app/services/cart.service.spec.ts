@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { Cart } from '../models/cart';
+import { AuthService } from './auth.service';
 import { CartService } from './cart.service';
 
 describe('CartService', () => {
@@ -45,7 +46,15 @@ describe('CartService', () => {
 
     beforeEach(() => {
         TestBed.configureTestingModule({
-            providers: [provideHttpClient(), provideHttpClientTesting()]
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                // Sesion de cliente: el carrito es el de la cuenta (el de invitado se prueba en cart.service.guest.spec.ts).
+                {
+                    provide: AuthService,
+                    useValue: { isLoggedIn: () => true, hasRole: (role: string) => role === 'ROLE_CUSTOMER' }
+                }
+            ]
         });
 
         service = TestBed.inject(CartService);

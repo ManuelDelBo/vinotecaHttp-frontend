@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
+import { GuestCartStore } from '../../../services/guest-cart.store';
 import { RegisterRequest } from '../../../models/user';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { RETURN_URL_PARAM, returnUrlParams } from '../../../shared/navigation/return-url';
@@ -51,6 +52,8 @@ export class Register implements OnInit {
   readonly maxBirthDate = todayIso();
 
   private modal = inject(ModalService);
+  /** Si hay productos de invitado, se avisa que se recuperan al confirmar el correo en este navegador. */
+  readonly guestCart = inject(GuestCartStore);
   private route = inject(ActivatedRoute);
 
   /** Página que se quería visitar antes de registrarse, si la hay. */

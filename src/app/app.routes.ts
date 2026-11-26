@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { guestOnlyGuard } from './guards/guest-only-guard';
 import { managementGuard } from './guards/management-guard';
 import { customerGuard } from './guards/customer-guard';
+import { cartAccessGuard } from './guards/cart-access-guard';
 import { adminGuard } from './guards/admin-guard';
 import { authGuard } from './guards/auth-guard';
 
@@ -90,14 +91,14 @@ export const routes: Routes = [
     { path: 'products', component: ProductList },
     { path: 'products/:id', component: ProductDetail },
 
-    // Shopping cart
+    // Shopping cart: visible sin iniciar sesión (carrito de invitado). Finalizar la compra exige sesión de cliente.
     {
         path: 'cart',
         component: Cart,
-        canActivate: [customerGuard]
+        canActivate: [cartAccessGuard]
     },
 
-    // Checkout
+    // Checkout (requiere sesión de cliente)
     {
         path: 'checkout',
         component: Checkout,

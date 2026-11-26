@@ -2,6 +2,7 @@ import { Component, HostListener, OnDestroy, OnInit, inject, signal } from '@ang
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
+import { GuestCartStore } from '../../../services/guest-cart.store';
 import { retryAfterSeconds } from '../../../shared/verification/retry-after';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import { USER_EMAIL_MAX_LENGTH, emailValidators } from '../../../shared/validation/user-rules';
@@ -26,6 +27,8 @@ export const RESEND_INTERVAL_SECONDS = 60;
 export class CheckEmail implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
+  /** Productos del carrito de invitado: se recuperan al confirmar el correo desde este mismo navegador. */
+  readonly guestCart = inject(GuestCartStore);
   private router = inject(Router);
 
   readonly emailMaxLength = USER_EMAIL_MAX_LENGTH;

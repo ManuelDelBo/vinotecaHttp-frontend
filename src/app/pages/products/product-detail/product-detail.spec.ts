@@ -92,6 +92,7 @@ describe('ProductDetail', () => {
         {
           provide: AuthService,
           useValue: {
+            isLoggedIn: () => roles.length > 0,
             hasRole: (role: string) => roles.includes(role),
             hasPermission: (permission: string) => permissions.includes(permission)
           }
@@ -118,18 +119,32 @@ describe('ProductDetail', () => {
       expect(component.activeVariants).toEqual([variant]);
     });
 
-    it('shows variants and prices but not the purchase controls', () => {
+    it('shows variants and prices, and lets a guest build a cart without logging in (VHT-46)', () => {
       expect(element.querySelectorAll('.variant-option').length).toBe(1);
       expect(element.querySelector('.variant-price')?.textContent).toContain('1,500.00');
 
       component.selectVariant(variant);
       harness.detectChanges();
 
-      expect(element.querySelector('.purchase-panel')).toBeNull();
+      expect(element.querySelector('.purchase-panel')).not.toBeNull();
+      expect(element.querySelector('.btn-add-cart')).not.toBeNull();
     });
 
-    it('offers to log in and come back to this product', () => {
-      const link = element.querySelector('.guest-note a') as HTMLAnchorElement;
+    it('adds to the guest cart and shows the same notice with the "Ir al carrito" button', () => {
+      component.selectVariant(variant);
+      harness.detectChanges();
+
+      component.addToCart();
+
+      expect(cartService.addItem).toHaveBeenCalledWith(variant.id, 1);
+    });
+
+    it('explains that logging in is only needed to finish the purchase, and comes back to this product', () => {
+      const note = element.querySelector('.guest-note') as HTMLElement;
+      expect(note.textContent).toContain('sin iniciar sesión');
+      expect(note.textContent).toContain('finalizar la compra');
+
+      const link = note.querySelector('a') as HTMLAnchorElement;
 
       expect(link.getAttribute('href')).toBe('/login?returnUrl=%2Fproducts%2Fprod-1');
     });

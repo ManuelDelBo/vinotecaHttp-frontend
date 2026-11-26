@@ -4,10 +4,11 @@ import { Header } from './shared/header/header';
 import { Footer } from './shared/footer/footer';
 import { ModalHost } from './shared/modal/modal-host';
 import { ToastHost } from './shared/toast/toast-host';
+import { GuestCartTransferHost } from './shared/guest-cart-transfer/guest-cart-transfer-host';
 import { CartSessionSync } from './services/cart-session-sync';
 
 @Component({
-  imports: [RouterOutlet, Header, Footer, ModalHost, ToastHost],
+  imports: [RouterOutlet, Header, Footer, ModalHost, ToastHost, GuestCartTransferHost],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

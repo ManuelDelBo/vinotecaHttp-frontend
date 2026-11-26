@@ -191,8 +191,9 @@
 
         <section class="guest-note" *ngIf="!isStaff && !isCustomer">
             <p>
+                Podés armar tu carrito sin iniciar sesión.
                 <a routerLink="/login" [queryParams]="loginQueryParams">Iniciá sesión</a>
-                como cliente para poder comprar este producto.
+                como cliente para finalizar la compra.
             </p>
         </section>
 

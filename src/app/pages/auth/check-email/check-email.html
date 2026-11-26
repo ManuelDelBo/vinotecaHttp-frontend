@@ -30,6 +30,15 @@
         }
         }
 
+        @if (guestCart.lines().length > 0) {
+        <div class="verification-notice" role="note" data-testid="guest-cart-notice">
+            <p class="verification-notice__text">
+                Tu carrito de invitado sigue guardado en este navegador. Para recuperar tus productos tenés que
+                confirmar tu correo <strong>desde este mismo navegador</strong>: al confirmarlo, pasan a tu cuenta.
+            </p>
+        </div>
+        }
+
         @if (message()) {
         <div class="verification-notice verification-notice--success" role="status">
             <p class="verification-notice__text">{{ message() }}</p>

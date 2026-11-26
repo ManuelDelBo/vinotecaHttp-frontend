@@ -3,6 +3,11 @@
         <h1>Crear cuenta</h1>
         <p>Completá tus datos para registrarte.</p>
 
+        <p class="guest-cart-notice" role="note" data-testid="guest-cart-notice" *ngIf="guestCart.lines().length > 0">
+            Tu carrito de invitado se mantiene. Para recuperar tus productos tenés que confirmar tu correo
+            <strong>desde este mismo navegador</strong>: al confirmarlo, pasan a tu cuenta.
+        </p>
+
         <div class="form-group">
             <label for="name">Nombre</label>
             <input id="name" type="text" formControlName="name" placeholder="Ingresá tu nombre"

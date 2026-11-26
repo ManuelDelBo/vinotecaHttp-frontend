@@ -59,7 +59,8 @@ describe('Header', () => {
     const element = fixture.nativeElement as HTMLElement;
     const loginLink = element.querySelector('.login-link') as HTMLAnchorElement;
 
-    expect(element.querySelector('.cart-link')).toBeNull();
+    // El invitado también ve el carrito (carrito de invitado), con su contador.
+    expect(element.querySelector('.cart-link')).not.toBeNull();
     expect(element.querySelector('.profile-toggle')).toBeNull();
     expect(loginLink).not.toBeNull();
     expect(loginLink.textContent).toContain('Iniciar sesión');
@@ -103,6 +104,13 @@ describe('Header', () => {
       expect(badge()?.textContent?.trim()).toBe('7');
       expect(link().getAttribute('aria-label')).toBe('Mi carrito, 7 unidades');
       expect(link().getAttribute('title')).toBe('Mi carrito, 7 unidades');
+    });
+
+    it('also shows the units of a guest cart (no session)', async () => {
+      await configure([], false, 4);
+
+      expect(badge()?.textContent?.trim()).toBe('4');
+      expect(link().getAttribute('aria-label')).toBe('Mi carrito, 4 unidades');
     });
 
     it('uses the singular for a single unit', async () => {
