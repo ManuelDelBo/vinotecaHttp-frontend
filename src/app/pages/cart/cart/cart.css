@@ -679,3 +679,8 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Descuentos de promociones (el importe lo calcula el backend). */
+.summary-row.discounts strong {
+  color: var(--wine-primary, #6b2d4a);
+}

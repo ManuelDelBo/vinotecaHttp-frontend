@@ -116,11 +116,15 @@
                             {{ availabilityLabel(item) }}
                         </span>
                         <p class="availability-hint" *ngIf="!item.available">{{ availabilityHint(item) }}</p>
+
+                        <!-- Promoción o precio mayorista aplicado a esta línea (todo viene calculado del backend). -->
+                        <app-promo-note *ngIf="item.available" [source]="item.priceSource" [name]="item.promotionName"
+                            [detail]="item.promotionDetail" [discountAmount]="item.discountAmount" />
                     </div>
 
                     <div class="item-price">
-                        <span>Precio unitario</span>
-                        <strong>$ {{ item.unitPrice | number:'1.2-2' }}</strong>
+                        <span>{{ hasDiscount(item) ? 'Precio de lista' : 'Precio unitario' }}</span>
+                        <strong>$ {{ listPrice(item) | number:'1.2-2' }}</strong>
                     </div>
 
                     <div class="item-quantity">
@@ -170,8 +174,12 @@
                     <strong>{{ totalUnits }}</strong>
                 </div>
                 <div class="summary-row">
-                    <span>Subtotal</span>
-                    <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
+                    <span>{{ hasDiscounts ? 'Subtotal sin descuentos' : 'Subtotal' }}</span>
+                    <strong>$ {{ (hasDiscounts ? cart.itemsOriginalTotal : cart.totalAmount) | number:'1.2-2' }}</strong>
+                </div>
+                <div class="summary-row discounts" *ngIf="hasDiscounts" data-testid="cart-discounts">
+                    <span>Descuentos</span>
+                    <strong>−$ {{ cart.promotionsDiscountTotal | number:'1.2-2' }}</strong>
                 </div>
                 <div class="summary-row total">
                     <span>Total</span>

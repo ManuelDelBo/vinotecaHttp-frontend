@@ -163,6 +163,73 @@ describe('Cart', () => {
     expect(cartService.removeItem).not.toHaveBeenCalled();
   });
 
+  // ---------- Etapa 2: desglose de precios ----------
+
+  describe('price breakdown', () => {
+    /** 3 unidades de $10.000 con 2x1: paga $20.000. */
+    const promoCart: CartModel = {
+      ...cart,
+      totalAmount: 20000,
+      itemsOriginalTotal: 30000,
+      promotionsDiscountTotal: 10000,
+      cartItems: [{
+        ...cart.cartItems[0],
+        quantity: 3,
+        unitPrice: 6666.67,
+        originalUnitPrice: 10000,
+        originalTotal: 30000,
+        discountAmount: 10000,
+        lineTotal: 20000,
+        priceSource: 'PROMOTION',
+        promotionName: 'Fin de semana',
+        promotionDetail: '2x1'
+      }]
+    };
+
+    it('shows the list price, the promotion with its discount and the final subtotal of the line', async () => {
+      await configure(promoCart);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('.item-price')?.textContent).toContain('Precio de lista');
+      expect(element.querySelector('.item-price')?.textContent).toContain('$ 10,000.00');
+      expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Promo «Fin de semana» (2x1)');
+      expect(element.querySelector('.item-total strong')?.textContent).toContain('$ 20,000.00');
+      // El unitario efectivo (6.666,67) es referencial: no se muestra ni se multiplica por la cantidad.
+      expect(element.textContent).not.toContain('6,666.67');
+      expect(component.lineTotal(promoCart.cartItems[0])).toBe(20000);
+    });
+
+    it('shows subtotal without discounts, discounts and total in the summary', async () => {
+      await configure(promoCart);
+      const element = fixture.nativeElement as HTMLElement;
+      const summary = element.querySelector('.cart-summary')?.textContent ?? '';
+
+      expect(summary).toContain('Subtotal sin descuentos');
+      expect(summary).toContain('$ 30,000.00');
+      expect(element.querySelector('[data-testid="cart-discounts"]')?.textContent).toContain('−$ 10,000.00');
+      expect(element.querySelector('.summary-row.total')?.textContent).toContain('$ 20,000.00');
+    });
+
+    it('a wholesale line is labelled as wholesale price', async () => {
+      await configure({
+        ...promoCart,
+        cartItems: [{ ...promoCart.cartItems[0], priceSource: 'WHOLESALE', promotionName: null, promotionDetail: null }]
+      });
+
+      expect(fixture.nativeElement.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Precio mayorista');
+    });
+
+    it('without discounts it looks exactly as before', async () => {
+      await configure(cart);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('[data-testid="promo-note"]')).toBeNull();
+      expect(element.querySelector('[data-testid="cart-discounts"]')).toBeNull();
+      expect(element.querySelector('.item-price')?.textContent).toContain('Precio unitario');
+      expect(element.querySelector('.cart-summary')?.textContent).not.toContain('sin descuentos');
+    });
+  });
+
   // ---------- VHT-46: carrito de invitado ----------
 
   describe('as a guest', () => {

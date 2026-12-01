@@ -168,7 +168,8 @@ describe('Checkout: new address popup', () => {
 
       expect(orderService.checkout).toHaveBeenCalledWith(
         { deliveryType: 'DELIVERY', addressId: 'addr-new' },
-        expect.any(String)
+        expect.any(String),
+        expect.any(Number)
       );
     });
 
@@ -255,7 +256,7 @@ describe('Checkout: new address popup', () => {
       expect(addButton()).toBeNull();
 
       component.confirm();
-      expect(orderService.checkout).toHaveBeenCalledWith({ deliveryType: 'PICKUP', addressId: null }, expect.any(String));
+      expect(orderService.checkout).toHaveBeenCalledWith({ deliveryType: 'PICKUP', addressId: null }, expect.any(String), expect.any(Number));
     });
   });
 

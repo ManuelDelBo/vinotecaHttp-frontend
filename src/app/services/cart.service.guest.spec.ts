@@ -264,4 +264,26 @@ describe('CartService as a guest (VHT-46)', () => {
         expect(result.transferredLines).toBe(1);
         expect(service.unitCount()).toBe(2);
     });
+    it('the guest cart shows the same breakdown as the account cart (list price, promotion, discount and totals)', () => {
+        let result: Cart | undefined;
+        service.addItem('v1', 3).subscribe(cart => result = cart);
+
+        http.expectOne(previewUrl).flush({
+            cart: {
+                cartItems: [item('v1', 3, {
+                    unitPrice: 6666.67, originalUnitPrice: 10000, originalTotal: 30000, discountAmount: 10000, lineTotal: 20000,
+                    priceSource: 'PROMOTION', promotionName: 'Fin de semana', promotionDetail: '2x1'
+                })],
+                totalAmount: 20000, itemsOriginalTotal: 30000, promotionsDiscountTotal: 10000, purchasable: true
+            },
+            unknownVariantIds: []
+        });
+
+        expect(result?.totalAmount).toBe(20000);
+        expect(result?.itemsOriginalTotal).toBe(30000);
+        expect(result?.promotionsDiscountTotal).toBe(10000);
+        expect(result?.cartItems[0].lineTotal).toBe(20000);
+        expect(result?.cartItems[0].promotionDetail).toBe('2x1');
+    });
+
 });

@@ -120,4 +120,69 @@ describe('OrderDetail', () => {
 
     expect(text()).not.toContain('Dirección de entrega');
   });
+  // ---------- Etapa 2: desglose de precios ----------
+
+  const promoOrder: Order = {
+    ...baseOrder,
+    total: 20000,
+    itemsOriginalTotal: 30000,
+    promotionsDiscountTotal: 10000,
+    items: [{
+      ...baseOrder.items[0],
+      quantity: 3,
+      unitPrice: 6666.67,
+      subtotal: 20000,
+      originalUnitPrice: 10000,
+      originalTotal: 30000,
+      discountAmount: 10000,
+      priceSource: 'PROMOTION',
+      promotionName: 'Fin de semana',
+      promotionDetail: '2x1'
+    }]
+  };
+
+  it('shows quantity, list price, the discount with its promotion, the final subtotal and the totals', async () => {
+    await configure(promoOrder);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.items-head')?.textContent).toContain('Precio de lista');
+    expect(element.querySelector('.items-row .item-quantity')?.textContent?.trim()).toBe('3');
+    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$ 10,000.00');
+    expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Promo «Fin de semana» (2x1)');
+    expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('−$ 10,000.00');
+    expect(element.querySelector('.items-row .item-subtotal')?.textContent).toContain('$ 20,000.00');
+    expect(element.querySelector('[data-testid="order-subtotal"]')?.textContent).toContain('$ 30,000.00');
+    expect(element.querySelector('[data-testid="order-discounts"]')?.textContent).toContain('−$ 10,000.00');
+    expect(element.querySelector('.items-total:last-of-type')?.textContent).toContain('$ 20,000.00');
+    // El unitario efectivo (6.666,67) nunca se muestra.
+    expect(element.textContent).not.toContain('6,666.67');
+  });
+
+  it('a historical order (without breakdown) is shown exactly as before', async () => {
+    await configure(baseOrder);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.items-head')?.textContent).toContain('Precio unitario');
+    expect(element.querySelector('.items-head')?.textContent).not.toContain('Precio de lista');
+    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$ 1,500.00');
+    expect(element.querySelector('.items-row .item-subtotal')?.textContent).toContain('$ 3,000.00');
+    expect(element.querySelector('[data-testid="promo-note"]')).toBeNull();
+    expect(element.querySelector('[data-testid="order-discounts"]')).toBeNull();
+    expect(element.querySelector('[data-testid="order-subtotal"]')).toBeNull();
+  });
+
+  it('an order with breakdown but without discounts shows no discount rows', async () => {
+    await configure({
+      ...baseOrder,
+      itemsOriginalTotal: 3000,
+      promotionsDiscountTotal: 0,
+      items: [{ ...baseOrder.items[0], originalUnitPrice: 1500, originalTotal: 3000, discountAmount: 0, priceSource: 'RETAIL' }]
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[data-testid="order-discounts"]')).toBeNull();
+    expect(element.querySelector('[data-testid="promo-note"]')).toBeNull();
+    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$ 1,500.00');
+  });
+
 });

@@ -16,7 +16,18 @@ export interface CartItem {
     productName: string;
     variantAttribute: string;
     quantity: number;
+    /** Precio unitario EFECTIVO (referencial). Para importes usar `lineTotal`, `originalTotal` y `discountAmount`. */
     unitPrice: number;
+
+    // Desglose del precio de la línea (el mismo cálculo del checkout): lista × cantidad − descuento = lineTotal.
+    originalUnitPrice?: number | null;
+    originalTotal?: number | null;
+    discountAmount?: number | null;
+    /** Importe final de la línea (autoritativo). */
+    lineTotal?: number | null;
+    priceSource?: PriceSource | null;
+    promotionName?: string | null;
+    promotionDetail?: string | null;
 
     // Disponibilidad actual, calculada por el backend en cada lectura.
     available: boolean;
@@ -24,6 +35,8 @@ export interface CartItem {
     /** Unidades que hoy se pueden comprar (0 si está inactivo). */
     availableStock: number;
 }
+
+export type PriceSource = 'RETAIL' | 'WHOLESALE' | 'PROMOTION';
 
 export type CartItemAvailability =
     | 'AVAILABLE'
@@ -67,6 +80,9 @@ export interface Cart {
     lastUpdated: string;
     /** Suma solo los ítems disponibles. */
     totalAmount: number;
+    /** Suma a precio de lista y descuentos de los ítems disponibles: lista − descuentos = totalAmount. */
+    itemsOriginalTotal?: number | null;
+    promotionsDiscountTotal?: number | null;
     cartItems: CartItem[];
     /** true si hay ítems y todos están disponibles: condición para el checkout. */
     purchasable: boolean;

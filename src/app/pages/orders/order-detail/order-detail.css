@@ -407,3 +407,17 @@
     transition: none;
   }
 }
+
+/* Subtotal sin descuentos y descuentos: más discretos que el total. */
+.items-total.items-discount {
+  padding-top: 8px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.items-total.items-discount strong {
+  color: var(--wine-text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}

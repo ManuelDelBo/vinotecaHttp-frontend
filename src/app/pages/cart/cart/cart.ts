@@ -11,10 +11,11 @@ import { AuthService } from '../../../services/auth.service';
 import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
+import { PromoNote } from '../../../shared/promo-note/promo-note';
 import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
 
 @Component({
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, PromoNote],
   selector: 'app-cart',
   styleUrl: './cart.css',
   templateUrl: './cart.html',
@@ -423,8 +424,23 @@ export class Cart implements OnInit {
     });
   }
 
+  /** Importe final de la línea: lo calcula el backend. Solo si falta (respuesta sin desglose) se usa unitario × cantidad. */
   lineTotal(item: CartItem): number {
-    return item.unitPrice * item.quantity;
+    return item.lineTotal ?? item.unitPrice * item.quantity;
+  }
+
+  /** Precio de lista unitario (el que se muestra junto al descuento). */
+  listPrice(item: CartItem): number {
+    return item.originalUnitPrice ?? item.unitPrice;
+  }
+
+  hasDiscount(item: CartItem): boolean {
+    return (item.discountAmount ?? 0) > 0;
+  }
+
+  /** Hay descuentos en los ítems disponibles: se muestra «Subtotal sin descuentos» y «Descuentos». */
+  get hasDiscounts(): boolean {
+    return (this.cart?.promotionsDiscountTotal ?? 0) > 0 && this.cart?.itemsOriginalTotal != null;
   }
 
   trackByVariant(_index: number, item: CartItem): string {

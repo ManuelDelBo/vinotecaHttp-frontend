@@ -434,3 +434,8 @@ button.btn-secondary {
   font-size: 11px;
   font-weight: 600;
 }
+
+/* Descuentos de promociones (el importe lo calcula el backend). */
+.summary-row.discounts strong {
+  color: var(--wine-primary, #6b2d4a);
+}

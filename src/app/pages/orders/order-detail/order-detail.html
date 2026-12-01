@@ -90,7 +90,7 @@
                 <div class="items-head">
                     <span>Producto</span>
                     <span>Cantidad</span>
-                    <span>Precio unitario</span>
+                    <span>{{ order.itemsOriginalTotal != null ? 'Precio de lista' : 'Precio unitario' }}</span>
                     <span>Subtotal</span>
                 </div>
 
@@ -98,11 +98,23 @@
                     <div class="item-product">
                         <strong>{{ itemTitle(item) }}</strong>
                         <small *ngIf="item.variantAttribute">{{ item.variantAttribute }}</small>
+                        <app-promo-note [source]="item.priceSource" [name]="item.promotionName"
+                            [detail]="item.promotionDetail" [discountAmount]="item.discountAmount" />
                     </div>
                     <div class="item-quantity">{{ item.quantity }}</div>
-                    <div class="item-price">$ {{ item.unitPrice | number:'1.2-2' }}</div>
+                    <!-- Con desglose: precio de lista. Pedido anterior al desglose: el unitario guardado, como siempre. -->
+                    <div class="item-price">$ {{ (item.originalUnitPrice ?? item.unitPrice) | number:'1.2-2' }}</div>
                     <div class="item-subtotal">$ {{ item.subtotal | number:'1.2-2' }}</div>
                 </div>
+            </div>
+
+            <div class="items-total items-discount" *ngIf="hasDiscounts" data-testid="order-subtotal">
+                <span>Subtotal sin descuentos</span>
+                <strong>$ {{ order.itemsOriginalTotal | number:'1.2-2' }}</strong>
+            </div>
+            <div class="items-total items-discount" *ngIf="hasDiscounts" data-testid="order-discounts">
+                <span>Descuentos</span>
+                <strong>−$ {{ order.promotionsDiscountTotal | number:'1.2-2' }}</strong>
             </div>
 
             <div class="items-total">

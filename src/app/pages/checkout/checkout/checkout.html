@@ -107,8 +107,10 @@
                                 <strong>{{ item.productName }}</strong>
                                 <span>{{ item.variantAttribute }}</span>
                                 <span class="unavailable-tag" *ngIf="!item.available">No disponible</span>
+                                <app-promo-note *ngIf="item.available" [source]="item.priceSource" [name]="item.promotionName"
+                                    [detail]="item.promotionDetail" [discountAmount]="item.discountAmount" />
                             </div>
-                            <div class="summary-qty">{{ item.quantity }} × $ {{ item.unitPrice | number:'1.2-2' }}</div>
+                            <div class="summary-qty">{{ item.quantity }} × $ {{ listPrice(item) | number:'1.2-2' }}</div>
                             <div class="summary-subtotal" *ngIf="item.available">$ {{ lineTotal(item) | number:'1.2-2' }}</div>
                             <div class="summary-subtotal" *ngIf="!item.available">No se cobra</div>
                         </div>
@@ -126,8 +128,13 @@
                 </div>
 
                 <div class="summary-row">
-                    <span>Subtotal</span>
-                    <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
+                    <span>{{ hasDiscounts ? 'Subtotal sin descuentos' : 'Subtotal' }}</span>
+                    <strong>$ {{ (hasDiscounts ? cart.itemsOriginalTotal : cart.totalAmount) | number:'1.2-2' }}</strong>
+                </div>
+
+                <div class="summary-row discounts" *ngIf="hasDiscounts" data-testid="checkout-discounts">
+                    <span>Descuentos</span>
+                    <strong>−$ {{ cart.promotionsDiscountTotal | number:'1.2-2' }}</strong>
                 </div>
 
                 <div class="summary-row total">
@@ -135,7 +142,7 @@
                     <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
                 </div>
 
-                <p class="summary-note">El precio final lo calcula el backend al confirmar la compra.</p>
+                <p class="summary-note">Confirmás este total. Si los precios cambian antes de confirmar, te avisamos y no se crea el pedido.</p>
 
                 <button type="submit" class="btn-primary btn-confirm" [disabled]="submitting || !canConfirm">
                     {{ submitting ? 'Confirmando...' : 'Confirmar pedido' }}
