@@ -1,0 +1,17 @@
+<div class="dtp">
+    <div class="dtp-date">
+        <app-date-picker [inputId]="inputId()" [label]="label()" [min]="minDate()" [max]="maxDate()"
+            [startAt]="calendarStart()" [ngModel]="date()" (ngModelChange)="onDateChange($event)"
+            [disabled]="disabled()" />
+    </div>
+
+    <div class="dtp-time">
+        <input type="time" class="dtp-time-input" [id]="timeId()" step="60" [attr.aria-label]="'Hora de ' + label()"
+            [value]="time()" [disabled]="disabled()" (change)="onTimeChange($any($event.target).value)"
+            (input)="onTimeChange($any($event.target).value)" (blur)="onBlur()" />
+    </div>
+</div>
+
+@if (showZone()) {
+<p class="dtp-zone">Hora de Argentina</p>
+}

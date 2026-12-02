@@ -1,9 +1,8 @@
 import { Routes } from '@angular/router';
 import { guestOnlyGuard } from './guards/guest-only-guard';
-import { managementGuard } from './guards/management-guard';
+import { managementGuard, managementMatchGuard } from './guards/management-guard';
 import { customerGuard } from './guards/customer-guard';
 import { cartAccessGuard } from './guards/cart-access-guard';
-import { adminGuard } from './guards/admin-guard';
 import { authGuard } from './guards/auth-guard';
 
 // Home
@@ -20,29 +19,9 @@ import { VerifyEmail } from './pages/auth/verify-email/verify-email';
 // Profile
 import { Profile } from './pages/profile/profile';
 
-// Products
+// Products (el catálogo también lo usa la gestión: ver management.routes.ts)
 import { ProductList } from './pages/products/product-list/product-list';
-import { ProductForm } from './pages/products/product-form/product-form';
 import { ProductDetail } from './pages/products/product-detail/product-detail';
-
-// Categories
-import { CategoryList } from './pages/categories/category-list/category-list';
-import { CategoryForm } from './pages/categories/category-form/category-form';
-
-// Brands
-import { BrandList } from './pages/brands/brand-list/brand-list';
-import { BrandForm } from './pages/brands/brand-form/brand-form';
-
-// Suppliers
-import { SupplierList } from './pages/suppliers/supplier-list/supplier-list';
-import { SupplierForm } from './pages/suppliers/supplier-form/supplier-form';
-
-// Stock
-import { StockMovementList } from './pages/stock/stock-movement-list/stock-movement-list';
-
-// Users
-import { UserList } from './pages/users/user-list/user-list';
-import { UserForm } from './pages/users/user-form/user-form';
 
 // Orders
 import { OrderList } from './pages/orders/order-list/order-list';
@@ -53,14 +32,6 @@ import { Cart } from './pages/cart/cart/cart';
 
 // Checkout
 import { Checkout } from './pages/checkout/checkout/checkout';
-
-// Payments
-import { PaymentList } from './pages/payments/payment-list/payment-list';
-import { PaymentDetail } from './pages/payments/payment-detail/payment-detail';
-
-//Management
-import { ManagementHome } from './pages/management/management-home/management-home';
-import { UserRoleList } from './pages/users/user-role-list/user-role-list';
 
 export const routes: Routes = [
 
@@ -117,80 +88,13 @@ export const routes: Routes = [
         canActivate: [customerGuard]
     },
 
-    // Internal management
+    // Internal management. Todo el área se carga bajo demanda (ver management.routes.ts): `canMatch` decide el acceso ANTES
+    // de descargarla (quien no es de gestión no baja ninguna pantalla administrativa) y `canActivate` conserva la regla de siempre.
     {
         path: 'management',
+        canMatch: [managementMatchGuard],
         canActivate: [managementGuard],
-        children: [
-            { path: '', component: ManagementHome, pathMatch: 'full' },
-
-            // Products
-            { path: 'products', component: ProductList },
-            { path: 'products/new', component: ProductForm },
-            { path: 'products/:id', component: ProductDetail },
-            { path: 'products/:id/edit', component: ProductForm },
-
-            // Categories
-            { path: 'categories', component: CategoryList },
-            { path: 'categories/new', component: CategoryForm },
-            { path: 'categories/:id/edit', component: CategoryForm },
-
-            // Brands
-            { path: 'brands', component: BrandList },
-            { path: 'brands/new', component: BrandForm },
-            { path: 'brands/:id/edit', component: BrandForm },
-
-            // Suppliers
-            { path: 'suppliers', component: SupplierList },
-            { path: 'suppliers/new', component: SupplierForm },
-            { path: 'suppliers/:id/edit', component: SupplierForm },
-
-            // Stock movements
-            { path: 'stock-movements', component: StockMovementList },
-
-            // Users
-            {
-                path: 'users',
-                component: UserList,
-                canActivate: [adminGuard]
-            },
-            {
-                path: 'users/admin',
-                component: UserRoleList,
-                canActivate: [adminGuard],
-                data: { role: 'ROLE_ADMIN' }
-            },
-            {
-                path: 'users/employee',
-                component: UserRoleList,
-                canActivate: [adminGuard],
-                data: { role: 'ROLE_EMPLOYEE' }
-            },
-            {
-                path: 'users/customer',
-                component: UserRoleList,
-                canActivate: [adminGuard],
-                data: { role: 'ROLE_CUSTOMER' }
-            },
-            {
-                path: 'users/:role/new',
-                component: UserForm,
-                canActivate: [adminGuard]
-            },
-            {
-                path: 'users/:id/edit',
-                component: UserForm,
-                canActivate: [adminGuard]
-            },
-
-            // Orders
-            { path: 'orders', component: OrderList },
-            { path: 'orders/:id', component: OrderDetail },
-
-            // Payments
-            { path: 'payments', component: PaymentList, canActivate: [adminGuard] },
-            { path: 'payments/:id', component: PaymentDetail, canActivate: [adminGuard] }
-        ]
+        loadChildren: () => import('./management.routes').then(module => module.MANAGEMENT_ROUTES)
     },
 
     // Unknown routes

@@ -1,0 +1,52 @@
+@if (visible()) {
+<nav class="pg" [attr.aria-label]="'Paginación de ' + label()">
+
+    <p class="pg-summary" aria-live="polite">
+        Mostrando <strong>{{ from() }}–{{ to() }}</strong> de <strong>{{ totalElements() }}</strong> {{ label() }}
+    </p>
+
+    @if (showPages()) {
+    <ul class="pg-pages">
+        <li>
+            <button type="button" class="pg-btn pg-step" [disabled]="!hasPrevious() || busy()" aria-label="Página anterior"
+                (click)="previous()">
+                <span aria-hidden="true">‹</span>
+            </button>
+        </li>
+
+        @for (item of items(); track $index) {
+        <li>
+            @if (item === 'gap') {
+            <span class="pg-gap" aria-hidden="true">…</span>
+            } @else {
+            <button type="button" class="pg-btn" [class.pg-current]="item === page()" [disabled]="busy()"
+                [attr.aria-current]="item === page() ? 'page' : null" [attr.aria-label]="'Página ' + (item + 1)"
+                (click)="goTo(item)">
+                {{ item + 1 }}
+            </button>
+            }
+        </li>
+        }
+
+        <li>
+            <button type="button" class="pg-btn pg-step" [disabled]="!hasNext() || busy()" aria-label="Página siguiente"
+                (click)="next()">
+                <span aria-hidden="true">›</span>
+            </button>
+        </li>
+    </ul>
+    }
+
+    @if (showSize()) {
+    <label class="pg-size">
+        <span>Por página</span>
+        <select [disabled]="busy()" (change)="changeSize($any($event.target).value)">
+            @for (option of sizeOptions(); track option) {
+            <option [value]="option" [selected]="option === size()">{{ option }}</option>
+            }
+        </select>
+    </label>
+    }
+
+</nav>
+}

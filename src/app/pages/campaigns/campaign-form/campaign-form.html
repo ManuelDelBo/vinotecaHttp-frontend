@@ -1,0 +1,164 @@
+<div class="page page-narrow">
+
+    <a class="back-link" routerLink="/management/campaigns">← Volver a campañas</a>
+
+    <div class="page-head">
+        <div>
+            <h1>{{ editMode() ? 'Editar campaña' : 'Nueva campaña' }}</h1>
+            <p>
+                {{ editMode() ? 'Modificá los datos de la campaña.' : 'Completá los datos. La campaña se crea sin publicar.' }}
+            </p>
+        </div>
+    </div>
+
+    @if (loading()) {
+    <p class="loading" role="status">Cargando campaña...</p>
+    } @else if (loadError()) {
+    <div class="alert alert-error" role="alert">
+        {{ loadError() }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="load(id()!)">Reintentar</button>
+    </div>
+    } @else {
+
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+
+        <div class="section">
+            <h2>Datos</h2>
+
+            <div class="field">
+                <label for="campaign-name">Nombre</label>
+                <input id="campaign-name" type="text" formControlName="name" [class.invalid]="showError('name')"
+                    [attr.maxlength]="nameMax" autocomplete="off" placeholder="Por ejemplo: Fin de semana del vino"
+                    [attr.aria-invalid]="showError('name')" aria-describedby="campaign-name-error" />
+                @if (showError('name')) {
+                <span id="campaign-name-error" class="field-error" role="alert">El nombre es obligatorio.</span>
+                }
+            </div>
+
+            <div class="field">
+                <label for="campaign-description">Descripción <span class="optional">(opcional)</span></label>
+                <textarea id="campaign-description" formControlName="description" [attr.maxlength]="descriptionMax"
+                    [class.invalid]="showError('description')"
+                    placeholder="Se muestra en la página pública de la campaña"></textarea>
+                <span class="field-hint">{{ form.controls.description.value.length }} / {{ descriptionMax }}</span>
+            </div>
+
+            <div class="field">
+                <label for="campaign-slug">Dirección de la página (slug) <span class="optional">(opcional)</span></label>
+                <input id="campaign-slug" type="text" formControlName="slug" [class.invalid]="showError('slug')"
+                    [attr.maxlength]="slugMax" autocomplete="off" autocapitalize="off" spellcheck="false"
+                    [placeholder]="suggestedSlug() || 'fin-de-semana-del-vino'" [attr.aria-invalid]="showError('slug')"
+                    aria-describedby="campaign-slug-hint campaign-slug-error" />
+                @if (showError('slug')) {
+                <span id="campaign-slug-error" class="field-error" role="alert">
+                    {{ form.controls.slug.hasError('slugLength')
+                    ? 'El slug admite hasta ' + slugMax + ' caracteres.'
+                    : 'Usá minúsculas, números y guiones, sin espacios ni guiones al inicio, al final o repetidos.' }}
+                </span>
+                }
+                <span id="campaign-slug-hint" class="field-hint">
+                    Quedaría como <strong class="path">{{ publicPath() }}</strong>.
+                    {{ editMode()
+                    ? 'Si lo vaciás se conserva el actual. Cambiarlo rompe los enlaces que ya se hayan compartido.'
+                    : 'Si lo dejás vacío se genera a partir del nombre.' }}
+                </span>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Vigencia</h2>
+            <p class="section-hint">
+                Fecha y hora de Argentina. La campaña se muestra desde el inicio (inclusive) hasta el fin (exclusive), y sus
+                promociones no pueden salirse de este período.
+            </p>
+
+            <div class="two-cols">
+                <div class="field">
+                    <span class="label" id="campaign-start-label">Inicio</span>
+                    <app-datetime-picker inputId="campaign-start" label="inicio" defaultTime="00:00"
+                        formControlName="startAt" [showZone]="false" />
+                </div>
+                <div class="field">
+                    <span class="label" id="campaign-end-label">Fin</span>
+                    <app-datetime-picker inputId="campaign-end" label="fin" defaultTime="23:59" formControlName="endAt"
+                        [min]="form.controls.startAt.value" [showZone]="false" />
+                </div>
+            </div>
+
+            @if ((submitted() || form.controls.startAt.touched || form.controls.endAt.touched) && periodError(); as problem) {
+            <span class="field-error" role="alert">{{ problem }}</span>
+            }
+        </div>
+
+        @if (canSendEmail()) {
+        <div class="section">
+            <h2>Correo</h2>
+
+            <label class="check" for="campaign-send-email">
+                <input id="campaign-send-email" type="checkbox" formControlName="sendEmailOnPublish" />
+                <span>Enviar email al publicar la campaña</span>
+            </label>
+            <span class="field-hint">
+                Al publicarla se enviará un correo con el nombre, una descripción breve y el enlace a los clientes con el correo
+                verificado, solo si la campaña ya está vigente en ese momento. Si todavía no empezó, se publica sin enviar el correo
+                y no se envía después automáticamente.
+            </span>
+        </div>
+        }
+
+        <div class="section">
+            <h2>Portada</h2>
+            <p class="section-hint">
+                Imagen JPG, PNG o WEBP de hasta 5 MB.
+                {{ editMode() ? '' : 'Se sube cuando se crea la campaña.' }}
+            </p>
+
+            @if (editMode()) {
+            @if (campaign()?.coverImageUrl; as url) {
+            <img class="cover-preview" [src]="url" alt="Portada actual de la campaña" />
+            } @else {
+            <p class="muted">Esta campaña todavía no tiene portada.</p>
+            }
+            } @else if (pendingCoverPreview(); as preview) {
+            <img class="cover-preview" [src]="preview" alt="Vista previa de la portada elegida" />
+            <p class="muted">{{ pendingCover()?.name }}</p>
+            }
+
+            @if (canEditCover()) {
+            <div class="row cover-actions">
+                <label class="btn btn-secondary btn-small file-button" [class.disabled]="coverBusy()">
+                    {{ coverBusy() ? 'Subiendo...' : (campaign()?.coverImageUrl || pendingCover()) ? 'Reemplazar imagen' : 'Elegir imagen' }}
+                    <input type="file" [accept]="coverAccept" (change)="onCoverSelected($event)" [disabled]="coverBusy()" />
+                </label>
+
+                @if (editMode() && campaign()?.coverImageUrl) {
+                <button type="button" class="btn btn-danger btn-small" [disabled]="coverBusy()" (click)="removeCover()">
+                    Quitar portada
+                </button>
+                }
+                @if (!editMode() && pendingCover()) {
+                <button type="button" class="btn btn-secondary btn-small" (click)="clearPendingCover()">Descartar</button>
+                }
+            </div>
+            }
+
+            @if (coverError()) {
+            <p class="field-error" role="alert">{{ coverError() }}</p>
+            }
+        </div>
+
+        @if (error()) {
+        <div class="alert alert-error" role="alert">{{ error() }}</div>
+        }
+
+        <div class="actions">
+            <button type="button" class="btn btn-secondary" (click)="cancel()" [disabled]="saving()">Cancelar</button>
+            <button type="submit" class="btn" [disabled]="saving()">
+                {{ saving() ? 'Guardando...' : editMode() ? 'Guardar cambios' : 'Crear campaña' }}
+            </button>
+        </div>
+
+    </form>
+    }
+
+</div>

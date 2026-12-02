@@ -1,0 +1,92 @@
+<div class="page">
+
+    <a class="back-link" routerLink="/management/campaigns">← Volver a campañas</a>
+
+    @if (loading()) {
+    <p class="loading" role="status">Cargando campaña...</p>
+    } @else if (error()) {
+    <div class="alert alert-error" role="alert">
+        {{ error() }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="load()">Reintentar</button>
+    </div>
+    } @else if (campaign(); as c) {
+
+    <div class="page-head">
+        <div>
+            <h1>{{ c.name }}</h1>
+            <p class="status-line">
+                <app-status-badge [kind]="c.status" [label]="statusLabels[c.status]" />
+                <span class="path">{{ publicPath(c.slug) }}</span>
+            </p>
+        </div>
+
+        <div class="row">
+            @if (canUpdate()) {
+            <a class="btn btn-secondary" [routerLink]="['/management/campaigns', c.id, 'edit']">Editar</a>
+            }
+            @if (canToggle()) {
+            <button type="button" class="btn" [class.btn-danger]="c.active" [disabled]="toggling()" (click)="toggle()">
+                {{ toggling() ? 'Guardando...' : c.active ? 'Despublicar' : 'Publicar' }}
+            </button>
+            }
+        </div>
+    </div>
+
+    @if (!c.active && c.promotionCount === 0) {
+    <p class="alert alert-info">Para publicar esta campaña tiene que tener al menos una promoción.</p>
+    } @else if (c.status === 'SCHEDULED') {
+    <p class="alert alert-info">La campaña está publicada y empieza el {{ format(c.startAt) }}.</p>
+    } @else if (c.status === 'EXPIRED') {
+    <p class="alert alert-warn">La campaña ya terminó. Para volver a usarla, cambiá su vigencia.</p>
+    }
+
+    <div class="section">
+        <h2>Datos</h2>
+
+        <div class="data">
+            <div class="data-text">
+                <dl class="facts">
+                    <div>
+                        <dt>Vigencia (hora de Argentina)</dt>
+                        <dd>{{ format(c.startAt) }} → {{ format(c.endAt) }}</dd>
+                    </div>
+                    <div>
+                        <dt>Descripción</dt>
+                        <dd>{{ c.description || 'Sin descripción.' }}</dd>
+                    </div>
+                    <div>
+                        <dt>Promociones</dt>
+                        <dd>{{ c.promotionCount }}</dd>
+                    </div>
+                    @if (canSendEmail() && !c.active) {
+                    <div>
+                        <dt>Email al publicar</dt>
+                        <dd>{{ c.sendEmailOnPublish ? 'Sí: se enviará al publicar si la campaña ya está vigente' : 'No' }}</dd>
+                    </div>
+                    }
+                    <div>
+                        <dt>Creada</dt>
+                        <dd>{{ format(c.createdAt) }}</dd>
+                    </div>
+                    <div>
+                        <dt>Última modificación</dt>
+                        <dd>{{ format(c.updatedAt) }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="data-cover">
+                @if (c.coverImageUrl) {
+                <img class="cover" [src]="c.coverImageUrl" alt="Portada de la campaña" />
+                } @else {
+                <div class="cover cover-empty">Sin portada</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <app-campaign-promotions [campaign]="c" (changed)="refresh()" />
+
+    }
+
+</div>
