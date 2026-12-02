@@ -1,0 +1,202 @@
+<section class="section" aria-labelledby="promotion-scopes-title">
+
+    <h2 id="promotion-scopes-title">Alcances</h2>
+    <p class="section-hint">
+        A qué se aplica la promoción: variantes específicas y, salvo en precio fijo, productos, categorías o marcas completos.
+    </p>
+
+    @if (fixedPrice() && missingPrices() > 0) {
+    <p class="alert alert-warn" role="status">
+        Faltan {{ missingPrices() }} precios promocionales. Hasta que cada variante tenga el suyo, la promoción no se puede activar.
+    </p>
+    }
+
+    @if (!hasAny()) {
+    <p class="empty-hint">
+        Todavía no tiene variantes, productos, categorías ni marcas asociados.
+        @if (canManage()) {
+        Agregalos abajo para poder activarla.
+        }
+    </p>
+    }
+
+    <!-- ===== Lo que ya tiene ===== -->
+
+    @if (promotion().variants.length > 0) {
+    <div class="scope-block">
+        <h3><span class="scope-tag" data-kind="VARIANT">{{ kindLabels.VARIANT }}</span> Variantes específicas ({{ promotion().variants.length }})</h3>
+
+        <ul class="scope-list" aria-label="Variantes de la promoción">
+            @for (variant of promotion().variants; track variant.variantId) {
+            <li class="scope-item" data-kind="VARIANT" [class.missing]="fixedPrice() && variant.fixedPrice === null">
+                <span class="scope-main">
+                    <strong>{{ variant.productName }}</strong>
+                    <span class="scope-sub">{{ variant.attribute }} · Precio de lista {{ money(variant.price) }}</span>
+                    @if (!variant.participating) {
+                    <span class="scope-sub">No participa hoy (la variante o su producto están inactivos).</span>
+                    }
+                    @if (fixedPrice() && !canManage()) {
+                    <span class="scope-sub">
+                        {{ variant.fixedPrice === null ? 'Falta el precio promocional.' : 'Precio promocional ' + money(variant.fixedPrice) }}
+                    </span>
+                    }
+                </span>
+
+                <span class="scope-actions">
+                    @if (fixedPrice() && canManage()) {
+                    <span class="price-edit">
+                        <label [for]="'price-' + variant.variantId">Precio promocional ($)</label>
+                        <span class="price-row">
+                            <input [id]="'price-' + variant.variantId" type="text" inputmode="decimal" autocomplete="off"
+                                [value]="priceText(variant)" [class.invalid]="priceChanged(variant) && priceProblem(variant)"
+                                [attr.aria-invalid]="!!(priceChanged(variant) && priceProblem(variant))"
+                                placeholder="Falta indicarlo" [disabled]="busy() !== null"
+                                (input)="setPrice(variant, $any($event.target).value)"
+                                (keydown.enter)="$event.preventDefault(); savePrice(variant)" />
+                            <button type="button" class="btn btn-secondary btn-small"
+                                [disabled]="busy() !== null || !priceChanged(variant)" (click)="savePrice(variant)">
+                                {{ busy() === 'price-' + variant.variantId ? 'Guardando...' : 'Guardar precio' }}
+                            </button>
+                        </span>
+                        @if (priceChanged(variant) && priceProblem(variant); as problem) {
+                        <span class="field-error" role="alert">{{ problem }}</span>
+                        } @else if (variant.fixedPrice === null && !priceChanged(variant)) {
+                        <span class="field-error">Falta el precio promocional.</span>
+                        }
+                    </span>
+                    }
+                    @if (canManage()) {
+                    <button type="button" class="btn btn-danger btn-small" [disabled]="busy() !== null"
+                        [attr.aria-label]="'Quitar ' + variant.productName + ' ' + variant.attribute" (click)="removeVariant(variant)">
+                        {{ busy() === 'remove-variant-' + variant.variantId ? 'Quitando...' : 'Quitar' }}
+                    </button>
+                    }
+                </span>
+            </li>
+            }
+        </ul>
+    </div>
+    }
+
+    @for (type of dynamicKinds; track type) {
+    @if (scopesOf(type); as scopes) {
+    @if (scopes.length > 0) {
+    <div class="scope-block">
+        <h3><span class="scope-tag" [attr.data-kind]="type">{{ kindLabels[type] }}</span> {{ kindTabs[type] }} ({{ scopes.length }})</h3>
+
+        <ul class="scope-list" [attr.aria-label]="kindTabs[type] + ' de la promoción'">
+            @for (scope of scopes; track scope.targetId) {
+            <li class="scope-item" [attr.data-kind]="type">
+                <span class="scope-main">
+                    <strong>{{ scope.targetName }}</strong>
+                    <span class="scope-sub">{{ kindHints[type] }}</span>
+                </span>
+                @if (canManage()) {
+                <span class="scope-actions">
+                    <button type="button" class="btn btn-danger btn-small" [disabled]="busy() !== null"
+                        [attr.aria-label]="'Quitar ' + kindLabels[type].toLowerCase() + ' ' + scope.targetName" (click)="removeScope(scope)">
+                        {{ busy() === 'remove-' + type + '-' + scope.targetId ? 'Quitando...' : 'Quitar' }}
+                    </button>
+                </span>
+                }
+            </li>
+            }
+        </ul>
+    </div>
+    }
+    }
+    }
+
+    <!-- ===== Agregar ===== -->
+
+    @if (canManage()) {
+    <div class="add-panel">
+        <h3>Agregar alcances</h3>
+
+        @if (fixedPrice()) {
+        <p class="muted scope-note">
+            Una promoción de precio fijo solo admite variantes específicas, cada una con su precio promocional. Para elegir
+            productos, categorías o marcas completos, cambiá el tipo de la promoción.
+        </p>
+        }
+
+        <div class="scope-tabs" role="group" aria-label="Qué querés agregar">
+            @for (kind of kinds(); track kind) {
+            <button type="button" class="scope-tab" [attr.aria-pressed]="currentTab() === kind"
+                [id]="'scope-tab-' + kind" (click)="selectTab(kind)">
+                {{ kindTabs[kind] }}
+            </button>
+            }
+        </div>
+
+        <p class="muted scope-note">{{ kindHints[currentTab()] }}</p>
+
+        @switch (currentTab()) {
+        @case ('VARIANT') {
+        <app-variant-picker [excludedIds]="takenVariantIds()" [rejection]="rejection" [disabled]="busy() !== null"
+            (picked)="pickVariant($event)" />
+
+        @if (pending().length > 0) {
+        <div class="pending">
+            <h3>Falta el precio promocional</h3>
+            <p class="muted scope-note">Indicá el precio de cada variante para agregarlas a la promoción.</p>
+
+            <ul class="scope-list" aria-label="Variantes que esperan su precio">
+                @for (item of pending(); track item.variant.id) {
+                <li class="scope-item missing" data-kind="VARIANT">
+                    <span class="scope-main">
+                        <strong>{{ item.variant.productName }}</strong>
+                        <span class="scope-sub">{{ item.variant.attribute }} · Precio de lista {{ money(item.variant.price) }}</span>
+                    </span>
+                    <span class="scope-actions">
+                        <span class="price-edit">
+                            <label [for]="'pending-' + item.variant.id">Precio promocional ($)</label>
+                            <input [id]="'pending-' + item.variant.id" type="text" inputmode="decimal" autocomplete="off"
+                                [value]="item.price" [class.invalid]="pendingSubmitted() && pendingProblem(item)"
+                                [attr.aria-invalid]="!!(pendingSubmitted() && pendingProblem(item))" placeholder="Por ejemplo: 8500"
+                                [disabled]="busy() !== null" (input)="setPendingPrice(item.variant.id, $any($event.target).value)"
+                                (keydown.enter)="$event.preventDefault(); confirmPending()" />
+                            @if (pendingSubmitted() && pendingProblem(item); as problem) {
+                            <span class="field-error" role="alert">{{ problem }}</span>
+                            }
+                        </span>
+                        <button type="button" class="btn btn-secondary btn-small" [disabled]="busy() !== null"
+                            [attr.aria-label]="'Descartar ' + item.variant.productName + ' ' + item.variant.attribute"
+                            (click)="discardPending(item.variant.id)">
+                            Descartar
+                        </button>
+                    </span>
+                </li>
+                }
+            </ul>
+
+            <div class="row pending-actions">
+                <button type="button" class="btn btn-small" [disabled]="busy() !== null" (click)="confirmPending()">
+                    {{ busy() === 'add-variant' ? 'Agregando...' : pending().length === 1 ? 'Agregar variante' : 'Agregar ' + pending().length + ' variantes' }}
+                </button>
+                <button type="button" class="btn btn-secondary btn-small" [disabled]="busy() !== null" (click)="discardPending()">
+                    Descartar todas
+                </button>
+            </div>
+        </div>
+        }
+        }
+        @case ('PRODUCT') {
+        <app-target-picker type="PRODUCT" [excludedIds]="idsOf('PRODUCT')" [disabled]="busy() !== null"
+            (picked)="pickTarget('PRODUCT', $event)" />
+        }
+        @case ('CATEGORY') {
+        <app-target-picker type="CATEGORY" [excludedIds]="idsOf('CATEGORY')" [disabled]="busy() !== null"
+            (picked)="pickTarget('CATEGORY', $event)" />
+        }
+        @case ('BRAND') {
+        <app-target-picker type="BRAND" [excludedIds]="idsOf('BRAND')" [disabled]="busy() !== null"
+            (picked)="pickTarget('BRAND', $event)" />
+        }
+        }
+    </div>
+    } @else {
+    <p class="muted">No tenés permiso para modificar los alcances de las promociones.</p>
+    }
+
+</section>

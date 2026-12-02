@@ -1,0 +1,108 @@
+/* VINOTECA UTN - LISTADO DE PROMOCIONES (lo común está en shared/admin/admin-ui.css) */
+.origin {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 4px;
+    color: var(--wine-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.origin select {
+    min-height: 38px;
+    max-width: min(100%, 320px);
+    padding: 7px 12px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.origin select:hover:not(:disabled) {
+    border-color: var(--wine-accent);
+}
+
+.origin select:focus-visible {
+    outline: 3px solid var(--wine-accent);
+    outline-offset: 2px;
+}
+
+.origin select:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.hint {
+    margin: 4px 0 0;
+    font-size: 13px;
+}
+
+.card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 22px 24px 24px;
+}
+
+.card-top {
+    margin-bottom: 12px;
+}
+
+.reason {
+    margin: -4px 0 12px;
+    color: var(--wine-muted);
+    font-size: 13px;
+}
+
+.card h2 {
+    margin: 0 0 4px;
+    color: var(--wine-text);
+    font: 500 23px/1.3 Georgia, 'Times New Roman', serif;
+    overflow-wrap: anywhere;
+}
+
+.type {
+    margin: 0 0 16px;
+    color: var(--wine-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.facts {
+    margin: 0 0 20px;
+}
+
+.facts div {
+    margin-bottom: 8px;
+}
+
+.facts dt {
+    color: var(--wine-muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+
+.facts dd {
+    margin: 2px 0 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.link {
+    color: var(--wine-primary);
+    font-weight: 600;
+}
+
+.link:focus-visible {
+    outline: 3px solid var(--wine-accent);
+    outline-offset: 2px;
+}
+
+.actions-row {
+    margin-top: auto;
+}

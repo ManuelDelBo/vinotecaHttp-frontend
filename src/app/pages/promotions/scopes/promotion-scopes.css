@@ -1,0 +1,8 @@
+/* VINOTECA UTN - ALCANCES DE UNA PROMOCIÓN (lo común está en admin-ui.css y scope-ui.css) */
+:host {
+    display: block;
+}
+
+.pending-actions {
+    margin-top: 12px;
+}

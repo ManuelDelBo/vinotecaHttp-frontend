@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnChanges, SimpleChanges, computed, inject, input, output, signal } from '@angular/core';
 
 import { Campaign } from '../../../models/campaign';
@@ -23,7 +24,7 @@ const LIST_SIZE = PAGE_SIZE_OPTIONS[0];
  */
 @Component({
     selector: 'app-campaign-promotions',
-    imports: [Paginator, StatusBadge],
+    imports: [Paginator, StatusBadge, RouterLink],
     templateUrl: './campaign-promotions.html',
     styleUrls: ['../../../shared/admin/admin-ui.css', './campaign-promotions.css']
 })
@@ -44,6 +45,16 @@ export class CampaignPromotions implements OnChanges {
 
     readonly canList = computed(() => this.auth.hasPermission('PROMOTION_LIST'));
     readonly canManage = computed(() => this.auth.hasPermission('PROMOTION_UPDATE'));
+    readonly canCreate = computed(() => this.auth.hasPermission('PROMOTION_CREATE'));
+
+    /** Una campaña vencida no admite promociones nuevas: su vigencia ya no tiene un fin futuro. */
+    readonly canCreateHere = computed(() => this.canCreate() && this.campaign().status !== 'EXPIRED');
+
+    /** Alta de una promoción dentro de esta campaña: el formulario la precarga y la bloquea, y al guardar vuelve acá. */
+    readonly createQueryParams = computed(() => ({
+        campaignId: this.campaign().id,
+        returnUrl: `/management/campaigns/${this.campaign().id}`
+    }));
 
     // ---- las de la campaña
     readonly current = signal<Page<Promotion> | null>(null);

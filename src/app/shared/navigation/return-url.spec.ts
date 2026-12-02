@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { loginRedirect, returnUrlParams, safeReturnUrl } from './return-url';
+import { MANAGEMENT_HOME, loginRedirect, returnUrlParams, safeManagementReturnUrl, safeReturnUrl } from './return-url';
 
 describe('return url', () => {
     describe('safeReturnUrl', () => {
@@ -48,6 +48,52 @@ describe('return url', () => {
                 .toBe('/login?returnUrl=%2Fcheckout');
             expect(router.serializeUrl(loginRedirect(router, '/')))
                 .toBe('/login');
+        });
+    });
+
+    describe('safeManagementReturnUrl', () => {
+        it.each([
+            '/management/campaigns/c1',
+            '/management/campaigns/c1?tab=promotions',
+            '/management/campaigns?filter=published&page=2',
+            '/management/promotions#top',
+            '/management'
+        ])('keeps the management route %s', url => {
+            expect(safeManagementReturnUrl(url)).toBe(url);
+        });
+
+        it.each([
+            null,
+            undefined,
+            '',
+            '/',
+            '/cart',
+            '/managementx/campaigns',
+            '/products/management/x',
+            '//evil.example.com/management/x',
+            'https://evil.example.com/management/x',
+            'management/campaigns',
+            '/management\\evil',
+            '/management/%5Cevil',
+            '/management/../cart',
+            '/management/%2e%2e/cart',
+            '/management/%2E%2E/cart',
+            '/management/./campaigns',
+            '/management/%zz',
+            '/management/campaigns\n/x',
+            '/management/campaigns x',
+            'javascript:alert(1)'
+        ])('falls back to the management home for %s', url => {
+            expect(safeManagementReturnUrl(url)).toBe(MANAGEMENT_HOME);
+        });
+
+        it('uses the given fallback instead of the home', () => {
+            expect(safeManagementReturnUrl('/cart', '/management/campaigns')).toBe('/management/campaigns');
+            expect(safeManagementReturnUrl(null, '/management/promotions')).toBe('/management/promotions');
+        });
+
+        it('allows dots inside the query string (only path segments are checked)', () => {
+            expect(safeManagementReturnUrl('/management/campaigns?q=..')).toBe('/management/campaigns?q=..');
         });
     });
 });

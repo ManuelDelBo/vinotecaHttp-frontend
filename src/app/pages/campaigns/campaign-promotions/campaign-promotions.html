@@ -8,12 +8,21 @@
             </p>
         </div>
 
-        @if (canList() && canManage()) {
-        <button type="button" class="btn btn-secondary btn-small" (click)="togglePicker()" [attr.aria-expanded]="picking()">
-            {{ picking() ? 'Cerrar' : 'Incorporar una promoción existente' }}
-        </button>
-        }
+        <div class="row">
+            @if (canCreateHere()) {
+            <a class="btn btn-small" routerLink="/management/promotions/new" [queryParams]="createQueryParams()">Crear promoción</a>
+            }
+            @if (canList() && canManage()) {
+            <button type="button" class="btn btn-secondary btn-small" (click)="togglePicker()" [attr.aria-expanded]="picking()">
+                {{ picking() ? 'Cerrar' : 'Incorporar una promoción existente' }}
+            </button>
+            }
+        </div>
     </div>
+
+    @if (canCreate() && campaign().status === 'EXPIRED') {
+    <p class="muted">La campaña ya terminó: no se le pueden crear promociones nuevas. Para volver a usarla, cambiá su vigencia.</p>
+    }
 
     @if (!canList()) {
     <p class="alert alert-info">No tenés permiso para ver las promociones. Esta campaña tiene {{ campaign().promotionCount }}.</p>

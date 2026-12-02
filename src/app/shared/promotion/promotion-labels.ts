@@ -18,20 +18,6 @@ export const PROMOTION_TYPE_HINTS: Record<PromotionType, string> = {
     BUY_X_PAY_Y: 'Se cuentan las unidades de la misma variante: 2x1, 3x2...'
 };
 
-export const SCOPE_TYPES: readonly PromotionScopeType[] = ['PRODUCT', 'CATEGORY', 'BRAND'];
-
-export const SCOPE_TYPE_LABELS: Record<PromotionScopeType, string> = {
-    PRODUCT: 'Producto completo',
-    CATEGORY: 'Categoría completa',
-    BRAND: 'Marca completa'
-};
-
-export const SCOPE_TYPE_PLURALS: Record<PromotionScopeType, string> = {
-    PRODUCT: 'Productos',
-    CATEGORY: 'Categorías',
-    BRAND: 'Marcas'
-};
-
 export const SCHEDULE_STATUS_LABELS: Record<ScheduleStatus, string> = {
     INACTIVE: 'Inactiva',
     SCHEDULED: 'Programada',
@@ -154,4 +140,28 @@ export function scopeSummary(promotion: Pick<Promotion, 'scopes' | 'variants'>):
     add(count('BRAND'), 'marca', 'marcas');
 
     return parts.join(' · ');
+}
+
+/** Importe en pesos con el formato argentino: «$ 1.500,00». */
+export function formatMoney(amount: number | string | null | undefined): string {
+    const value = Number(amount);
+
+    return `$ ${(Number.isFinite(value) ? value : 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
+ * La condición de la promoción explicada con todas las letras («20 % de descuento sobre el precio de lista», «Llevando 3
+ * unidades se pagan 2»), a partir de lo que ya devuelve el backend. `detail` es el texto corto para tarjetas.
+ */
+export function promotionConditions(promotion: Pick<Promotion, 'type' | 'discountValue' | 'buyQty' | 'payQty'>): string {
+    switch (promotion.type) {
+        case 'PERCENT_OFF':
+            return `${promotion.discountValue ?? '?'} % de descuento sobre el precio de lista de cada unidad.`;
+        case 'AMOUNT_OFF':
+            return `${promotion.discountValue === null ? '?' : formatMoney(promotion.discountValue)} de descuento por cada unidad.`;
+        case 'FIXED_PRICE':
+            return 'Cada variante se vende a su precio promocional.';
+        case 'BUY_X_PAY_Y':
+            return `Llevando ${promotion.buyQty ?? '?'} unidades de la misma variante se pagan ${promotion.payQty ?? '?'}.`;
+    }
 }

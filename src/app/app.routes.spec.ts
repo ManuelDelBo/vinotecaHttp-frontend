@@ -64,7 +64,7 @@ describe('management area (lazy loaded)', () => {
     'suppliers', 'suppliers/new', 'suppliers/:id/edit',
     'stock-movements',
     'campaigns', 'campaigns/new', 'campaigns/:id/edit', 'campaigns/:id',
-    'promotions', 'promotions/new', 'promotions/:id/edit',
+    'promotions', 'promotions/new', 'promotions/:id', 'promotions/:id/edit',
     'users', 'users/admin', 'users/employee', 'users/customer', 'users/:role/new', 'users/:id/edit',
     'orders', 'orders/:id',
     'payments', 'payments/:id'
@@ -143,6 +143,7 @@ describe('campaign and promotion routes', () => {
     ['campaigns/:id', 'CAMPAIGN_READ'],
     ['promotions', 'PROMOTION_LIST'],
     ['promotions/new', 'PROMOTION_CREATE'],
+    ['promotions/:id', 'PROMOTION_READ'],
     ['promotions/:id/edit', 'PROMOTION_UPDATE']
   ])('%s is opened by the permission %s, not by role', (path, permission) => {
     const route = child(path);
@@ -156,6 +157,7 @@ describe('campaign and promotion routes', () => {
     const order = MANAGEMENT_ROUTES.map(route => route.path);
 
     expect(order.indexOf('campaigns/new')).toBeLessThan(order.indexOf('campaigns/:id'));
+    expect(order.indexOf('promotions/new')).toBeLessThan(order.indexOf('promotions/:id'));
     expect(order.indexOf('promotions/new')).toBeLessThan(order.indexOf('promotions/:id/edit'));
   });
 });

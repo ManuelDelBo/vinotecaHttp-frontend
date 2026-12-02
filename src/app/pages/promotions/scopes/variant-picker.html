@@ -1,0 +1,55 @@
+<div class="picker">
+
+    <!-- Sin <form>: este buscador también vive dentro del formulario de alta y un submit anidado lo enviaría. -->
+    <div class="search" role="search">
+        <label class="sr-only" for="variant-search">Buscar variantes por nombre de producto</label>
+        <input id="variant-search" type="search" name="variant-search" [ngModel]="query()" (ngModelChange)="query.set($event)"
+            [ngModelOptions]="{ standalone: true }" autocomplete="off" (keydown.enter)="$event.preventDefault(); search()" placeholder="Nombre del producto (por ejemplo: Malbec)"
+            [disabled]="disabled()" />
+        <button type="button" class="btn btn-secondary btn-small" [disabled]="disabled() || loading()" (click)="search()">
+            {{ loading() ? 'Buscando...' : 'Buscar' }}
+        </button>
+    </div>
+
+    @if (tooShort()) {
+    <p class="field-error" role="alert">Escribí al menos {{ minLength }} letras del nombre del producto.</p>
+    }
+
+    @if (error()) {
+    <p class="field-error" role="alert">{{ error() }}</p>
+    }
+
+    @if (results(); as found) {
+    @if (found.length === 0) {
+    <p class="muted">No hay variantes activas de productos que se llamen «{{ searched() }}».</p>
+    } @else {
+    <ul class="scope-list results" [attr.aria-busy]="loading()" aria-label="Variantes encontradas">
+        @for (variant of shown(); track variant.id) {
+        <li class="scope-item" data-kind="VARIANT">
+            <span class="scope-main">
+                <strong>{{ variant.productName }}</strong>
+                <span class="scope-sub">{{ variant.attribute }} · Precio de lista {{ money(variant.price) }}</span>
+                @if (reason(variant); as why) {
+                <span class="scope-sub rejected">{{ why }}</span>
+                }
+            </span>
+            <span class="scope-actions">
+                @if (isAdded(variant)) {
+                <span class="added" aria-label="Ya agregada">✓ Ya agregada</span>
+                } @else {
+                <button type="button" class="btn btn-secondary btn-small" [disabled]="disabled() || !!reason(variant)"
+                    [attr.aria-label]="'Agregar ' + variant.productName + ' ' + variant.attribute" (click)="pick(variant)">
+                    Agregar
+                </button>
+                }
+            </span>
+        </li>
+        }
+    </ul>
+    @if (hidden() > 0) {
+    <p class="muted">Hay {{ hidden() }} resultados más: escribí más letras del nombre para afinar la búsqueda.</p>
+    }
+    }
+    }
+
+</div>

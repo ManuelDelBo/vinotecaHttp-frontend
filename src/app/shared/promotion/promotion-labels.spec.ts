@@ -1,6 +1,8 @@
 import { Promotion } from '../../models/promotion';
 import {
+    formatMoney,
     needsVariantPrice,
+    promotionConditions,
     promotionEffectiveState,
     scopeSummary,
     supportsDynamicScopes
@@ -101,6 +103,32 @@ describe('promotion labels and effective state', () => {
                 .toBe('2 variantes · 1 producto · 1 categoría · 2 marcas');
             expect(scopeSummary({ variants: [variant()], scopes: [] })).toBe('1 variante');
             expect(scopeSummary({ variants: [], scopes: [] })).toBe('');
+        });
+    });
+
+    describe('promotionConditions', () => {
+        it('explains each type', () => {
+            expect(promotionConditions({ type: 'PERCENT_OFF', discountValue: 20, buyQty: null, payQty: null }))
+                .toBe('20 % de descuento sobre el precio de lista de cada unidad.');
+            expect(promotionConditions({ type: 'AMOUNT_OFF', discountValue: 1500, buyQty: null, payQty: null }))
+                .toBe('$ 1.500,00 de descuento por cada unidad.');
+            expect(promotionConditions({ type: 'FIXED_PRICE', discountValue: null, buyQty: null, payQty: null }))
+                .toBe('Cada variante se vende a su precio promocional.');
+            expect(promotionConditions({ type: 'BUY_X_PAY_Y', discountValue: null, buyQty: 3, payQty: 2 }))
+                .toBe('Llevando 3 unidades de la misma variante se pagan 2.');
+        });
+
+        it('does not break with missing values', () => {
+            expect(promotionConditions({ type: 'PERCENT_OFF', discountValue: null, buyQty: null, payQty: null })).toContain('? %');
+            expect(promotionConditions({ type: 'BUY_X_PAY_Y', discountValue: null, buyQty: null, payQty: null })).toContain('Llevando ? unidades');
+        });
+    });
+
+    describe('formatMoney', () => {
+        it('uses the Argentine format', () => {
+            expect(formatMoney(1234.5)).toBe('$ 1.234,50');
+            expect(formatMoney('10')).toBe('$ 10,00');
+            expect(formatMoney(null)).toBe('$ 0,00');
         });
     });
 });

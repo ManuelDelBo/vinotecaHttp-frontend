@@ -51,3 +51,37 @@ export function loginRedirect(router: Router, attemptedUrl: string): UrlTree {
         queryParams: returnUrlParams(attemptedUrl)
     });
 }
+
+/** Inicio de Gestión: adonde se vuelve si el retorno pedido no es válido. */
+export const MANAGEMENT_HOME = '/management';
+
+/**
+ * Retorno dentro de Gestión (por ejemplo, de crear una promoción desde una campaña a la campaña). Es más estricto que
+ * `safeReturnUrl`: solo se acepta una ruta interna que esté dentro de `/management`, sin segmentos `.` ni `..` (tampoco
+ * codificados), sin barras invertidas codificadas ni caracteres de control. Cualquier otra cosa vuelve a `fallback`.
+ */
+export function safeManagementReturnUrl(value: string | null | undefined, fallback: string = MANAGEMENT_HOME): string {
+    if (!value || safeReturnUrl(value) !== value || /[\u0000-\u001f\u007f\s]/.test(value)) {
+        return fallback;
+    }
+
+    const path = value.split(/[?#]/)[0];
+
+    if (path !== MANAGEMENT_HOME && !path.startsWith(`${MANAGEMENT_HOME}/`)) {
+        return fallback;
+    }
+
+    if (/%5c/i.test(path)) {
+        return fallback;
+    }
+
+    const dotSegment = path.split('/').some(segment => {
+        try {
+            return ['.', '..'].includes(decodeURIComponent(segment));
+        } catch {
+            return true;
+        }
+    });
+
+    return dotSegment ? fallback : value;
+}

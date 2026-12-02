@@ -86,8 +86,7 @@ export const MANAGEMENT_ROUTES: Routes = [
     },
 
     // Campañas y promociones (VHT-17). Cada ruta se habilita por permiso, no por rol: ADMIN y EMPLOYEE entran según
-    // los permisos de su token. Las pantallas de promociones todavía usan SectionPending, un marcador que la etapa
-    // siguiente reemplaza.
+    // los permisos de su token.
     {
         path: 'campaigns',
         loadComponent: () => import('./pages/campaigns/campaign-list/campaign-list').then(module => module.CampaignList),
@@ -114,19 +113,25 @@ export const MANAGEMENT_ROUTES: Routes = [
     },
     {
         path: 'promotions',
-        loadComponent: () => import('./pages/management/section-pending/section-pending').then(module => module.SectionPending),
+        loadComponent: () => import('./pages/promotions/promotion-list/promotion-list').then(module => module.PromotionList),
         canActivate: [permissionGuard],
         data: { permissions: ['PROMOTION_LIST'], title: 'Promociones' }
     },
     {
         path: 'promotions/new',
-        loadComponent: () => import('./pages/management/section-pending/section-pending').then(module => module.SectionPending),
+        loadComponent: () => import('./pages/promotions/promotion-form/promotion-form').then(module => module.PromotionForm),
         canActivate: [permissionGuard],
         data: { permissions: ['PROMOTION_CREATE'], title: 'Nueva promoción' }
     },
     {
+        path: 'promotions/:id',
+        loadComponent: () => import('./pages/promotions/promotion-detail/promotion-detail').then(module => module.PromotionDetail),
+        canActivate: [permissionGuard],
+        data: { permissions: ['PROMOTION_READ'], title: 'Detalle de promoción' }
+    },
+    {
         path: 'promotions/:id/edit',
-        loadComponent: () => import('./pages/management/section-pending/section-pending').then(module => module.SectionPending),
+        loadComponent: () => import('./pages/promotions/promotion-form/promotion-form').then(module => module.PromotionForm),
         canActivate: [permissionGuard],
         data: { permissions: ['PROMOTION_UPDATE'], title: 'Editar promoción' }
     },

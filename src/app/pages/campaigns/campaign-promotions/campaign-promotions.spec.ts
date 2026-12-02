@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { Campaign } from '../../../models/campaign';
@@ -24,6 +25,7 @@ describe('CampaignPromotions', () => {
         await TestBed.configureTestingModule({
             imports: [CampaignPromotions],
             providers: [
+                provideRouter([]),
                 { provide: PromotionService, useValue: service },
                 { provide: ModalService, useValue: modal },
                 { provide: ToastService, useValue: toast },
@@ -238,5 +240,73 @@ describe('CampaignPromotions', () => {
         expect(service['list']).not.toHaveBeenCalled();
         expect(text()).toContain('No tenés permiso para ver las promociones');
         expect(text()).toContain('3');
+    });
+
+    describe('creating a promotion inside the campaign', () => {
+        const link = (): HTMLAnchorElement | null =>
+            Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).find(anchor => anchor.textContent?.trim() === 'Crear promoción') ?? null;
+
+        it('offers «Crear promoción» with PROMOTION_CREATE', async () => {
+            permissions = ['PROMOTION_LIST', 'PROMOTION_CREATE'];
+            await create();
+
+            expect(link()).not.toBeNull();
+        });
+
+        it('hides it without PROMOTION_CREATE', async () => {
+            await create();
+
+            expect(link()).toBeNull();
+            expect(text()).not.toContain('Crear promoción');
+        });
+
+        it('goes to the new promotion form with the campaign and the way back to it', async () => {
+            permissions = ['PROMOTION_LIST', 'PROMOTION_CREATE'];
+            await create(campaignFixture({ id: '11111111-2222-4333-8444-555555555555' }));
+
+            const url = new URL(link()!.href, 'http://localhost');
+
+            expect(url.pathname).toBe('/management/promotions/new');
+            expect(url.searchParams.get('campaignId')).toBe('11111111-2222-4333-8444-555555555555');
+            expect(url.searchParams.get('returnUrl')).toBe('/management/campaigns/11111111-2222-4333-8444-555555555555');
+        });
+
+        it('is independent from the permission to incorporate existing promotions', async () => {
+            permissions = ['PROMOTION_CREATE'];
+            await create();
+
+            expect(link()).not.toBeNull();
+            expect(text()).not.toContain('Incorporar una promoción existente');
+        });
+
+        it('does not offer it for a finished campaign, and says why', async () => {
+            permissions = ['PROMOTION_LIST', 'PROMOTION_CREATE'];
+            await create(campaignFixture({ status: 'EXPIRED' }));
+
+            expect(link()).toBeNull();
+            expect(text()).toContain('La campaña ya terminó: no se le pueden crear promociones nuevas');
+        });
+
+        it('still offers it for campaigns that are not published or have not started', async () => {
+            permissions = ['PROMOTION_LIST', 'PROMOTION_CREATE'];
+            await create(campaignFixture({ active: false, status: 'INACTIVE' }));
+            expect(link()).not.toBeNull();
+        });
+
+        it('lists the promotions again when the screen of the campaign is opened again (the way back after saving)', async () => {
+            permissions = ['PROMOTION_LIST', 'PROMOTION_CREATE'];
+            await create();
+            expect(service['list']).toHaveBeenCalledTimes(1);
+
+            TestBed.resetTestingModule();
+            service['list'].mockReturnValue(of(pageOf([
+                promotionFixture({ id: 'p1', name: '2x1 de fin de semana' }),
+                promotionFixture({ id: 'p2', name: 'Recién creada' })
+            ])));
+            await create();
+
+            expect(service['list']).toHaveBeenCalledTimes(2);
+            expect(text()).toContain('Recién creada');
+        });
     });
 });
