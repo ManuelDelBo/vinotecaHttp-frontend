@@ -78,12 +78,12 @@
 }
 
 .btn-edit {
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
 }
 
 .btn-edit:hover {
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     transform: translateY(-2px);
 }
 
@@ -570,7 +570,6 @@
     font-size: 14px;
     font-weight: 600;
     color: var(--wine-text);
-    outline: none;
 }
 
 .quantity-field input:focus {
@@ -581,7 +580,7 @@
 .btn-add-cart {
     width: 100%;
     padding: 14px 20px;
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
     border: none;
     border-radius: 9px;
@@ -593,7 +592,7 @@
 }
 
 .btn-add-cart:hover:not(:disabled) {
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(103, 52, 81, .2);
 }
@@ -818,7 +817,6 @@
     font-family: inherit;
     font-size: var(--f13);
     color: var(--wine-text);
-    outline: none;
     width: 100%;
     box-sizing: border-box;
 }
@@ -874,12 +872,12 @@
 }
 
 .btn-save {
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
 }
 
 .btn-save:hover:not(:disabled) {
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     transform: translateY(-2px);
 }
 
@@ -968,4 +966,37 @@
     .main-image:hover img {
         transform: none;
     }
+}
+/* OFERTA DE LA VARIANTE */
+
+.variant-offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.variant-offer-badge {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--wine-primary-fill);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.variant-offer-until {
+    color: var(--wine-muted);
+    font-size: 11px;
+}
+
+.summary-row.discount strong {
+    color: var(--wine-primary);
+}
+
+.quote-note {
+    margin: 8px 0 0;
+    color: var(--wine-muted);
+    font-size: 12px;
 }

@@ -1,17 +1,22 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, effect, inject, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 
 import { Product } from '../../../models/product';
+import { CartItem } from '../../../models/cart';
 import { ProductVariant, ProductVariantRequest } from '../../../models/product-variant';
 
 import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { CartService } from '../../../services/cart.service';
+import { OffersService } from '../../../services/offers.service';
+import { discountLabel } from '../../../shared/offers/discount-label';
+import { VariantOffer, offersByVariant } from '../../../shared/offers/variant-offers';
+import { CatalogOriginService } from '../../../shared/navigation/catalog-origin';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { AuthService } from '../../../services/auth.service';
 import { CatalogService } from '../../../services/catalog.service';
@@ -23,6 +28,7 @@ import {
   VARIANT_FIELD_LABELS,
   validateVariantInput
 } from '../../../shared/validation/variant-rules';
+import { MoneyPipe } from '../../../shared/money/money';
 
 interface VariantEditForm {
   attribute: string;
@@ -41,11 +47,11 @@ type PendingConfirmation =
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, ConfirmDialog, RouterLink],
+  imports: [MoneyPipe, CommonModule, FormsModule, ConfirmDialog, RouterLink],
   styleUrl: './product-detail.css',
   templateUrl: './product-detail.html',
 })
-export class ProductDetail implements OnInit {
+export class ProductDetail implements OnInit, OnDestroy {
 
   readonly attributeMaxLength = VARIANT_ATTRIBUTE_MAX_LENGTH;
   readonly minQuantity = MIN_ITEM_QUANTITY;
@@ -60,6 +66,8 @@ export class ProductDetail implements OnInit {
   private modal = inject(ModalService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
+  private offers = inject(OffersService);
+  private origins = inject(CatalogOriginService);
 
   product: Product | null = null;
   activeVariants: ProductVariant[] = [];
@@ -89,6 +97,26 @@ export class ProductDetail implements OnInit {
   deletingProduct = false;
   activatingProduct = false;
 
+  /** Oferta vigente de cada variante (por id), para el badge y la vigencia. Vacío si no hay o no se pudieron cargar. */
+  private variantOffers = new Map<string, VariantOffer>();
+
+  /**
+   * Cotización de la variante y cantidad elegidas: el MISMO motor de precios del carrito y del checkout (vista previa del
+   * backend). Acá no se calcula ningún importe: se muestra lo que responde.
+   */
+  quote: CartItem | null = null;
+  quoteState: 'idle' | 'loading' | 'error' = 'idle';
+  private quoteSubscription?: Subscription;
+
+  constructor() {
+    // El nombre de la campaña de origen, para el texto del botón de volver (carga compartida y con caché).
+    effect(() => {
+      if (this.origins.origin()?.kind === 'campaign' && !this.isManagementRoute && untracked(() => this.offers.status()) !== 'ready') {
+        this.offers.load().subscribe({ error: () => undefined });
+      }
+    });
+  }
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
 
@@ -98,6 +126,11 @@ export class ProductDetail implements OnInit {
     }
 
     this.loadProduct(id);
+  }
+
+
+  ngOnDestroy(): void {
+    this.quoteSubscription?.unsubscribe();
   }
 
   // ---------------------------------------------------------------------------
@@ -151,10 +184,57 @@ export class ProductDetail implements OnInit {
     return this.router.url.startsWith('/management');
   }
 
+  /**
+   * El listado público del que se entró (con su búsqueda, filtros, orden y página), ya validado. La gestión siempre vuelve a su
+   * catálogo. Una campaña que ya no existe (se cargaron las campañas y no está) cae en Ofertas.
+   */
+  private get catalogOrigin() {
+    if (this.isManagementRoute) {
+      return null;
+    }
+
+    const origin = this.origins.origin();
+
+    if (origin?.kind === 'campaign' && this.campaignName(origin.slug!) === undefined && this.campaignsLoaded) {
+      return { kind: 'offers' as const, url: '/offers' };
+    }
+
+    return origin;
+  }
+
+  private get campaignsLoaded(): boolean {
+    return this.offers.status() === 'ready' && !this.offers.campaignsFailed();
+  }
+
+  private campaignName(slug: string): string | undefined {
+    return this.offers.campaigns().find(campaign => campaign.slug === slug)?.name;
+  }
+
   get backRoute(): string {
+    const origin = this.catalogOrigin;
+
+    if (origin) {
+      return origin.url;
+    }
+
     return this.isStaff || this.isManagementRoute
       ? '/management/products'
       : '/products';
+  }
+
+  get backLabel(): string {
+    const origin = this.catalogOrigin;
+
+    switch (origin?.kind) {
+      case 'offers':
+        return 'Volver a ofertas';
+      case 'campaign':
+        return this.campaignsLoaded ? `Volver a ${this.campaignName(origin.slug!)}` : 'Volver a la campaña';
+      case 'catalog':
+        return 'Volver al catálogo';
+      default:
+        return this.isStaff || this.isManagementRoute ? 'Volver a gestión de productos' : 'Volver al catálogo';
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -174,6 +254,7 @@ export class ProductDetail implements OnInit {
         // Las variantes y sus precios se muestran a todos, también a
         // visitantes sin sesión.
         this.loadVariants(product.id);
+        this.loadOffers();
 
         this.cdr.markForCheck();
       },
@@ -188,6 +269,28 @@ export class ProductDetail implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  /**
+   * Ofertas vigentes de las variantes (carga compartida, sin bloquear la página). Solo para clientes y visitantes: la
+   * gestión ve los precios internos. Si falla, simplemente no hay etiquetas.
+   */
+  private loadOffers(): void {
+    if (this.isStaff) {
+      return;
+    }
+
+    this.offers.loadCatalogPromotions().subscribe({
+      next: () => {
+        this.variantOffers = offersByVariant(this.offers.catalogPromotions());
+        this.cdr.markForCheck();
+      },
+      error: () => undefined
+    });
+  }
+
+  offerOf(variant: ProductVariant): VariantOffer | null {
+    return this.variantOffers.get(variant.id) ?? null;
   }
 
   private loadInactiveProduct(id: string): void {
@@ -216,6 +319,7 @@ export class ProductDetail implements OnInit {
     this.quantity = 1;
     this.selectedVariantId = null;
     this.cartError = '';
+    this.requestQuote();
   }
 
   private loadVariants(productId: string): void {
@@ -281,6 +385,7 @@ export class ProductDetail implements OnInit {
     if (!exists) {
       this.selectedVariantId = null;
       this.quantity = 1;
+      this.requestQuote();
     }
   }
 
@@ -353,32 +458,43 @@ export class ProductDetail implements OnInit {
     return this.selectedVariant?.stock ?? 0;
   }
 
-  get isWholesaleApplied(): boolean {
-    const variant = this.selectedVariant;
-
-    if (!variant || variant.wholesalePrice == null || variant.wholesaleMinQty == null) {
-      return false;
-    }
-
-    return this.validQuantity >= variant.wholesaleMinQty;
+  /** Beneficio de la línea cotizada: «Promoción 2x1», «Descuento aplicado» o «Precio mayorista» (sin nombres internos). */
+  get quoteDiscountLabel(): string | null {
+    return this.quote ? discountLabel(this.quote) : null;
   }
 
-  get unitPrice(): number {
+  /**
+   * Pide al backend la cotización de la variante y cantidad actuales (misma vista previa pública que usa el carrito de
+   * invitado, calculada por el motor de precios de siempre). Una consulta por vez; si la cantidad no es válida no hay
+   * cotización. Si falla, no se muestra ningún total inventado.
+   */
+  private requestQuote(): void {
+    this.quoteSubscription?.unsubscribe();
+
     const variant = this.selectedVariant;
 
-    if (!variant) {
-      return 0;
+    if (!variant || this.quantityError || this.quantity === null) {
+      this.quote = null;
+      this.quoteState = 'idle';
+      return;
     }
 
-    if (this.isWholesaleApplied) {
-      return Number(variant.wholesalePrice);
-    }
+    this.quoteState = 'loading';
 
-    return Number(variant.price);
-  }
-
-  get subtotal(): number {
-    return this.unitPrice * this.validQuantity;
+    this.quoteSubscription = this.cartService
+      .previewGuest([{ productVariantId: variant.id, quantity: Number(this.quantity) }])
+      .subscribe({
+        next: cart => {
+          this.quote = cart.cartItems.find(item => item.productVariantId === variant.id) ?? null;
+          this.quoteState = this.quote ? 'idle' : 'error';
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.quote = null;
+          this.quoteState = 'error';
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   /** Mensaje de validación de la cantidad ingresada, o vacío si es válida. */
@@ -388,11 +504,6 @@ export class ProductDetail implements OnInit {
     }
 
     return validateItemQuantity(this.quantity, this.selectedStock);
-  }
-
-  /** Cantidad ingresada si es válida; 0 mientras no lo sea. */
-  private get validQuantity(): number {
-    return this.quantityError || this.quantity === null ? 0 : Number(this.quantity);
   }
 
   get canAddToCart(): boolean {
@@ -415,6 +526,7 @@ export class ProductDetail implements OnInit {
     this.selectedVariantId = variant.id;
     this.quantity = 1;
     this.cartError = '';
+    this.requestQuote();
     this.cdr.markForCheck();
   }
 
@@ -422,6 +534,7 @@ export class ProductDetail implements OnInit {
     // El valor ingresado no se modifica: si es inválido se muestra el motivo
     // (quantityError) y no se permite agregar.
     this.cartError = '';
+    this.requestQuote();
     this.cdr.markForCheck();
   }
 
@@ -494,7 +607,7 @@ export class ProductDetail implements OnInit {
   // ---------------------------------------------------------------------------
 
   goBack(): void {
-    this.router.navigate([this.backRoute]);
+    void this.router.navigateByUrl(this.backRoute);
   }
 
   editProduct(): void {

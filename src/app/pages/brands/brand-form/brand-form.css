@@ -50,7 +50,6 @@ h1 {
     color: var(--wine-text);
     font: inherit;
     font-size: 14px;
-    outline: none;
     transition: border-color .2s ease, box-shadow .2s ease, background-color .3s ease
 }
 
@@ -89,7 +88,7 @@ h1 {
     padding: 11px 19px;
     border: 1px solid var(--wine-primary);
     border-radius: 9px;
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
     font-family: inherit;
     font-size: 14px;
@@ -100,7 +99,7 @@ h1 {
 }
 
 #acciones button:hover:not(:disabled) {
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     transform: translateY(-2px)
 }
 
@@ -116,7 +115,7 @@ h1 {
 }
 
 #acciones button:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px
 }
 

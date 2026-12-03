@@ -76,7 +76,6 @@ form select {
     border-radius: 9px;
     font-family: inherit;
     font-size: 14px;
-    outline: none;
     transition:
         border-color 0.2s ease,
         box-shadow 0.2s ease,
@@ -162,17 +161,17 @@ form input.ng-invalid.ng-touched:focus {
 }
 
 #acciones-formulario button[type="submit"] {
-    background: var(--wine-primary, #632b50);
+    background: var(--wine-primary-fill, #632b50);
     color: #ffffff;
 }
 
 #acciones-formulario button[type="submit"]:hover:not(:disabled) {
-    background: var(--wine-primary-hover, #4c203e);
+    background: var(--wine-primary-fill-hover, #4c203e);
     transform: translateY(-2px);
 }
 
 #acciones-formulario button:focus-visible {
-    outline: 3px solid var(--wine-accent, #c6a16b);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 
@@ -208,7 +207,7 @@ form input.ng-invalid.ng-touched:focus {
 }
 
 :host-context(html.dark) #acciones-formulario button[type="submit"] {
-    background: var(--wine-primary, #95637e);
+    background: var(--wine-primary-fill, #95637e);
 }
 
 /* Animación de entrada */

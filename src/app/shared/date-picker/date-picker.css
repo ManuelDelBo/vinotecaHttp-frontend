@@ -40,7 +40,6 @@ button:disabled {
 
 .dp-trigger:focus-visible,
 .dp-trigger[aria-expanded='true'] {
-    outline: none;
     border-color: var(--wine-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
 }
@@ -212,7 +211,7 @@ button:disabled {
 }
 
 .dp-selected {
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     border-color: var(--wine-primary);
     color: #fff;
     font-weight: 700;
@@ -248,7 +247,7 @@ button:disabled {
 }
 
 .dp-choice.dp-selected {
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     border-color: var(--wine-primary);
     color: #fff;
 }
@@ -296,7 +295,7 @@ button:disabled {
 .dp-nav:focus-visible,
 .dp-title-btn:focus-visible,
 .dp-close:focus-visible {
-    outline: 2px solid var(--wine-accent);
+    outline: 2px solid var(--wine-focus);
     outline-offset: 2px;
 }
 

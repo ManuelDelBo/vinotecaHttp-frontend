@@ -39,12 +39,21 @@ describe('Servicios de la etapa 5', () => {
     expect(answer).toContain('Si el email está registrado');
   });
 
-  it('resets the password with the token', () => {
-    TestBed.inject(AuthService).resetPassword('tok', 'clave-segura-1').subscribe();
+  it('resets the password with the token and gets the session token of the account (without starting the session)', () => {
+    // El backend responde con un AuthResponse (el token de sesión de la cuenta), no con un cuerpo vacío.
+    const sessionToken = `header.${btoa(JSON.stringify({ sub: 'ana@test.com', exp: Math.floor(Date.now() / 1000) + 3600, roles: ['ROLE_CUSTOMER'] }))}.signature`;
+    const auth = TestBed.inject(AuthService);
+    let response: { token: string } | undefined;
+
+    auth.resetPassword('tok', 'clave-segura-1').subscribe(value => (response = value));
 
     const request = http.expectOne(`${API_URL}/api/auth/reset-password`);
     expect(request.request.body).toEqual({ token: 'tok', newPassword: 'clave-segura-1' });
-    request.flush(null, { status: 204, statusText: 'No Content' });
+    request.flush({ token: sessionToken });
+
+    expect(response?.token).toBe(sessionToken);
+    // La sesión la inicia la pantalla al presionar «Continuar» (beginSession), no el servicio.
+    expect(auth.isLoggedIn()).toBe(false);
   });
 
   it('changes the password of the signed-in user', () => {

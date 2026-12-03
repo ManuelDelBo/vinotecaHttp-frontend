@@ -1,0 +1,5 @@
+@let p = product();
+
+<app-product-card [productId]="p.productId" [name]="p.name" [imageUrl]="p.imageUrl" [badge]="p.badge" idPrefix="offer-product-">
+    <app-offer-pricing [product]="p" />
+</app-product-card>

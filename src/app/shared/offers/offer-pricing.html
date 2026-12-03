@@ -1,0 +1,41 @@
+@let p = product();
+
+@if (p.variants.length === 1) {
+@let v = p.variants[0];
+
+<p class="attribute">{{ v.attribute }}</p>
+
+<p class="prices">
+    @if (v.hasSaving) {
+    @if (v.quantity > 1) {
+    <span class="quantity">Llevando {{ v.quantity }}</span>
+    }
+    <del class="before"><span class="sr-only">Precio anterior: </span>{{ price(v.originalTotal) }}</del>
+    <strong class="now"><span class="sr-only">Precio en oferta: </span>{{ price(v.finalTotal) }}</strong>
+    } @else {
+    <strong class="now"><span class="sr-only">Precio: </span>{{ price(v.price) }}</strong>
+    }
+</p>
+} @else {
+<ul class="presentations" [attr.aria-label]="'Presentaciones en oferta de ' + p.name">
+    @for (v of p.variants; track v.variantId) {
+    <li>
+        <span class="attribute">{{ v.attribute }}</span>
+        @if (v.badge !== p.badge) {
+        <span class="mini-badge">{{ v.badge }}</span>
+        }
+        <span class="prices">
+            @if (v.hasSaving) {
+            @if (v.quantity > 1) {
+            <span class="quantity">Llevando {{ v.quantity }}</span>
+            }
+            <del class="before"><span class="sr-only">Precio anterior: </span>{{ price(v.originalTotal) }}</del>
+            <strong class="now"><span class="sr-only">Precio en oferta: </span>{{ price(v.finalTotal) }}</strong>
+            } @else {
+            <strong class="now"><span class="sr-only">Precio: </span>{{ price(v.price) }}</strong>
+            }
+        </span>
+    </li>
+    }
+</ul>
+}

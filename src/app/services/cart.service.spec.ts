@@ -216,4 +216,41 @@ describe('CartService', () => {
             expect(service.cart()).toBeNull();
         });
     });
+    it('maps the price breakdown of each line and of the cart (what the backend calculated, nothing recalculated)', () => {
+        let result: Cart | undefined;
+        service.getCart().subscribe(cart => result = cart);
+
+        http.expectOne(url).flush({
+            ...backendCart,
+            totalAmount: 20000,
+            itemsOriginalTotal: 30000,
+            promotionsDiscountTotal: 10000,
+            cartItems: [{
+                externalId: 'item-1', productVariantExternalId: 'variant-1', productName: 'Malbec', variantAttribute: '750 ml',
+                quantity: 3, unitPrice: 6666.67, available: true, availability: 'AVAILABLE', availableStock: 8,
+                originalUnitPrice: 10000, originalTotal: 30000, discountAmount: 10000, lineTotal: 20000,
+                priceSource: 'PROMOTION', promotionName: 'Fin de semana', promotionDetail: '2x1'
+            }]
+        });
+
+        expect(result?.itemsOriginalTotal).toBe(30000);
+        expect(result?.promotionsDiscountTotal).toBe(10000);
+        expect(result?.cartItems[0]).toMatchObject({
+            originalUnitPrice: 10000, originalTotal: 30000, discountAmount: 10000, lineTotal: 20000,
+            priceSource: 'PROMOTION', promotionName: 'Fin de semana', promotionDetail: '2x1'
+        });
+    });
+
+    it('an item without breakdown (older response) maps the breakdown as null', () => {
+        let result: Cart | undefined;
+        service.getCart().subscribe(cart => result = cart);
+
+        http.expectOne(url).flush(backendCart);
+
+        expect(result?.itemsOriginalTotal).toBeNull();
+        expect(result?.cartItems[0].originalUnitPrice).toBeNull();
+        expect(result?.cartItems[0].lineTotal).toBeNull();
+        expect(result?.cartItems[0].priceSource).toBeNull();
+    });
+
 });

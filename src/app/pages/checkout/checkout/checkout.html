@@ -10,21 +10,21 @@
         <a class="btn-secondary" routerLink="/cart">Volver al carrito</a>
     </div>
 
-    <div class="message error" *ngIf="errorMessage">
+    <div class="message error" role="alert" *ngIf="errorMessage">
         {{ errorMessage }}
         <a class="pending-link" routerLink="/cart" *ngIf="pendingLimitReached">Ver mis órdenes pendientes</a>
     </div>
 
-    <div class="loading" *ngIf="loading">Cargando tu pedido...</div>
+    <div class="loading" role="status" *ngIf="loading">Cargando tu pedido...</div>
 
     <ng-container *ngIf="!loading">
         <div class="empty-state" *ngIf="!cart || cart.cartItems.length === 0">
-            <h3>No hay productos para confirmar</h3>
+            <h2>No hay productos para confirmar</h2>
             <p>Agregá productos al carrito antes de finalizar la compra.</p>
             <a class="btn-primary" routerLink="/products">Ver catálogo</a>
         </div>
 
-        <form class="checkout-content" *ngIf="cart && cart.cartItems.length > 0" [formGroup]="form"
+        <form class="checkout-content" *ngIf="cart && cart.cartItems.length > 0" [formGroup]="form" [attr.aria-busy]="submitting"
             (ngSubmit)="confirm()">
 
             <div class="checkout-main">
@@ -67,7 +67,7 @@
                 <section class="card" *ngIf="isDelivery">
                     <h2>Dirección de entrega</h2>
 
-                    <div class="loading-inline" *ngIf="loadingAddresses">Cargando direcciones...</div>
+                    <div class="loading-inline" role="status" *ngIf="loadingAddresses">Cargando direcciones...</div>
 
                     <div class="empty-address" *ngIf="!loadingAddresses && addresses.length === 0">
                         <p>No tenés direcciones guardadas. Agregá una para recibir el pedido a domicilio.</p>
@@ -94,7 +94,7 @@
                         + Agregar nuevo domicilio
                     </button>
 
-                    <p class="field-error" *ngIf="showAddressError">Seleccioná una dirección de entrega.</p>
+                    <p class="field-error" role="alert" *ngIf="showAddressError">Seleccioná una dirección de entrega.</p>
                 </section>
 
                 <section class="card">
@@ -107,9 +107,11 @@
                                 <strong>{{ item.productName }}</strong>
                                 <span>{{ item.variantAttribute }}</span>
                                 <span class="unavailable-tag" *ngIf="!item.available">No disponible</span>
+                                <app-promo-note *ngIf="item.available" [source]="item.priceSource" [name]="item.promotionName"
+                                    [detail]="item.promotionDetail" [discountAmount]="item.discountAmount" />
                             </div>
-                            <div class="summary-qty">{{ item.quantity }} × $ {{ item.unitPrice | number:'1.2-2' }}</div>
-                            <div class="summary-subtotal" *ngIf="item.available">$ {{ lineTotal(item) | number:'1.2-2' }}</div>
+                            <div class="summary-qty">{{ item.quantity }} × {{ listPrice(item) | money }}</div>
+                            <div class="summary-subtotal" *ngIf="item.available">{{ lineTotal(item) | money }}</div>
                             <div class="summary-subtotal" *ngIf="!item.available">No se cobra</div>
                         </div>
                     </div>
@@ -126,16 +128,21 @@
                 </div>
 
                 <div class="summary-row">
-                    <span>Subtotal</span>
-                    <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
+                    <span>{{ hasDiscounts ? 'Subtotal sin descuentos' : 'Subtotal' }}</span>
+                    <strong>{{ (hasDiscounts ? cart.itemsOriginalTotal : cart.totalAmount) | money }}</strong>
+                </div>
+
+                <div class="summary-row discounts" *ngIf="hasDiscounts" data-testid="checkout-discounts">
+                    <span>Descuentos</span>
+                    <strong>−{{ cart.promotionsDiscountTotal | money }}</strong>
                 </div>
 
                 <div class="summary-row total">
                     <span>Total</span>
-                    <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
+                    <strong>{{ cart.totalAmount | money }}</strong>
                 </div>
 
-                <p class="summary-note">El precio final lo calcula el backend al confirmar la compra.</p>
+                <p class="summary-note">Confirmás este total. Si los precios cambian antes de confirmar, te avisamos y no se crea el pedido.</p>
 
                 <button type="submit" class="btn-primary btn-confirm" [disabled]="submitting || !canConfirm">
                     {{ submitting ? 'Confirmando...' : 'Confirmar pedido' }}

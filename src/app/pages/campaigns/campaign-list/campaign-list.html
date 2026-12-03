@@ -1,0 +1,100 @@
+<div class="page">
+
+    <div class="page-head">
+        <div>
+            <h1>Campañas</h1>
+            <p>Agrupá promociones bajo una página propia, con su vigencia y su portada.</p>
+        </div>
+
+        @if (canCreate()) {
+        <a class="btn" routerLink="/management/campaigns/new">Nueva campaña</a>
+        }
+    </div>
+
+    <div class="filters" role="group" aria-label="Filtrar campañas">
+        @for (option of filters; track option.value) {
+        <button type="button" class="chip" [attr.aria-pressed]="filter() === option.value" [disabled]="loading()"
+            (click)="setFilter(option.value)">
+            {{ option.label }}
+        </button>
+        }
+    </div>
+
+    @if (error()) {
+    <div class="alert alert-error" role="alert">
+        {{ error() }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="load()">Reintentar</button>
+    </div>
+    }
+
+    @if (loading() && !result()) {
+    <p class="loading" role="status">Cargando campañas...</p>
+    }
+
+    @if (result(); as page) {
+
+    @if (page.items.length === 0) {
+    <p class="empty">
+        @if (filter() === 'all') {
+        Todavía no hay campañas.
+        } @else {
+        No hay campañas {{ filter() === 'published' ? 'publicadas' : 'sin publicar' }}.
+        }
+    </p>
+    } @else {
+
+    <div class="cards" [attr.aria-busy]="loading()">
+        @for (campaign of page.items; track campaign.id) {
+        <article class="card">
+
+            @if (campaign.coverImageUrl) {
+            <img class="cover" [src]="campaign.coverImageUrl" alt="" loading="lazy" />
+            } @else {
+            <div class="cover cover-empty" aria-hidden="true">Sin portada</div>
+            }
+
+            <div class="card-body">
+                <div class="card-top">
+                    <app-status-badge [kind]="campaign.status" [label]="statusLabels[campaign.status]" />
+                </div>
+
+                <h2>{{ campaign.name }}</h2>
+                <p class="slug">/campaigns/{{ campaign.slug }}</p>
+
+                <dl class="facts">
+                    <div>
+                        <dt>Vigencia</dt>
+                        <dd>{{ format(campaign.startAt) }} → {{ format(campaign.endAt) }}</dd>
+                    </div>
+                    <div>
+                        <dt>Promociones</dt>
+                        <dd>{{ campaign.promotionCount }}</dd>
+                    </div>
+                </dl>
+
+                <div class="row actions-row">
+                    @if (canRead()) {
+                    <a class="btn btn-small" [routerLink]="['/management/campaigns', campaign.id]">Ver detalle</a>
+                    }
+                    @if (canUpdate()) {
+                    <a class="btn btn-secondary btn-small" [routerLink]="['/management/campaigns', campaign.id, 'edit']">Editar</a>
+                    }
+                    @if (canToggle(campaign)) {
+                    <button type="button" class="btn btn-small" [class.btn-danger]="campaign.active"
+                        [class.btn-secondary]="!campaign.active" [disabled]="toggling() !== null" (click)="toggle(campaign)">
+                        {{ toggling() === campaign.id ? 'Guardando...' : campaign.active ? 'Despublicar' : 'Publicar' }}
+                    </button>
+                    }
+                </div>
+            </div>
+        </article>
+        }
+    </div>
+
+    <app-paginator [page]="page.page" [size]="page.size" [totalElements]="page.totalElements"
+        [totalPages]="page.totalPages" label="campañas" [busy]="loading()" (pageChange)="goToPage($event)"
+        (sizeChange)="changeSize($event)" />
+    }
+    }
+
+</div>

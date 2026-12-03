@@ -1,0 +1,418 @@
+/* Panel de filtros (Productos / Ofertas). Claro / Oscuro (variables --wine-*).
+   Escritorio: columna sticky. Celular (<= 900 px): botón «Filtrar» + panel lateral. */
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+.panel:focus-visible {
+  outline: 3px solid var(--wine-focus);
+  outline-offset: 2px;
+}
+
+.panel:focus-visible {
+  outline: none;
+}
+
+/* ==========================================
+   PANEL (escritorio)
+   ========================================== */
+
+.filter-toggle,
+.backdrop,
+.panel-close,
+.panel-actions {
+  display: none;
+}
+
+.panel {
+  position: sticky;
+  top: 100px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 124px);
+  box-sizing: border-box;
+  background: var(--wine-surface);
+  border: 1px solid var(--wine-border);
+  border-radius: 16px;
+  box-shadow: var(--wine-shadow);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--wine-border);
+}
+
+.panel-head h2 {
+  margin: 0;
+  margin-right: auto;
+  color: var(--wine-text);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.link-clear {
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--wine-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-clear:hover {
+  color: var(--wine-primary-hover);
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 20px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================
+   SECCIONES
+   ========================================== */
+
+.group {
+  padding: 6px 0;
+}
+
+.group + .group {
+  border-top: 1px solid var(--wine-border);
+}
+
+.group h3 {
+  margin: 0;
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 0;
+  background: none;
+  border: none;
+  color: var(--wine-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.group-toggle > span:first-child {
+  flex: 1;
+}
+
+.group-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  box-sizing: border-box;
+  background: var(--wine-primary-fill);
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.chevron {
+  width: 18px;
+  height: 18px;
+  color: var(--wine-muted);
+  transition: transform 0.2s ease;
+}
+
+.group-toggle[aria-expanded='false'] .chevron {
+  transform: rotate(-90deg);
+}
+
+/* Casillas */
+
+.options {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: var(--wine-text);
+  font-size: 14px;
+  line-height: 1.3;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.option:hover {
+  background: var(--wine-surface-alt);
+}
+
+.option input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--wine-primary);
+  cursor: pointer;
+}
+
+.group-empty {
+  margin: 0 0 10px;
+  color: var(--wine-muted);
+  font-size: 13px;
+}
+
+/* Rango de precios */
+
+.price-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.price-fields label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: var(--wine-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.price-fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  background: var(--wine-surface-alt);
+  border: 1px solid var(--wine-border);
+  border-radius: 10px;
+  color: var(--wine-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.price-fields input::placeholder {
+  color: var(--wine-muted);
+}
+
+.price-fields input.invalid {
+  border-color: #c0392b;
+}
+
+.price-dash {
+  padding-bottom: 10px;
+  color: var(--wine-muted);
+}
+
+.price-error {
+  margin: 0 0 10px;
+  color: #c0392b;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+:host-context(html.dark) .price-error,
+:host-context(html.dark) .price-fields input.invalid {
+  color: #ff8a7a;
+  border-color: #ff8a7a;
+}
+
+/* ==========================================
+   CELULAR: BOTÓN «FILTRAR» + PANEL LATERAL
+   ========================================== */
+
+@media (max-width: 900px) {
+  .filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    background: var(--wine-surface);
+    border: 1px solid var(--wine-border);
+    border-radius: 999px;
+    color: var(--wine-text);
+    font-size: 14px;
+    font-weight: 600;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .filter-toggle:hover {
+    border-color: var(--wine-primary);
+    color: var(--wine-primary);
+  }
+
+  .filter-toggle svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .filter-count {
+    min-width: 20px;
+    padding: 1px 6px;
+    box-sizing: border-box;
+    background: var(--wine-primary-fill);
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 290;
+    display: block;
+    background: rgba(20, 12, 18, 0.55);
+    animation: fade-in 0.2s ease both;
+  }
+
+  /* Cerrado queda fuera de pantalla y fuera del orden de tabulación (visibility). */
+  .panel {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 300;
+    width: min(88vw, 380px);
+    max-height: none;
+    border-radius: 0 16px 16px 0;
+    visibility: hidden;
+    transform: translateX(-105%);
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+  }
+
+  .panel.open {
+    visibility: visible;
+    transform: translateX(0);
+    transition: transform 0.25s ease;
+  }
+
+  .panel-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    background: transparent;
+    border: 1px solid var(--wine-border);
+    border-radius: 50%;
+    color: var(--wine-muted);
+  }
+
+  .panel-close:hover {
+    border-color: var(--wine-accent);
+    color: var(--wine-primary);
+  }
+
+  .panel-close svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .panel-actions {
+    display: flex;
+    gap: 10px;
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--wine-border);
+    background: var(--wine-surface);
+  }
+
+  .panel-actions button {
+    flex: 1;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .btn-clear {
+    background: var(--wine-surface-alt);
+    border: 1px solid var(--wine-border);
+    color: var(--wine-text);
+  }
+
+  .btn-apply {
+    background: var(--wine-primary-fill);
+    border: 1px solid var(--wine-primary);
+    color: #ffffff;
+  }
+
+  .btn-apply:hover {
+    background: var(--wine-primary-fill-hover);
+  }
+
+  /* 16 px evita el zoom automático de iOS al enfocar un campo. */
+  .price-fields input {
+    font-size: 16px;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel.open,
+  .chevron,
+  .filter-toggle {
+    transition: none;
+  }
+
+  .backdrop {
+    animation: none;
+  }
+}

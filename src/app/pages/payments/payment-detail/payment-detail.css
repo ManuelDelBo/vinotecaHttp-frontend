@@ -78,13 +78,13 @@
 }
 
 .btn-primary {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #fff;
   border: 1px solid transparent;
 }
 
 .btn-primary:hover {
-  background: var(--wine-primary-hover);
+  background: var(--wine-primary-fill-hover);
 }
 
 .btn-secondary {

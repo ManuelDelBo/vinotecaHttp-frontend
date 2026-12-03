@@ -8,6 +8,7 @@ import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
 import { User } from '../../models/user';
 import { Profile } from './profile';
+import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions, refresh } from '../../testing/live-regions';
 
 const customer: User = {
   id: 'user-1',
@@ -406,4 +407,48 @@ describe('Profile (CUSTOMER self edition)', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/forgot-password']);
     expect(authService.logout).not.toHaveBeenCalled();
   });
+
+  describe('accessible notices', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+
+    it('announces the errors as alerts and the confirmations as polite statuses, without repeating', async () => {
+      await configure(customer);
+
+      component.profileSuccess.set('Perfil actualizado.');
+      component.passwordSuccess.set('Contraseña actualizada.');
+      component.addressSuccess.set('Dirección guardada.');
+      component.addressError.set('No se pudo guardar la dirección.');
+      refresh(fixture);
+
+      root().querySelectorAll('.alert-success').forEach(note => expect(note.getAttribute('role')).toBe('status'));
+      root().querySelectorAll('.alert-error').forEach(note => expect(note.getAttribute('role')).toBe('alert'));
+      expect(root().querySelectorAll('.alert-error').length).toBeGreaterThan(0);
+      expect(nestedLiveRegions(root())).toHaveLength(0);
+      expect(hasDuplicates(liveTexts(root()))).toBe(false);
+    });
+
+    it('identifies the loading of the data and of the addresses as polite statuses', async () => {
+      await configure(customer);
+
+      component.loadingAddresses.set(true);
+      refresh(fixture);
+      expect(root().querySelector('.state')?.getAttribute('role')).toBe('status');
+
+      component.loadingProfile.set(true);
+      refresh(fixture);
+      expect(root().querySelector('.state')?.getAttribute('role')).toBe('status');
+      expect(root().querySelector('.state')?.textContent).toContain('Cargando tus datos');
+    });
+
+    it('announces the error of a failed load as an alert, with its retry button', async () => {
+      await configure(customer);
+
+      component.profileError.set('No pudimos cargar tus datos.');
+      refresh(fixture);
+
+      expect(root().querySelector('.alert-error')?.getAttribute('role')).toBe('alert');
+      expect(root().querySelector('button.btn-primary')?.textContent).toContain('Reintentar');
+    });
+  });
+
 });

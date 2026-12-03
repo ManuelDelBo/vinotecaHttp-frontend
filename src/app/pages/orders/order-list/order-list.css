@@ -89,7 +89,7 @@
 }
 
 .btn-clear:hover {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
 }
 
@@ -121,7 +121,7 @@
   color: var(--wine-muted);
 }
 
-.empty-state h3 {
+.empty-state h2 {
   margin: 0 0 10px;
   color: var(--wine-text);
   font-family: Georgia, 'Times New Roman', serif;
@@ -152,13 +152,13 @@
 }
 
 .btn-primary {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #fff;
   border: 1px solid transparent;
 }
 
 .btn-primary:hover {
-  background: var(--wine-primary-hover);
+  background: var(--wine-primary-fill-hover);
 }
 
 .btn-secondary {
@@ -269,7 +269,7 @@
 }
 
 .btn-detail:hover {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
   border-color: var(--wine-primary);
 }

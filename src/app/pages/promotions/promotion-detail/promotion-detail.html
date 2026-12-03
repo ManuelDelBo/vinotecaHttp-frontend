@@ -1,0 +1,106 @@
+<div class="page">
+
+    <a class="back-link" routerLink="/management/promotions">← Volver a promociones</a>
+
+    @if (loading() && !promotion()) {
+    <p class="loading" role="status">Cargando promoción...</p>
+    } @else if (error()) {
+    <div class="alert alert-error" role="alert">
+        {{ error() }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="load()">Reintentar</button>
+    </div>
+    } @else if (promotion(); as p) {
+
+    <div class="page-head">
+        <div>
+            <h1>{{ p.name }}</h1>
+            <p class="status-line">
+                @if (effective(); as state) {
+                <app-status-badge [kind]="state.code" [label]="state.label" />
+                }
+                <span class="type">{{ typeLabels[p.type] }} · {{ p.detail }}</span>
+            </p>
+        </div>
+
+        <div class="row">
+            @if (canUpdate()) {
+            <a class="btn btn-secondary" [routerLink]="['/management/promotions', p.id, 'edit']">Editar</a>
+            }
+            @if (canToggle()) {
+            <button type="button" class="btn" [class.btn-danger]="p.active" [disabled]="toggling()" (click)="toggle()">
+                {{ toggling() ? 'Guardando...' : p.active ? 'Desactivar' : 'Activar' }}
+            </button>
+            }
+        </div>
+    </div>
+
+    @if (effective(); as state) {
+    @if (state.reason) {
+    <p class="alert alert-warn">No se está aplicando: {{ state.reason }}</p>
+    } @else if (state.code === 'UNKNOWN') {
+    <p class="alert alert-info">
+        Está activa y vigente, pero no se pudo comprobar si su campaña «{{ p.campaignName }}» la deja aplicarse.
+    </p>
+    } @else if (state.code === 'SCHEDULED') {
+    <p class="alert alert-info">La promoción está activa y empieza el {{ format(p.startAt) }}.</p>
+    } @else if (state.code === 'EXPIRED') {
+    <p class="alert alert-warn">La promoción ya terminó. Para volver a usarla, cambiá su vigencia.</p>
+    }
+    }
+
+    @if (!p.active) {
+    @if (!hasScopes(p)) {
+    <p class="alert alert-info">Para activarla necesita al menos una variante, un producto, una categoría o una marca.</p>
+    } @else if (variantsWithoutPrice() > 0) {
+    <p class="alert alert-info">
+        Para activarla, todas sus variantes necesitan su precio promocional (faltan {{ variantsWithoutPrice() }}).
+    </p>
+    }
+    }
+
+    <div class="section">
+        <h2>Datos</h2>
+
+        <dl class="facts">
+            <div>
+                <dt>Condición</dt>
+                <dd>{{ conditions(p) }}</dd>
+            </div>
+            <div>
+                <dt>Vigencia (hora de Argentina)</dt>
+                <dd>{{ format(p.startAt) }} → {{ format(p.endAt) }}</dd>
+            </div>
+            <div>
+                <dt>Activación</dt>
+                <dd>{{ p.active ? 'Activa' : 'Inactiva' }}</dd>
+            </div>
+            <div>
+                <dt>Campaña</dt>
+                <dd>
+                    @if (p.campaignId && p.campaignName) {
+                    @if (canReadCampaign()) {
+                    <a class="link" [routerLink]="['/management/campaigns', p.campaignId]">{{ p.campaignName }}</a>
+                    } @else {
+                    {{ p.campaignName }}
+                    }
+                    } @else {
+                    Independiente (no pertenece a ninguna campaña)
+                    }
+                </dd>
+            </div>
+            <div>
+                <dt>Creada</dt>
+                <dd>{{ format(p.createdAt) }}</dd>
+            </div>
+            <div>
+                <dt>Última modificación</dt>
+                <dd>{{ format(p.updatedAt) }}</dd>
+            </div>
+        </dl>
+    </div>
+
+    <app-promotion-scopes [promotion]="p" (changed)="onScopesChanged($event)" />
+
+    }
+
+</div>

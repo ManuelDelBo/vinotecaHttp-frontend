@@ -85,7 +85,7 @@
   box-shadow: var(--wine-shadow, 0 5px 20px rgba(0, 0, 0, .05));
 }
 
-.empty-state h3 {
+.empty-state h2 {
   margin: 0 0 12px;
   color: var(--wine-text, #344b38);
   font-family: Georgia, 'Times New Roman', serif;
@@ -125,13 +125,13 @@
 }
 
 .btn-primary {
-  background: var(--wine-primary, #718568);
+  background: var(--wine-primary-fill, #718568);
   color: #fff;
   border: 1px solid var(--wine-primary, #718568);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--wine-primary-hover, #5d7155);
+  background: var(--wine-primary-fill-hover, #5d7155);
   border-color: var(--wine-primary-hover, #5d7155);
   transform: translateY(-2px);
   box-shadow: 0 8px 22px rgba(103, 52, 81, .2);
@@ -161,7 +161,7 @@
 .btn-remove:focus-visible,
 .qty-control button:focus-visible,
 .qty-control input:focus-visible {
-  outline: 3px solid var(--wine-accent, #a98b9e);
+  outline: 3px solid var(--wine-focus);
   outline-offset: 3px;
 }
 
@@ -320,7 +320,7 @@
 }
 
 .qty-control button:hover:not(:disabled) {
-  background: var(--wine-primary, #718568);
+  background: var(--wine-primary-fill, #718568);
   border-color: var(--wine-primary, #718568);
   color: #fff;
 }
@@ -678,4 +678,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* Descuentos de promociones (el importe lo calcula el backend). */
+.summary-row.discounts strong {
+  color: var(--wine-primary, #6b2d4a);
+}
+
+/* DESCUENTO DE LA LÍNEA (debajo del precio de lista) */
+
+.line-discount {
+  margin: 0;
+  color: var(--wine-primary, #718568);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.item-price .line-discount strong {
+  color: inherit;
+  font-size: 12px;
 }

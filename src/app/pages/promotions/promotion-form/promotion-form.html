@@ -1,0 +1,219 @@
+<div class="page page-narrow">
+
+    <a class="back-link" routerLink="/management/promotions">← Volver a promociones</a>
+
+    <div class="page-head">
+        <div>
+            <h1>{{ editMode() ? 'Editar promoción' : 'Nueva promoción' }}</h1>
+            <p>
+                {{ editMode()
+                ? 'Modificá los datos de la promoción. Sus variantes y alcances no se cambian desde acá.'
+                : 'Completá los datos. La promoción se crea desactivada: la activás desde su detalle cuando esté lista.' }}
+            </p>
+        </div>
+    </div>
+
+    @if (invalidCampaignParam()) {
+    <p class="alert alert-warn" role="status">
+        La campaña indicada en el enlace no es válida, así que no se precargó. Podés elegir una en el formulario.
+    </p>
+    }
+
+    @if (loading()) {
+    <p class="loading" role="status">{{ editMode() ? 'Cargando promoción...' : 'Cargando campaña...' }}</p>
+    } @else if (loadError()) {
+    <div class="alert alert-error" role="alert">
+        {{ loadError() }}
+        <button type="button" class="btn btn-secondary btn-small"
+            (click)="editMode() ? load(id()!) : loadLockedCampaign()">Reintentar</button>
+    </div>
+    } @else {
+
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+
+        <div class="section">
+            <h2>Datos</h2>
+
+            <div class="field">
+                <label for="promotion-name">Nombre</label>
+                <input id="promotion-name" type="text" formControlName="name" [class.invalid]="show('name') && form.controls.name.invalid"
+                    [attr.maxlength]="nameMax" autocomplete="off" placeholder="Por ejemplo: 2x1 de fin de semana"
+                    [attr.aria-invalid]="show('name') && form.controls.name.invalid" aria-describedby="promotion-name-error" />
+                @if (show('name') && form.controls.name.invalid) {
+                <span id="promotion-name-error" class="field-error" role="alert">El nombre es obligatorio.</span>
+                }
+            </div>
+
+            <div class="field">
+                <label for="promotion-type">Tipo de promoción</label>
+                <select id="promotion-type" formControlName="type" [class.invalid]="show('type') && form.controls.type.invalid"
+                    [attr.aria-invalid]="show('type') && form.controls.type.invalid" aria-describedby="promotion-type-hint promotion-type-error">
+                    <option value="" disabled>Elegí un tipo</option>
+                    @for (type of types; track type) {
+                    <option [value]="type">{{ typeLabels[type] }}</option>
+                    }
+                </select>
+                @if (show('type') && form.controls.type.invalid) {
+                <span id="promotion-type-error" class="field-error" role="alert">Elegí el tipo de promoción.</span>
+                }
+                @if (currentType(); as type) {
+                <span id="promotion-type-hint" class="field-hint">{{ typeHints[type] }}</span>
+                }
+            </div>
+
+            @if (impact(); as impact) {
+            @if (impact.blocked) {
+            <p class="alert alert-error" role="alert">{{ impact.blocked }}</p>
+            }
+            @for (warning of impact.warnings; track warning) {
+            <p class="alert alert-warn" role="status">{{ warning }}</p>
+            }
+            }
+
+            @if (fields().discountValue) {
+            <div class="field">
+                <label for="promotion-discount">
+                    {{ currentType() === 'PERCENT_OFF' ? 'Porcentaje de descuento (%)' : 'Descuento por unidad ($)' }}
+                </label>
+                <input id="promotion-discount" type="text" inputmode="decimal" formControlName="discountValue"
+                    [class.invalid]="fieldError('discountValue')" autocomplete="off"
+                    [placeholder]="currentType() === 'PERCENT_OFF' ? 'Por ejemplo: 20' : 'Por ejemplo: 1500'"
+                    [attr.aria-invalid]="!!fieldError('discountValue')" aria-describedby="promotion-discount-error" />
+                @if (fieldError('discountValue'); as problem) {
+                <span id="promotion-discount-error" class="field-error" role="alert">{{ problem }}</span>
+                }
+                <span class="field-hint">
+                    {{ currentType() === 'PERCENT_OFF'
+                    ? 'Entre 0 y 100, hasta 2 decimales.'
+                    : 'Importe que se descuenta de cada unidad, hasta 2 decimales. Tiene que ser menor que el precio de cada variante.' }}
+                </span>
+            </div>
+            }
+
+            @if (fields().quantities) {
+            <div class="two-cols">
+                <div class="field">
+                    <label for="promotion-buy">Unidades que se llevan</label>
+                    <input id="promotion-buy" type="text" inputmode="numeric" formControlName="buyQty"
+                        [class.invalid]="fieldError('buyQty')" autocomplete="off" placeholder="Por ejemplo: 2"
+                        [attr.aria-invalid]="!!fieldError('buyQty')" aria-describedby="promotion-buy-error" />
+                    @if (fieldError('buyQty'); as problem) {
+                    <span id="promotion-buy-error" class="field-error" role="alert">{{ problem }}</span>
+                    }
+                </div>
+                <div class="field">
+                    <label for="promotion-pay">Unidades que se pagan</label>
+                    <input id="promotion-pay" type="text" inputmode="numeric" formControlName="payQty"
+                        [class.invalid]="fieldError('payQty')" autocomplete="off" placeholder="Por ejemplo: 1"
+                        [attr.aria-invalid]="!!fieldError('payQty')" aria-describedby="promotion-pay-error" />
+                    @if (fieldError('payQty'); as problem) {
+                    <span id="promotion-pay-error" class="field-error" role="alert">{{ problem }}</span>
+                    }
+                </div>
+            </div>
+            <span class="field-hint">2 y 1 es un 2x1; 3 y 2 es un 3x2. Cuenta unidades de la misma variante.</span>
+            }
+
+            @if (fields().variantPrice) {
+            <p class="alert alert-info">
+                En una promoción de precio fijo, el precio promocional se define en cada variante. Solo admite variantes
+                específicas, no productos, categorías ni marcas completos.
+            </p>
+            }
+        </div>
+
+        @if (!editMode()) {
+        <div class="section">
+            <h2>Alcances</h2>
+            <p class="section-hint">
+                A qué se aplica la promoción. Se guardan junto con ella y podés cambiarlos después desde su detalle.
+            </p>
+
+            <app-scope-draft [type]="currentType()" [discountValue]="discountNumber()" [showErrors]="submitted()"
+                [disabled]="saving()" [(variants)]="draftVariants" [(scopes)]="draftScopes" />
+
+            @if (submitted()) {
+            @for (problem of draftProblemList(); track problem) {
+            <p class="field-error" role="alert">{{ problem }}</p>
+            }
+            }
+        </div>
+        }
+
+        <div class="section">
+            <h2>Vigencia</h2>
+            <p class="section-hint">
+                Fecha y hora de Argentina. La promoción se aplica desde el inicio (inclusive) hasta el fin (exclusive).
+                @if (campaignWindow(); as window) {
+                Al pertenecer a una campaña, tiene que quedar entre {{ format(window.startAt) }} y {{ format(window.endAt) }}.
+                }
+            </p>
+
+            <div class="two-cols">
+                <div class="field">
+                    <span class="label" id="promotion-start-label">Inicio</span>
+                    <app-datetime-picker inputId="promotion-start" label="inicio" defaultTime="00:00" formControlName="startAt"
+                        [min]="campaignWindow()?.startAt ?? ''" [max]="campaignWindow()?.endAt ?? ''" [showZone]="false" />
+                </div>
+                <div class="field">
+                    <span class="label" id="promotion-end-label">Fin</span>
+                    <app-datetime-picker inputId="promotion-end" label="fin" defaultTime="23:59" formControlName="endAt"
+                        [min]="form.controls.startAt.value" [max]="campaignWindow()?.endAt ?? ''" [showZone]="false" />
+                </div>
+            </div>
+
+            @if ((submitted() || form.controls.startAt.touched || form.controls.endAt.touched) && periodError(); as problem) {
+            <span class="field-error" role="alert">{{ problem }}</span>
+            }
+        </div>
+
+        <div class="section">
+            <h2>Campaña</h2>
+
+            @if (lockedCampaign(); as locked) {
+            <p class="locked" data-testid="locked-campaign">
+                <strong>{{ locked.name }}</strong>
+            </p>
+            <p class="section-hint">
+                La promoción se crea dentro de esta campaña y no se puede cambiar desde acá. Su vigencia tiene que quedar
+                dentro de la de la campaña.
+            </p>
+            } @else {
+            <div class="field">
+                <label for="promotion-campaign">Campaña <span class="optional">(opcional)</span></label>
+                @if (canListCampaigns() || campaignOptions().length > 0) {
+                <select id="promotion-campaign" formControlName="campaignId" (change)="onCampaignChange()">
+                    <option value="">Ninguna (promoción independiente)</option>
+                    @for (campaign of campaignOptions(); track campaign.id) {
+                    <option [value]="campaign.id">{{ campaign.name }}</option>
+                    }
+                </select>
+                } @else {
+                <p class="muted">No tenés permiso para ver las campañas: la promoción quedará independiente.</p>
+                }
+                <span class="field-hint">
+                    Una promoción de campaña solo se aplica si la campaña está publicada y vigente, y su vigencia no puede salirse
+                    de la de la campaña.
+                </span>
+                @if (campaignsTruncated()) {
+                <span class="field-hint">El selector muestra las primeras campañas.</span>
+                }
+            </div>
+            }
+        </div>
+
+        @if (error()) {
+        <div class="alert alert-error" role="alert">{{ error() }}</div>
+        }
+
+        <div class="actions">
+            <button type="button" class="btn btn-secondary" (click)="cancel()" [disabled]="saving()">Cancelar</button>
+            <button type="submit" class="btn" [disabled]="saving() || !!impact().blocked || !!draftScopesBlocked()">
+                {{ saving() ? 'Guardando...' : editMode() ? 'Guardar cambios' : 'Crear promoción' }}
+            </button>
+        </div>
+
+    </form>
+    }
+
+</div>

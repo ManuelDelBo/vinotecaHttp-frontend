@@ -1,0 +1,199 @@
+/* VINOTECA UTN - ALCANCES DE PROMOCIONES (compartido por el detalle, el alta y los selectores) */
+
+/* Cada tipo de alcance tiene su color; el texto siempre acompaña (el color nunca es lo único que lo distingue). */
+.scope-tag {
+    --tag: #3f73b3;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border: 1px solid color-mix(in srgb, var(--tag) 40%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tag) 13%, transparent);
+    color: var(--wine-text);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.scope-tag[data-kind='PRODUCT'] { --tag: #38815a; }
+.scope-tag[data-kind='CATEGORY'] { --tag: #c58a12; }
+.scope-tag[data-kind='BRAND'] { --tag: #7a5aa6; }
+
+.scope-block {
+    margin: 0 0 22px;
+}
+
+.scope-block h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin: 0 0 10px;
+    color: var(--wine-text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.scope-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.scope-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--wine-border);
+    border-left: 4px solid var(--tag, #3f73b3);
+    border-radius: 10px;
+    background: var(--wine-bg);
+}
+
+.scope-item[data-kind='PRODUCT'] { --tag: #38815a; }
+.scope-item[data-kind='CATEGORY'] { --tag: #c58a12; }
+.scope-item[data-kind='BRAND'] { --tag: #7a5aa6; }
+
+.scope-item.missing {
+    border-color: #c58a12;
+    background: color-mix(in srgb, #c58a12 9%, var(--wine-bg));
+}
+
+.scope-main {
+    flex: 1 1 260px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.scope-sub {
+    display: block;
+    color: var(--wine-muted);
+    font-size: 13px;
+}
+
+.scope-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+/* Precio promocional */
+.price-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.price-edit .price-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.price-edit label {
+    color: var(--wine-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.price-edit input {
+    width: 130px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--wine-border);
+    border-radius: 8px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.price-edit input:focus-visible {
+    border-color: var(--wine-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
+}
+
+.price-edit input.invalid {
+    border-color: #b84b53;
+}
+
+.price-edit .field-error {
+    font-size: 12.5px;
+}
+
+/* Selectores */
+.scope-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+
+.scope-tab {
+    min-height: 38px;
+    padding: 7px 15px;
+    border: 1px solid var(--wine-border);
+    border-radius: 999px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font: 600 13px/1.2 inherit;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color .2s ease, background-color .2s ease;
+}
+
+.scope-tab:hover:not(:disabled) {
+    border-color: var(--wine-accent);
+}
+
+.scope-tab[aria-pressed='true'] {
+    border-color: var(--wine-primary);
+    background: var(--wine-primary-fill);
+    color: #fff;
+}
+
+.scope-tab:focus-visible {
+    outline: 3px solid var(--wine-focus);
+    outline-offset: 2px;
+}
+
+.scope-note {
+    margin: 0 0 14px;
+}
+
+.add-panel {
+    padding: 16px 18px;
+    border: 1px dashed var(--wine-border);
+    border-radius: 12px;
+    background: var(--wine-surface-alt);
+}
+
+.add-panel h3 {
+    margin: 0 0 4px;
+    color: var(--wine-text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.pending {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--wine-border);
+}
+
+.empty-hint {
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border: 1px dashed var(--wine-border);
+    border-radius: 10px;
+    color: var(--wine-muted);
+    font-size: 14px;
+}

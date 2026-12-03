@@ -5,6 +5,9 @@ export interface Order {
     userId: string;
     addressId: string | null;
     total: number;
+    /** Suma a precio de lista y descuentos del pedido (null en pedidos anteriores al desglose). */
+    itemsOriginalTotal?: number | null;
+    promotionsDiscountTotal?: number | null;
     createdAt: string;
     status: OrderStatus;
     deliveryType: DeliveryType;

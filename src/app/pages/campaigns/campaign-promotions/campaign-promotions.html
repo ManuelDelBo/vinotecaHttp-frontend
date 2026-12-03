@@ -1,0 +1,139 @@
+<section class="section" aria-labelledby="campaign-promotions-title">
+
+    <div class="head">
+        <div>
+            <h2 id="campaign-promotions-title">Promociones de la campaña</h2>
+            <p class="section-hint">
+                Una promoción solo se aplica si ella está activa y vigente <strong>y</strong> la campaña está publicada y vigente.
+            </p>
+        </div>
+
+        <div class="row">
+            @if (canCreateHere()) {
+            <a class="btn btn-small" routerLink="/management/promotions/new" [queryParams]="createQueryParams()">Crear promoción</a>
+            }
+            @if (canList() && canManage()) {
+            <button type="button" class="btn btn-secondary btn-small" (click)="togglePicker()" [attr.aria-expanded]="picking()">
+                {{ picking() ? 'Cerrar' : 'Incorporar una promoción existente' }}
+            </button>
+            }
+        </div>
+    </div>
+
+    @if (canCreate() && campaign().status === 'EXPIRED') {
+    <p class="muted">La campaña ya terminó: no se le pueden crear promociones nuevas. Para volver a usarla, cambiá su vigencia.</p>
+    }
+
+    @if (!canList()) {
+    <p class="alert alert-info">No tenés permiso para ver las promociones. Esta campaña tiene {{ campaign().promotionCount }}.</p>
+    } @else {
+
+    @if (error()) {
+    <div class="alert alert-error" role="alert">
+        {{ error() }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="loadCurrent()">Reintentar</button>
+    </div>
+    }
+
+    @if (loading() && !current()) {
+    <p class="loading" role="status">Cargando promociones...</p>
+    }
+
+    @if (current(); as page) {
+    @if (page.items.length === 0) {
+    <p class="empty">Esta campaña todavía no tiene promociones. Una campaña sin promociones no se puede publicar.</p>
+    } @else {
+    <ul class="list" [attr.aria-busy]="loading()">
+        @for (promotion of page.items; track promotion.id) {
+        <li class="item">
+            <div class="item-main">
+                <div class="item-title">
+                    <strong>{{ promotion.name }}</strong>
+                    <span class="muted">{{ typeLabels[promotion.type] }} · {{ promotion.detail }}</span>
+                </div>
+
+                <div class="item-state">
+                    <app-status-badge [kind]="effective(promotion).code" [label]="effective(promotion).label" />
+                    @if (effective(promotion).reason; as reason) {
+                    <span class="reason">{{ reason }}</span>
+                    }
+                </div>
+
+                <p class="muted item-meta">
+                    {{ format(promotion.startAt) }} → {{ format(promotion.endAt) }}
+                    @if (scopeSummary(promotion); as summary) {
+                    · {{ summary }}
+                    }
+                </p>
+            </div>
+
+            @if (canManage()) {
+            <button type="button" class="btn btn-secondary btn-small" [disabled]="busyId() !== null" (click)="detach(promotion)">
+                {{ busyId() === promotion.id ? 'Quitando...' : 'Quitar de la campaña' }}
+            </button>
+            }
+        </li>
+        }
+    </ul>
+
+    <app-paginator [page]="page.page" [size]="page.size" [totalElements]="page.totalElements" [totalPages]="page.totalPages"
+        [sizeOptions]="[page.size]" label="promociones" [busy]="loading()" (pageChange)="loadCurrent($event)" />
+    }
+    }
+
+    @if (picking()) {
+    <div class="picker" role="region" aria-label="Promociones independientes">
+        <h3>Promociones independientes</h3>
+        <p class="section-hint">Elegí una para incorporarla. No se vuelve a crear ni cambia su estado de activación.</p>
+
+        @if (candidatesError()) {
+        <div class="alert alert-error" role="alert">
+            {{ candidatesError() }}
+            <button type="button" class="btn btn-secondary btn-small" (click)="loadCandidates()">Reintentar</button>
+        </div>
+        }
+
+        @if (loadingCandidates() && !candidates()) {
+        <p class="loading" role="status">Cargando...</p>
+        }
+
+        @if (candidates(); as page) {
+        @if (page.items.length === 0) {
+        <p class="empty">No hay promociones independientes para incorporar.</p>
+        } @else {
+        <ul class="list" [attr.aria-busy]="loadingCandidates()">
+            @for (promotion of page.items; track promotion.id) {
+            <li class="item">
+                <div class="item-main">
+                    <div class="item-title">
+                        <strong>{{ promotion.name }}</strong>
+                        <span class="muted">{{ typeLabels[promotion.type] }} · {{ promotion.detail }}</span>
+                    </div>
+                    <div class="item-state">
+                        <app-status-badge [kind]="effective(promotion).code" [label]="effective(promotion).label" />
+                    </div>
+                    <p class="muted item-meta">{{ format(promotion.startAt) }} → {{ format(promotion.endAt) }}</p>
+                    @if (incorporateProblem(promotion); as problem) {
+                    <p class="reason">{{ problem }}</p>
+                    }
+                </div>
+
+                <button type="button" class="btn btn-small" [disabled]="busyId() !== null || !!incorporateProblem(promotion)"
+                    (click)="incorporate(promotion)">
+                    {{ busyId() === promotion.id ? 'Incorporando...' : 'Incorporar' }}
+                </button>
+            </li>
+            }
+        </ul>
+
+        <app-paginator [page]="page.page" [size]="page.size" [totalElements]="page.totalElements"
+            [totalPages]="page.totalPages" [sizeOptions]="[page.size]" label="promociones" [busy]="loadingCandidates()"
+            (pageChange)="loadCandidates($event)" />
+        }
+        }
+    </div>
+    }
+
+    }
+
+</section>

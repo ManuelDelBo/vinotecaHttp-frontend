@@ -11,10 +11,13 @@ import { AuthService } from '../../../services/auth.service';
 import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
+import { discountLabel } from '../../../shared/offers/discount-label';
+import { lineTotal, listPrice } from '../../../shared/offers/line-prices';
 import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
+import { MoneyPipe } from '../../../shared/money/money';
 
 @Component({
-  imports: [CommonModule, RouterLink],
+  imports: [MoneyPipe, CommonModule, RouterLink],
   selector: 'app-cart',
   styleUrl: './cart.css',
   templateUrl: './cart.html',
@@ -423,8 +426,22 @@ export class Cart implements OnInit {
     });
   }
 
-  lineTotal(item: CartItem): number {
-    return item.unitPrice * item.quantity;
+  /** Importe final de la línea y precio de lista: salen del backend (ver shared/offers/line-prices). */
+  readonly lineTotal = lineTotal;
+  readonly listPrice = listPrice;
+
+  /** «Promoción 2x1», «Descuento aplicado» o «Precio mayorista» (nunca el nombre interno de la promoción). */
+  discountText(item: CartItem): string | null {
+    return discountLabel(item);
+  }
+
+  hasDiscount(item: CartItem): boolean {
+    return (item.discountAmount ?? 0) > 0;
+  }
+
+  /** Hay descuentos en los ítems disponibles: se muestra «Subtotal sin descuentos» y «Descuentos». */
+  get hasDiscounts(): boolean {
+    return (this.cart?.promotionsDiscountTotal ?? 0) > 0 && this.cart?.itemsOriginalTotal != null;
   }
 
   trackByVariant(_index: number, item: CartItem): string {

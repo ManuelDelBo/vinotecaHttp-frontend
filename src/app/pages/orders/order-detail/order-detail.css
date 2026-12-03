@@ -90,13 +90,13 @@
 }
 
 .btn-primary {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #fff;
   border: 1px solid transparent;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--wine-primary-hover);
+  background: var(--wine-primary-fill-hover);
 }
 
 .btn-secondary {
@@ -347,7 +347,6 @@
 }
 
 .field select:focus {
-  outline: none;
   border-color: var(--wine-primary);
   box-shadow: 0 0 0 3px rgba(103, 52, 81, 0.14);
 }
@@ -406,4 +405,18 @@
   .btn-danger {
     transition: none;
   }
+}
+
+/* Subtotal sin descuentos y descuentos: más discretos que el total. */
+.items-total.items-discount {
+  padding-top: 8px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.items-total.items-discount strong {
+  color: var(--wine-text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
 }

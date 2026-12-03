@@ -124,7 +124,7 @@
     min-height: 44px;
     margin-top: auto;
     padding: 11px 26px;
-    background: var(--wine-primary, #632b50);
+    background: var(--wine-primary-fill, #632b50);
     border: 1px solid transparent;
     border-radius: 9px;
     color: #ffffff;
@@ -140,12 +140,12 @@
 
 .tarjeta-usuario a:hover {
     transform: translateY(-2px);
-    background: var(--wine-primary-hover, #4c203e);
+    background: var(--wine-primary-fill-hover, #4c203e);
     box-shadow: 0 6px 16px rgba(55, 25, 48, 0.18);
 }
 
 .tarjeta-usuario a:focus-visible {
-    outline: 3px solid var(--wine-accent, #c6a16b);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 
@@ -187,11 +187,11 @@
 }
 
 :host-context(html.dark) .tarjeta-usuario a {
-    background: var(--wine-primary, #95637e);
+    background: var(--wine-primary-fill, #95637e);
 }
 
 :host-context(html.dark) .tarjeta-usuario a:hover {
-    background: var(--wine-primary-hover, #ac7694);
+    background: var(--wine-primary-fill-hover, #ac7694);
 }
 
 /* 6. Animaciones */

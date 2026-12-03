@@ -10,6 +10,7 @@ import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { OrderService } from '../../../services/order.service';
 import { UserService } from '../../../services/user.service';
 import { Checkout } from './checkout';
+import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions, refresh } from '../../../testing/live-regions';
 
 const cart: CartModel = {
   id: 'cart-1',
@@ -145,7 +146,8 @@ describe('Checkout', () => {
 
     expect(orderService.checkout).toHaveBeenCalledWith(
       { deliveryType: 'DELIVERY', addressId: 'addr-1' },
-      expect.any(String)
+      expect.any(String),
+      3000
     );
     expect(cartService.clearLocalState).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(
@@ -238,7 +240,172 @@ describe('Checkout', () => {
 
     expect(orderService.checkout).toHaveBeenCalledWith(
       { deliveryType: 'PICKUP', addressId: null },
-      expect.any(String)
+      expect.any(String),
+      3000
     );
   });
+  // ---------- Etapa 2: desglose de precios y expectedTotal ----------
+
+  /** 3 unidades de $10.000 con 2x1: paga $20.000. */
+  const promoCart: CartModel = {
+    ...cart,
+    totalAmount: 20000,
+    itemsOriginalTotal: 30000,
+    promotionsDiscountTotal: 10000,
+    cartItems: [{
+      ...cart.cartItems[0],
+      quantity: 3,
+      unitPrice: 6666.67,
+      originalUnitPrice: 10000,
+      originalTotal: 30000,
+      discountAmount: 10000,
+      lineTotal: 20000,
+      priceSource: 'PROMOTION',
+      promotionName: 'Fin de semana',
+      promotionDetail: '2x1'
+    }]
+  };
+
+  describe('price breakdown', () => {
+    it('shows list price, the promotion with its discount, and the final amount of the line', async () => {
+      await configure(promoCart, []);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('.summary-qty')?.textContent).toContain('3 × $10.000');
+      expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Promoción 2x1');
+      // El cliente nunca ve el nombre interno de la promoción.
+      expect(element.textContent).not.toContain('Fin de semana');
+      expect(element.querySelector('.summary-subtotal')?.textContent).toContain('$20.000');
+      // El unitario efectivo (6.666,67) nunca se muestra ni se usa para armar importes.
+      expect(element.textContent).not.toContain('6,666.67');
+      expect(component.lineTotal(promoCart.cartItems[0])).toBe(20000);
+    });
+
+    it('shows the subtotal without discounts, the discounts and the total', async () => {
+      await configure(promoCart, []);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('[data-testid="checkout-discounts"]')?.textContent).toContain('−$10.000');
+      expect(element.querySelector('.checkout-summary')?.textContent).toContain('Subtotal sin descuentos');
+      expect(element.querySelector('.checkout-summary')?.textContent).toContain('$30.000');
+      expect(element.querySelector('.summary-row.total')?.textContent).toContain('$20.000');
+    });
+
+    it('looks as before when there are no discounts', async () => {
+      await configure(cart, []);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('[data-testid="checkout-discounts"]')).toBeNull();
+      expect(element.querySelector('[data-testid="promo-note"]')).toBeNull();
+      expect(element.querySelector('.summary-qty')?.textContent).toContain('2 × $1.500');
+      expect(element.querySelector('.checkout-summary')?.textContent).not.toContain('sin descuentos');
+    });
+  });
+
+  describe('expectedTotal', () => {
+    const priceChanged = {
+      status: 409,
+      error: { code: 'CHECKOUT_PRICE_CHANGED', message: 'Los precios cambiaron', expectedTotal: 20000, currentTotal: 30000 }
+    };
+
+    it('always sends the total the customer is looking at', async () => {
+      await configure(promoCart, []);
+      component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+
+      component.confirm();
+
+      expect(orderService.checkout).toHaveBeenCalledWith(expect.anything(), expect.any(String), 20000);
+    });
+
+    it('when the prices changed: shows both totals, reloads the cart and does not leave the page', async () => {
+      await configure(promoCart, []);
+      component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+      orderService.checkout.mockReturnValue(throwError(() => priceChanged));
+      cartService.getCartOrNull.mockClear();
+      cartService.getCartOrNull.mockReturnValue(of({
+        ...promoCart, totalAmount: 30000, itemsOriginalTotal: 30000, promotionsDiscountTotal: 0
+      }));
+
+      component.confirm();
+
+      expect(component.errorMessage).toContain('Los precios cambiaron');
+      expect(component.errorMessage).toContain('$20.000');
+      expect(component.errorMessage).toContain('$30.000');
+      expect(component.submitting).toBe(false);
+      expect(cartService.getCartOrNull).toHaveBeenCalledTimes(1);
+      expect(component.cart?.totalAmount).toBe(30000);
+      expect(cartService.clearLocalState).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('after a price change, confirming again sends the NEW total with the same idempotency key (no order was created)', async () => {
+      await configure(promoCart, []);
+      component.form.patchValue({ deliveryType: 'PICKUP', addressId: '' });
+      orderService.checkout.mockReturnValueOnce(throwError(() => priceChanged));
+      cartService.getCartOrNull.mockReturnValue(of({
+        ...promoCart, totalAmount: 30000, itemsOriginalTotal: 30000, promotionsDiscountTotal: 0
+      }));
+
+      component.confirm();
+      component.confirm();
+
+      const [first, second] = orderService.checkout.mock.calls;
+      expect(first[2]).toBe(20000);
+      expect(second[2]).toBe(30000);
+      expect(second[1]).toBe(first[1]);
+    });
+  });
+
+
+  describe('accessible notices', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+
+    it('announces an error at once, with its link inside the same alert', async () => {
+      await configure(cart, []);
+
+      component.errorMessage = 'No pudimos confirmar tu pedido.';
+      refresh(fixture);
+
+      expect(root().querySelector('.message.error')?.getAttribute('role')).toBe('alert');
+      expect(root().querySelectorAll('[role="alert"]')).toHaveLength(1);
+    });
+
+    it('identifies the loading of the order and of the addresses as polite statuses', async () => {
+      await configure(cart, []);
+
+      component.loadingAddresses = true;
+      refresh(fixture);
+      expect(root().querySelector('.loading-inline')?.getAttribute('role')).toBe('status');
+
+      component.loading = true;
+      refresh(fixture);
+      expect(root().querySelector('.loading')?.getAttribute('role')).toBe('status');
+    });
+
+    it('marks the form as busy while the order is being confirmed, and announces the missing address as an alert', async () => {
+      await configure(cart, []);
+
+      component.submitting = true;
+      refresh(fixture);
+      expect(root().querySelector('form.checkout-content')?.getAttribute('aria-busy')).toBe('true');
+
+      component.submitting = false;
+      component.showAddressError = true;
+      refresh(fixture);
+      expect(root().querySelector('form.checkout-content')?.getAttribute('aria-busy')).toBe('false');
+      expect(root().querySelector('.field-error')?.getAttribute('role')).toBe('alert');
+    });
+
+    it('does not repeat announcements', async () => {
+      await configure(cart, []);
+
+      component.errorMessage = 'Falló algo.';
+      component.showAddressError = true;
+      refresh(fixture);
+
+      expect(nestedLiveRegions(root())).toHaveLength(0);
+      expect(hasDuplicates(liveTexts(root()))).toBe(false);
+    });
+  });
+
 });

@@ -1,0 +1,29 @@
+<article class="card" [attr.aria-labelledby]="idPrefix() + productId()">
+
+    <div class="image">
+        @if (imageUrl() && !imageBroken()) {
+        <img [src]="imageUrl()" [alt]="name()" loading="lazy" (error)="imageBroken.set(true)" />
+        } @else {
+        <div class="placeholder" data-testid="image-placeholder">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <rect x="10" y="12" width="44" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="3" />
+                <circle cx="24" cy="26" r="5" fill="currentColor" />
+                <path d="M14 46l12-13 9 9 6-6 9 10z" fill="currentColor" opacity="0.55" />
+            </svg>
+            <span>Sin imagen</span>
+        </div>
+        }
+
+        @if (badge()) {
+        <app-offer-badge [text]="badge()!" />
+        }
+    </div>
+
+    <div class="info">
+        <h3 [id]="idPrefix() + productId()">
+            <a class="card-link" [routerLink]="['/products', productId()]">{{ name() }}</a>
+        </h3>
+
+        <ng-content />
+    </div>
+</article>

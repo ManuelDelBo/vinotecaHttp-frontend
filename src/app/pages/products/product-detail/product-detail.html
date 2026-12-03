@@ -2,7 +2,7 @@
 
     <div class="detail-header">
         <button type="button" class="btn-back" (click)="goBack()">
-            ← {{ isStaff ? 'Volver a gestión de productos' : 'Volver al catálogo' }}
+            ← {{ backLabel }}
         </button>
 
         <div class="header-actions" *ngIf="isStaff && product">
@@ -47,7 +47,7 @@
 
             <div class="gallery">
                 <div class="main-image">
-                    <img *ngIf="selectedImageUrl" [src]="selectedImageUrl" [alt]="product.name" />
+                    <img *ngIf="selectedImageUrl" [src]="selectedImageUrl" [alt]="product.name" decoding="async" fetchpriority="high" />
 
                     <div class="main-image-placeholder" *ngIf="!selectedImageUrl">
                         <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -63,7 +63,7 @@
                 <div class="thumbnails" *ngIf="galleryUrls.length > 1">
                     <button type="button" class="thumbnail" *ngFor="let url of galleryUrls"
                         [class.active]="url === selectedImageUrl" (click)="selectImage(url)">
-                        <img [src]="url" [alt]="'Imagen de ' + product.name" />
+                        <img [src]="url" [alt]="'Imagen de ' + product.name" width="76" height="66" loading="lazy" decoding="async" />
                     </button>
                 </div>
             </div>
@@ -132,7 +132,13 @@
 
                     <span class="variant-option-top">
                         <strong>{{ variant.attribute }}</strong>
-                        <span class="variant-price">$ {{ variant.price | number:'1.2-2' }}</span>
+                        <span class="variant-price">{{ variant.price | money }}</span>
+                    </span>
+
+                    <!-- Beneficio de ESTA variante (el precio de lista no cambia: el descuento depende de la cantidad). -->
+                    <span class="variant-offer" data-testid="variant-offer" *ngIf="offerOf(variant) as offer">
+                        <span class="variant-offer-badge" data-testid="variant-offer-badge">{{ offer.badge }}</span>
+                        <span class="variant-offer-until" *ngIf="offer.endAt">Vigente hasta el {{ offer.endAt | date:'dd/MM/yyyy' }}</span>
                     </span>
 
                     <span class="variant-stock" [class.out]="variant.stock <= 0">
@@ -140,7 +146,7 @@
                     </span>
 
                     <span class="variant-wholesale" *ngIf="hasWholesalePrice(variant)">
-                        Mayorista: $ {{ variant.wholesalePrice | number:'1.2-2' }}
+                        Mayorista: {{ variant.wholesalePrice | money }}
                         desde {{ variant.wholesaleMinQty }} unidad(es).
                     </span>
                 </button>
@@ -156,18 +162,32 @@
                     </div>
 
                     <div class="summary-row">
-                        <span>Precio unitario</span>
-                        <strong>$ {{ unitPrice | number:'1.2-2' }}</strong>
+                        <span>Precio de lista</span>
+                        <strong>{{ selectedVariant.price | money }}</strong>
                     </div>
 
-                    <p class="wholesale-applied" *ngIf="isWholesaleApplied">
-                        Se aplicó el precio mayorista por comprar {{ selectedVariant.wholesaleMinQty }} unidad(es) o más.
+                    <!-- Cotización del backend para la cantidad elegida (mismo motor que el carrito y el checkout). -->
+                    <ng-container *ngIf="quote as q">
+                        <div class="summary-row" *ngIf="quoteDiscountLabel" data-testid="quote-original">
+                            <span>Subtotal sin descuentos</span>
+                            <strong>{{ q.originalTotal | money }}</strong>
+                        </div>
+
+                        <div class="summary-row discount" *ngIf="quoteDiscountLabel as label" data-testid="quote-discount">
+                            <span>{{ label }}</span>
+                            <strong>-{{ q.discountAmount | money }}</strong>
+                        </div>
+
+                        <div class="summary-row total">
+                            <span>{{ quoteDiscountLabel ? 'Total' : 'Subtotal' }}</span>
+                            <strong data-testid="quote-total">{{ q.lineTotal | money }}</strong>
+                        </div>
+                    </ng-container>
+
+                    <p class="quote-note" role="status" *ngIf="quoteState === 'loading' && !quote">Calculando tu total...</p>
+                    <p class="quote-note" role="status" data-testid="quote-error" *ngIf="quoteState === 'error'">
+                        No pudimos calcular el total en este momento. Se confirma en el carrito.
                     </p>
-
-                    <div class="summary-row total">
-                        <span>Subtotal</span>
-                        <strong>$ {{ subtotal | number:'1.2-2' }}</strong>
-                    </div>
                 </div>
 
                 <div class="purchase-actions">
@@ -230,14 +250,14 @@
                         <div class="variant-row-data">
                             <div>
                                 <span>Precio de venta</span>
-                                <strong>$ {{ variant.price | number:'1.2-2' }}</strong>
+                                <strong>{{ variant.price | money }}</strong>
                             </div>
 
                             <div>
                                 <span>Precio mayorista</span>
                                 <strong>
                                     {{ variant.wholesalePrice != null
-                                        ? ('$ ' + (variant.wholesalePrice | number:'1.2-2'))
+                                        ? (variant.wholesalePrice | money)
                                         : 'No configurado' }}
                                 </strong>
                             </div>

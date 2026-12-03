@@ -7,7 +7,9 @@
     --s-muted: var(--wine-muted, #766b72);
     --s-border: var(--wine-border, #e4d8da);
     --s-primary: var(--wine-primary, #642d50);
+    --s-primary-fill: var(--wine-primary-fill, #642d50);
     --s-hover: var(--wine-primary-hover, #4b1f3d);
+    --s-hover-fill: var(--wine-primary-fill-hover, #4b1f3d);
     --s-accent: var(--wine-accent, #c9a777) display:block;
     background: var(--s-bg);
     color: var(--s-text)
@@ -21,7 +23,9 @@
     --s-muted: var(--wine-muted, #c7b9c3);
     --s-border: var(--wine-border, #554351);
     --s-primary: var(--wine-primary, #986681);
+    --s-primary-fill: var(--wine-primary-fill, #986681);
     --s-hover: var(--wine-primary-hover, #b27e9d);
+    --s-hover-fill: var(--wine-primary-fill-hover, #b27e9d);
     --s-accent: var(--wine-accent, #d7b680)
 }
 
@@ -99,14 +103,14 @@ button:disabled {
 .btn-primary,
 .btn-adjust,
 .btn-save {
-    background: var(--s-primary);
+    background: var(--s-primary-fill);
     color: white
 }
 
 .btn-primary:hover:not(:disabled),
 .btn-adjust:hover:not(:disabled),
 .btn-save:hover:not(:disabled) {
-    background: var(--s-hover)
+    background: var(--s-hover-fill)
 }
 
 .btn-secondary,
@@ -164,7 +168,6 @@ button:disabled {
     color: var(--s-text);
     border: 1px solid var(--s-border);
     border-radius: 9px;
-    outline: none;
     font-family: inherit;
     font-size: 13px;
     transition: border-color .2s, box-shadow .2s

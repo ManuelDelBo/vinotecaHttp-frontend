@@ -1,66 +1,15 @@
 import { Routes } from '@angular/router';
 import { guestOnlyGuard } from './guards/guest-only-guard';
-import { managementGuard } from './guards/management-guard';
+import { managementGuard, managementMatchGuard } from './guards/management-guard';
 import { customerGuard } from './guards/customer-guard';
 import { cartAccessGuard } from './guards/cart-access-guard';
-import { adminGuard } from './guards/admin-guard';
 import { authGuard } from './guards/auth-guard';
 
 // Home
 import { Home } from './pages/home/home';
 
-// Authentication
-import { Login } from './pages/auth/login/login';
-import { Register } from './pages/auth/register/register';
-import { ForgotPassword } from './pages/auth/forgot-password/forgot-password';
-import { ResetPassword } from './pages/auth/reset-password/reset-password';
-import { CheckEmail } from './pages/auth/check-email/check-email';
-import { VerifyEmail } from './pages/auth/verify-email/verify-email';
-
-// Profile
-import { Profile } from './pages/profile/profile';
-
-// Products
-import { ProductList } from './pages/products/product-list/product-list';
-import { ProductForm } from './pages/products/product-form/product-form';
-import { ProductDetail } from './pages/products/product-detail/product-detail';
-
-// Categories
-import { CategoryList } from './pages/categories/category-list/category-list';
-import { CategoryForm } from './pages/categories/category-form/category-form';
-
-// Brands
-import { BrandList } from './pages/brands/brand-list/brand-list';
-import { BrandForm } from './pages/brands/brand-form/brand-form';
-
-// Suppliers
-import { SupplierList } from './pages/suppliers/supplier-list/supplier-list';
-import { SupplierForm } from './pages/suppliers/supplier-form/supplier-form';
-
-// Stock
-import { StockMovementList } from './pages/stock/stock-movement-list/stock-movement-list';
-
-// Users
-import { UserList } from './pages/users/user-list/user-list';
-import { UserForm } from './pages/users/user-form/user-form';
-
-// Orders
-import { OrderList } from './pages/orders/order-list/order-list';
-import { OrderDetail } from './pages/orders/order-detail/order-detail';
-
-// Cart
-import { Cart } from './pages/cart/cart/cart';
-
-// Checkout
-import { Checkout } from './pages/checkout/checkout/checkout';
-
-// Payments
-import { PaymentList } from './pages/payments/payment-list/payment-list';
-import { PaymentDetail } from './pages/payments/payment-detail/payment-detail';
-
-//Management
-import { ManagementHome } from './pages/management/management-home/management-home';
-import { UserRoleList } from './pages/users/user-role-list/user-role-list';
+// Solo Home se carga con la aplicación (es la primera pantalla). Todas las demás pantallas se descargan bajo demanda (loadComponent):
+// los guards se evalúan igual ANTES de descargar cada una, y las rutas y sus permisos no cambian.
 
 export const routes: Routes = [
 
@@ -69,128 +18,73 @@ export const routes: Routes = [
     { path: 'home', component: Home },
 
     // Authentication
-    { path: 'login', component: Login, canActivate: [guestOnlyGuard] },
-    { path: 'register', component: Register, canActivate: [guestOnlyGuard] },
+    { path: 'login', loadComponent: () => import('./pages/auth/login/login').then(module => module.Login), canActivate: [guestOnlyGuard] },
+    { path: 'register', loadComponent: () => import('./pages/auth/register/register').then(module => module.Register), canActivate: [guestOnlyGuard] },
     // Recuperacion de contrasena: sin guestOnlyGuard a proposito. Quien tiene la sesion abierta puede pedirla
     // desde el perfil y abrir el enlace del correo en el mismo navegador sin que lo manden al inicio.
-    { path: 'forgot-password', component: ForgotPassword },
-    { path: 'reset-password', component: ResetPassword },
+    { path: 'forgot-password', loadComponent: () => import('./pages/auth/forgot-password/forgot-password').then(module => module.ForgotPassword) },
+    { path: 'reset-password', loadComponent: () => import('./pages/auth/reset-password/reset-password').then(module => module.ResetPassword) },
 
     // Verificacion de correo: "revisa tu correo" (sin sesion) y destino del enlace del correo.
     // verify-email es publica y SIN guestOnlyGuard: una persona con sesion tambien confirma asi
     // un cambio de correo.
     // check-email decide sola: con sesion y sin confirmacion pendiente va al inicio, pero si la cuenta que
     // esperaba se confirmo en otra pestana muestra el aviso (tambien despues de recargar).
-    { path: 'check-email', component: CheckEmail },
-    { path: 'verify-email', component: VerifyEmail },
+    { path: 'check-email', loadComponent: () => import('./pages/auth/check-email/check-email').then(module => module.CheckEmail) },
+    { path: 'verify-email', loadComponent: () => import('./pages/auth/verify-email/verify-email').then(module => module.VerifyEmail) },
 
     // Profile
-    { path: 'profile', component: Profile, canActivate: [authGuard] },
+    { path: 'profile', loadComponent: () => import('./pages/profile/profile').then(module => module.Profile), canActivate: [authGuard] },
 
     // Public catalog
-    { path: 'products', component: ProductList },
-    { path: 'products/:id', component: ProductDetail },
+    { path: 'products', loadComponent: () => import('./pages/products/product-list/product-list').then(module => module.ProductList) },
+    { path: 'products/:id', loadComponent: () => import('./pages/products/product-detail/product-detail').then(module => module.ProductDetail) },
+
+    // Ofertas vigentes (campañas y promociones independientes): públicas, sin sesión. Carga bajo demanda.
+    {
+        path: 'offers',
+        loadComponent: () => import('./pages/offers-public/offers-public').then(module => module.OffersPublic)
+    },
+
+    // Detalle público de una campaña: sin sesión (es el destino del enlace del email de la campaña). Carga bajo demanda.
+    {
+        path: 'campaigns/:slug',
+        loadComponent: () => import('./pages/campaigns-public/campaign-public').then(module => module.CampaignPublic)
+    },
 
     // Shopping cart: visible sin iniciar sesión (carrito de invitado). Finalizar la compra exige sesión de cliente.
     {
         path: 'cart',
-        component: Cart,
+        loadComponent: () => import('./pages/cart/cart/cart').then(module => module.Cart),
         canActivate: [cartAccessGuard]
     },
 
     // Checkout (requiere sesión de cliente)
     {
         path: 'checkout',
-        component: Checkout,
+        loadComponent: () => import('./pages/checkout/checkout/checkout').then(module => module.Checkout),
         canActivate: [customerGuard]
     },
 
     // Customer orders
     {
         path: 'orders',
-        component: OrderList,
+        loadComponent: () => import('./pages/orders/order-list/order-list').then(module => module.OrderList),
         canActivate: [customerGuard]
     },
     {
         path: 'orders/:id',
-        component: OrderDetail,
+        loadComponent: () => import('./pages/orders/order-detail/order-detail').then(module => module.OrderDetail),
         canActivate: [customerGuard]
     },
 
-    // Internal management
+    // Internal management. Todo el área se carga bajo demanda (ver management.routes.ts): `canMatch` decide el acceso ANTES
+    // de descargarla (quien no es de gestión no baja ninguna pantalla administrativa) y `canActivate` conserva la regla de siempre.
     {
         path: 'management',
+        canMatch: [managementMatchGuard],
         canActivate: [managementGuard],
-        children: [
-            { path: '', component: ManagementHome, pathMatch: 'full' },
-
-            // Products
-            { path: 'products', component: ProductList },
-            { path: 'products/new', component: ProductForm },
-            { path: 'products/:id', component: ProductDetail },
-            { path: 'products/:id/edit', component: ProductForm },
-
-            // Categories
-            { path: 'categories', component: CategoryList },
-            { path: 'categories/new', component: CategoryForm },
-            { path: 'categories/:id/edit', component: CategoryForm },
-
-            // Brands
-            { path: 'brands', component: BrandList },
-            { path: 'brands/new', component: BrandForm },
-            { path: 'brands/:id/edit', component: BrandForm },
-
-            // Suppliers
-            { path: 'suppliers', component: SupplierList },
-            { path: 'suppliers/new', component: SupplierForm },
-            { path: 'suppliers/:id/edit', component: SupplierForm },
-
-            // Stock movements
-            { path: 'stock-movements', component: StockMovementList },
-
-            // Users
-            {
-                path: 'users',
-                component: UserList,
-                canActivate: [adminGuard]
-            },
-            {
-                path: 'users/admin',
-                component: UserRoleList,
-                canActivate: [adminGuard],
-                data: { role: 'ROLE_ADMIN' }
-            },
-            {
-                path: 'users/employee',
-                component: UserRoleList,
-                canActivate: [adminGuard],
-                data: { role: 'ROLE_EMPLOYEE' }
-            },
-            {
-                path: 'users/customer',
-                component: UserRoleList,
-                canActivate: [adminGuard],
-                data: { role: 'ROLE_CUSTOMER' }
-            },
-            {
-                path: 'users/:role/new',
-                component: UserForm,
-                canActivate: [adminGuard]
-            },
-            {
-                path: 'users/:id/edit',
-                component: UserForm,
-                canActivate: [adminGuard]
-            },
-
-            // Orders
-            { path: 'orders', component: OrderList },
-            { path: 'orders/:id', component: OrderDetail },
-
-            // Payments
-            { path: 'payments', component: PaymentList, canActivate: [adminGuard] },
-            { path: 'payments/:id', component: PaymentDetail, canActivate: [adminGuard] }
-        ]
+        loadChildren: () => import('./management.routes').then(module => module.MANAGEMENT_ROUTES)
     },
 
     // Unknown routes

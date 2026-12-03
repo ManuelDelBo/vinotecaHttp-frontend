@@ -14,10 +14,74 @@
 
         <a
             routerLink="/products"
-            routerLinkActive="active"
+            [class.active]="productsActive()"
             class="nav-link">
             Productos
         </a>
+
+        <div class="offers-menu" #offersMenu
+            (mouseenter)="onOffersMouseEnter()"
+            (mouseleave)="onOffersMouseLeave()"
+            (keydown)="onOffersKeydown($event)"
+            (focusout)="onOffersFocusOut($event)">
+            <a
+                routerLink="/offers"
+                [class.active]="offersActive()"
+                class="nav-link offers-link"
+                (click)="closeOffersMenu()">
+                Ofertas
+            </a>
+
+            <button
+                type="button"
+                class="offers-toggle"
+                [class.is-open]="offersMenuOpen()"
+                (click)="toggleOffersMenu()"
+                [attr.aria-expanded]="offersMenuOpen()"
+                aria-controls="offers-dropdown"
+                aria-label="Mostrar campañas vigentes"
+                title="Campañas vigentes">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
+            </button>
+
+            @if (offersMenuOpen()) {
+            <div class="offers-dropdown" id="offers-dropdown">
+                <div class="offers-panel">
+                    @if (offerCampaigns().length > 0) {
+                    <p class="offers-heading" id="offers-heading">Campañas vigentes</p>
+
+                    <ul class="offers-list" aria-labelledby="offers-heading">
+                        @for (campaign of offerCampaigns(); track campaign.id) {
+                        <li>
+                            <a
+                                class="offers-campaign"
+                                [routerLink]="['/campaigns', campaign.slug]"
+                                (click)="closeOffersMenu()">
+                                @if (campaign.coverImageUrl) {
+                                <img class="offers-thumb" [src]="campaign.coverImageUrl" alt="" width="56" height="38" loading="lazy" />
+                                } @else {
+                                <span class="offers-thumb offers-thumb-empty" aria-hidden="true">{{ campaign.name.charAt(0).toUpperCase() }}</span>
+                                }
+                                <span class="offers-campaign-name">{{ campaign.name }}</span>
+                            </a>
+                        </li>
+                        }
+                    </ul>
+                    }
+
+                    <a class="offers-all" routerLink="/offers" (click)="closeOffersMenu()">
+                        Ver todas las ofertas <span aria-hidden="true">→</span>
+                    </a>
+                </div>
+            </div>
+            }
+        </div>
+
+        <app-global-search />
 
         @if (showCart) {
         <a

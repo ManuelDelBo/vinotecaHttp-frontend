@@ -1,0 +1,256 @@
+/* Lupa del header y su panel de búsqueda. Claro / Oscuro (variables --wine-*). */
+
+:host {
+  display: contents;
+}
+
+/* Botón de la lupa: mismo aspecto que el carrito y el perfil (los estilos de `.nav-icon-link` son del componente Header y no llegan acá). */
+
+.search-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--wine-border);
+  border-radius: 50%;
+  background: var(--wine-surface);
+  color: var(--wine-text);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.search-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.search-toggle:hover,
+.search-toggle:focus-visible,
+.search-toggle.is-open {
+  background: var(--wine-primary-fill);
+  border-color: var(--wine-primary);
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(103, 52, 81, 0.18);
+}
+
+.search-toggle:focus-visible {
+  outline: 2px solid var(--wine-primary);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-toggle {
+    transition: none;
+  }
+
+  .search-toggle:hover,
+  .search-toggle:focus-visible,
+  .search-toggle.is-open {
+    transform: none;
+  }
+}
+
+.search-toggle:focus-visible,
+.search-close:focus-visible,
+.search-result:focus-visible,
+.search-more:focus-visible {
+  outline: 3px solid var(--wine-focus);
+  outline-offset: 2px;
+}
+
+/* Panel debajo del header (se ancla al header, que es sticky) */
+
+.search-panel {
+  position: absolute;
+  top: 100%;
+  right: 5%;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  max-height: min(70vh, 560px);
+  padding: 12px;
+  box-sizing: border-box;
+  background: var(--wine-surface);
+  border: 1px solid var(--wine-border);
+  border-radius: 14px;
+  box-shadow: 0 16px 38px rgba(46, 28, 39, 0.18);
+  animation: search-in 0.16s ease both;
+}
+
+@keyframes search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  background: var(--wine-surface-alt);
+  color: var(--wine-text);
+  border: 1px solid var(--wine-border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+}
+
+.search-input::placeholder {
+  color: var(--wine-muted);
+}
+
+.search-input:focus-visible {
+  outline: 3px solid var(--wine-focus);
+  outline-offset: 1px;
+}
+
+.search-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  background: transparent;
+  color: var(--wine-muted);
+  border: 1px solid var(--wine-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.search-close:hover {
+  color: var(--wine-primary);
+  border-color: var(--wine-accent);
+}
+
+.search-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.search-body {
+  overflow-y: auto;
+}
+
+.search-hint {
+  margin: 4px 6px 6px;
+  color: var(--wine-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.search-hint a {
+  color: var(--wine-primary);
+  font-weight: 600;
+}
+
+.search-group + .search-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wine-border);
+}
+
+.search-group h3 {
+  margin: 0 6px 4px;
+  color: var(--wine-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.search-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-result {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 10px;
+  color: var(--wine-text);
+  border-radius: 8px;
+  font-size: 15px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.search-result small {
+  color: var(--wine-muted);
+  font-size: 12px;
+}
+
+.search-result:hover,
+.search-result:focus-visible {
+  background: var(--wine-surface-alt);
+  color: var(--wine-primary);
+}
+
+.search-more {
+  display: inline-block;
+  margin: 4px 10px 2px;
+  color: var(--wine-primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.search-more:hover {
+  text-decoration: underline;
+}
+
+/* Celular: el panel ocupa el ancho de la pantalla, debajo del header */
+
+@media (max-width: 600px) {
+  /* Misma área táctil que el resto de los controles del encabezado */
+  .search-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .search-panel {
+    right: 16px;
+    left: 16px;
+    width: auto;
+    max-width: none;
+    max-height: 75vh;
+  }
+
+  .search-input {
+    font-size: 16px; /* evita el zoom automático en iOS */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-panel {
+    animation: none;
+  }
+}
