@@ -9,6 +9,7 @@ import { PaymentService } from '../../../services/payment.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { OrderDetail } from './order-detail';
+import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions, refresh } from '../../../testing/live-regions';
 
 const baseOrder: Order = {
   id: 'abcdef12-0000-0000-0000-000000000000',
@@ -46,7 +47,7 @@ describe('OrderDetail', () => {
   let fixture: ComponentFixture<OrderDetail>;
   let variantService: { getVariantById: ReturnType<typeof vi.fn> };
 
-  const configure = async (order: Order) => {
+  const configure = async (order: Order, roles: string[] = []) => {
     variantService = { getVariantById: vi.fn() };
 
     await TestBed.configureTestingModule({
@@ -62,14 +63,14 @@ describe('OrderDetail', () => {
             }
           }
         },
-        { provide: OrderService, useValue: { getOrderById: () => of(order), cancelOrder: vi.fn() } },
+        { provide: OrderService, useValue: { getOrderById: () => of(order), getAdminOrderById: () => of(order), cancelOrder: vi.fn() } },
         { provide: PaymentService, useValue: { getByOrder: vi.fn(), pay: vi.fn() } },
         { provide: ProductVariantService, useValue: variantService },
         { provide: ModalService, useValue: { confirm: vi.fn() } },
         {
           provide: AuthService,
           useValue: {
-            hasRole: () => false,
+            hasRole: (role: string) => roles.includes(role),
             hasPermission: (permission: string) => permission === 'PAYMENT_CREATE',
             hasAnyPermission: () => true
           }
@@ -147,15 +148,34 @@ describe('OrderDetail', () => {
 
     expect(element.querySelector('.items-head')?.textContent).toContain('Precio de lista');
     expect(element.querySelector('.items-row .item-quantity')?.textContent?.trim()).toBe('3');
-    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$ 10,000.00');
-    expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Promo «Fin de semana» (2x1)');
-    expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('−$ 10,000.00');
-    expect(element.querySelector('.items-row .item-subtotal')?.textContent).toContain('$ 20,000.00');
-    expect(element.querySelector('[data-testid="order-subtotal"]')?.textContent).toContain('$ 30,000.00');
-    expect(element.querySelector('[data-testid="order-discounts"]')?.textContent).toContain('−$ 10,000.00');
-    expect(element.querySelector('.items-total:last-of-type')?.textContent).toContain('$ 20,000.00');
+    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$10.000');
+    expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Promoción 2x1');
+    expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('−$10.000');
+    // El cliente nunca ve el nombre interno de la promoción.
+    expect(element.textContent).not.toContain('Fin de semana');
+    expect(element.querySelector('.items-row .item-subtotal')?.textContent).toContain('$20.000');
+    expect(element.querySelector('[data-testid="order-subtotal"]')?.textContent).toContain('$30.000');
+    expect(element.querySelector('[data-testid="order-discounts"]')?.textContent).toContain('−$10.000');
+    expect(element.querySelector('.items-total:last-of-type')?.textContent).toContain('$20.000');
     // El unitario efectivo (6.666,67) nunca se muestra.
     expect(element.textContent).not.toContain('6,666.67');
+  });
+
+  it('shows the internal name of the promotion to the staff of the management', async () => {
+    await configure(promoOrder, ['ROLE_EMPLOYEE']);
+    const note = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="promo-note"]');
+
+    expect(note?.textContent).toContain('Promo «Fin de semana» (2x1)');
+    expect(note?.textContent).toContain('−$10.000');
+  });
+
+  it('shows the internal name to an administrator too, and the commercial label to a customer', async () => {
+    await configure(promoOrder, ['ROLE_ADMIN']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="promo-note"]')?.textContent).toContain('«Fin de semana»');
+
+    TestBed.resetTestingModule();
+    await configure(promoOrder, ['ROLE_CUSTOMER']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="promo-note"]')?.textContent).toContain('Promoción 2x1');
   });
 
   it('a historical order (without breakdown) is shown exactly as before', async () => {
@@ -164,8 +184,8 @@ describe('OrderDetail', () => {
 
     expect(element.querySelector('.items-head')?.textContent).toContain('Precio unitario');
     expect(element.querySelector('.items-head')?.textContent).not.toContain('Precio de lista');
-    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$ 1,500.00');
-    expect(element.querySelector('.items-row .item-subtotal')?.textContent).toContain('$ 3,000.00');
+    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$1.500');
+    expect(element.querySelector('.items-row .item-subtotal')?.textContent).toContain('$3.000');
     expect(element.querySelector('[data-testid="promo-note"]')).toBeNull();
     expect(element.querySelector('[data-testid="order-discounts"]')).toBeNull();
     expect(element.querySelector('[data-testid="order-subtotal"]')).toBeNull();
@@ -182,7 +202,45 @@ describe('OrderDetail', () => {
 
     expect(element.querySelector('[data-testid="order-discounts"]')).toBeNull();
     expect(element.querySelector('[data-testid="promo-note"]')).toBeNull();
-    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$ 1,500.00');
+    expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$1.500');
+  });
+
+
+  describe('accessible notices', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+
+    it('announces errors as alerts and confirmations and loading as polite statuses, without repeating', async () => {
+      await configure(baseOrder);
+      const component = fixture.componentInstance;
+
+      component.errorMessage = 'No se pudo cargar el pedido.';
+      component.successMessage = 'Pedido cancelado.';
+      component.paymentError = 'El pago fue rechazado.';
+      refresh(fixture);
+
+      expect(root().querySelector('.message.error')?.getAttribute('role')).toBe('alert');
+      expect(root().querySelector('.message.success')?.getAttribute('role')).toBe('status');
+      expect(root().querySelector('.payment-form .field-error')?.getAttribute('role')).toBe('alert');
+      expect(nestedLiveRegions(root())).toHaveLength(0);
+      expect(hasDuplicates(liveTexts(root()))).toBe(false);
+
+      component.loading = true;
+      refresh(fixture);
+      expect(root().querySelector('.loading')?.getAttribute('role')).toBe('status');
+    });
+
+    it('marks the payment form as busy while paying', async () => {
+      await configure(baseOrder);
+      const component = fixture.componentInstance;
+
+      component.paying = true;
+      refresh(fixture);
+      expect(root().querySelector('form.payment-form')?.getAttribute('aria-busy')).toBe('true');
+
+      component.paying = false;
+      refresh(fixture);
+      expect(root().querySelector('form.payment-form')?.getAttribute('aria-busy')).toBe('false');
+    });
   });
 
 });

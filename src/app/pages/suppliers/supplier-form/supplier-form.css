@@ -10,7 +10,9 @@
     --sf-muted: var(--wine-muted, #756d73);
     --sf-border: var(--wine-border, #e3d9d9);
     --sf-primary: var(--wine-primary, #612d50);
+    --sf-primary-fill: var(--wine-primary-fill, #612d50);
     --sf-primary-hover: var(--wine-primary-hover, #4c203f);
+    --sf-primary-hover-fill: var(--wine-primary-fill-hover, #4c203f);
     --sf-accent: var(--wine-accent, #c6a16b);
     display: block;
     background: var(--sf-bg);
@@ -26,7 +28,9 @@
     --sf-muted: var(--wine-muted, #c5b7c1);
     --sf-border: var(--wine-border, #51404f);
     --sf-primary: var(--wine-primary, #95637e);
+    --sf-primary-fill: var(--wine-primary-fill, #95637e);
     --sf-primary-hover: var(--wine-primary-hover, #ac7694);
+    --sf-primary-hover-fill: var(--wine-primary-fill-hover, #ac7694);
     --sf-accent: var(--wine-accent, #d5b27d);
 }
 
@@ -98,7 +102,6 @@
     font-family: inherit;
     font-size: 14px;
     line-height: 1.5;
-    outline: none;
     transition: border-color .2s ease, box-shadow .2s ease;
 }
 
@@ -158,12 +161,12 @@
 }
 
 #acciones-formulario button:last-child {
-    background: var(--sf-primary);
+    background: var(--sf-primary-fill);
     color: #fff;
 }
 
 #acciones-formulario button:last-child:hover {
-    background: var(--sf-primary-hover);
+    background: var(--sf-primary-hover-fill);
     transform: translateY(-2px);
 }
 

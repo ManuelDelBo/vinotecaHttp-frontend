@@ -112,7 +112,7 @@ describe('PromotionScopes', () => {
             await create(percent({ variants: [point(), point({ variantId: 'v2', attribute: '375 ml', price: 5000, participating: false })] }));
 
             expect(text()).toContain('Malbec');
-            expect(text()).toContain('750 ml · Precio de lista $ 10.000,00');
+            expect(text()).toContain('750 ml · Precio de lista $10.000');
             expect(text()).toContain('No participa hoy');
         });
 
@@ -138,7 +138,7 @@ describe('PromotionScopes', () => {
             permissions = [];
             await create(fixed({ variants: [point({ fixedPrice: 8500 }), point({ variantId: 'v2', fixedPrice: null })] }));
 
-            expect(text()).toContain('Precio promocional $ 8.500,00');
+            expect(text()).toContain('Precio promocional $8.500');
             expect(text()).toContain('Falta el precio promocional.');
             expect(root().querySelector('.price-edit')).toBeNull();
         });

@@ -1,5 +1,6 @@
 import { Campaign, ScheduleStatus } from '../../models/campaign';
 import { Promotion, PromotionScopeType, PromotionType } from '../../models/promotion';
+import { formatMoney } from '../money/money';
 
 /** Nombres que ve quien administra, en el orden en que se ofrecen en el formulario. */
 export const PROMOTION_TYPES: readonly PromotionType[] = ['PERCENT_OFF', 'AMOUNT_OFF', 'FIXED_PRICE', 'BUY_X_PAY_Y'];
@@ -142,12 +143,8 @@ export function scopeSummary(promotion: Pick<Promotion, 'scopes' | 'variants'>):
     return parts.join(' · ');
 }
 
-/** Importe en pesos con el formato argentino: «$ 1.500,00». */
-export function formatMoney(amount: number | string | null | undefined): string {
-    const value = Number(amount);
-
-    return `$ ${(Number.isFinite(value) ? value : 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+/** Importe en pesos (el criterio único de la aplicación, ver shared/money): «$1.500», y «$1.500,50» si tiene centavos. */
+export { formatMoney };
 
 /**
  * La condición de la promoción explicada con todas las letras («20 % de descuento sobre el precio de lista», «Llevando 3

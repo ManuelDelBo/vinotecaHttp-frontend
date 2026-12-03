@@ -105,7 +105,7 @@
     margin-top: auto;
     border: 1px solid var(--wine-primary);
     border-radius: 9px;
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
     font: inherit;
     font-size: 13px;
@@ -117,13 +117,13 @@
 
 #tarjeta button:hover:not(:disabled) {
     transform: translateY(-2px);
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     border-color: var(--wine-primary-hover);
     box-shadow: 0 6px 16px rgba(51, 24, 47, .17);
 }
 
 #tarjeta button:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 

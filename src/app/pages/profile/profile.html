@@ -3,9 +3,9 @@
     <section class="profile-card">
 
         @if (loadingProfile()) {
-        <p class="state">Cargando tus datos...</p>
+        <p class="state" role="status">Cargando tus datos...</p>
         } @else if (profileError()) {
-        <div class="alert alert-error">{{ profileError() }}</div>
+        <div class="alert alert-error" role="alert">{{ profileError() }}</div>
         <button type="button" class="btn-primary" (click)="retryLoadProfile()">
             Reintentar
         </button>
@@ -31,7 +31,7 @@
         </div>
 
         @if (profileSuccess()) {
-        <p class="alert alert-success">{{ profileSuccess() }}</p>
+        <p class="alert alert-success" role="status">{{ profileSuccess() }}</p>
         }
 
         @if (currentUser.pendingEmail) {
@@ -111,7 +111,7 @@
             </div>
 
             @if (profileFormError()) {
-            <p class="alert alert-error">{{ profileFormError() }}</p>
+            <p class="alert alert-error" role="alert">{{ profileFormError() }}</p>
             }
 
             <div class="form-actions">
@@ -169,7 +169,7 @@
         <h2>Contraseña</h2>
 
         @if (passwordSuccess()) {
-        <p class="alert alert-success">{{ passwordSuccess() }}</p>
+        <p class="alert alert-success" role="status">{{ passwordSuccess() }}</p>
         }
 
         @if (!showPasswordForm()) {
@@ -226,7 +226,7 @@
             </div>
 
             @if (passwordError()) {
-            <p class="alert alert-error">{{ passwordError() }}</p>
+            <p class="alert alert-error" role="alert">{{ passwordError() }}</p>
             }
 
             <div class="form-actions">
@@ -260,11 +260,11 @@
         </div>
 
         @if (addressSuccess()) {
-        <p class="alert alert-success">{{ addressSuccess() }}</p>
+        <p class="alert alert-success" role="status">{{ addressSuccess() }}</p>
         }
 
         @if (addressError()) {
-        <p class="alert alert-error">{{ addressError() }}</p>
+        <p class="alert alert-error" role="alert">{{ addressError() }}</p>
         }
 
         @if (showAddressForm()) {
@@ -277,11 +277,11 @@
         }
 
         @if (loadingAddresses()) {
-        <p class="state">Cargando direcciones...</p>
+        <p class="state" role="status">Cargando direcciones...</p>
         } @else if (addresses().length === 0 && !addressError()) {
         @if (!showAddressForm()) {
         <div class="empty-state">
-            <h3>Todavía no tenés direcciones</h3>
+            <h2>Todavía no tenés direcciones</h2>
             <p>Agregá tu primera dirección para tenerla disponible en tus próximas compras.</p>
             <button type="button" class="btn-primary" (click)="startCreate()">
                 Agregar dirección

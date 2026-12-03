@@ -102,7 +102,6 @@
     color: var(--wine-text, #282127);
     font-family: inherit;
     font-size: 14px;
-    outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -152,7 +151,7 @@
     padding: 10px 16px;
     border: none;
     border-radius: 8px;
-    background: var(--wine-primary, #673451);
+    background: var(--wine-primary-fill, #673451);
     color: #ffffff;
     font-family: inherit;
     font-size: 13px;
@@ -163,7 +162,7 @@
 }
 
 .btn-add:hover {
-    background: var(--wine-primary-hover, #50253e);
+    background: var(--wine-primary-fill-hover, #50253e);
     transform: translateY(-1px);
 }
 
@@ -376,12 +375,12 @@
 
 .btn-save {
     border: none;
-    background: var(--wine-primary, #673451);
+    background: var(--wine-primary-fill, #673451);
     color: #ffffff;
 }
 
 .btn-save:hover:not(:disabled) {
-    background: var(--wine-primary-hover, #50253e);
+    background: var(--wine-primary-fill-hover, #50253e);
     transform: translateY(-1px);
 }
 
@@ -509,7 +508,7 @@
 }
 
 .principal-badge {
-    background: var(--wine-primary, #673451);
+    background: var(--wine-primary-fill, #673451);
     color: #ffffff;
 }
 
@@ -685,7 +684,7 @@
 .btn-cancel:focus-visible,
 .btn-save:focus-visible,
 .upload-button:focus-within {
-    outline: 3px solid var(--wine-accent, #c5a77b);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 
@@ -770,7 +769,7 @@ button:disabled {
 :host-context(html.dark) .btn-add,
 :host-context(html.dark) .btn-save,
 :host-context(html.dark) .principal-badge {
-    background: var(--wine-primary, #a36e91);
+    background: var(--wine-primary-fill, #a36e91);
     color: #ffffff;
 }
 

@@ -88,7 +88,7 @@
     padding: 9px 16px;
     border: 1px solid var(--wine-primary);
     border-radius: 9px;
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
     font-size: 13px;
     font-weight: 700;
@@ -98,14 +98,14 @@
 }
 
 .toast-action:hover {
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     border-color: var(--wine-primary-hover);
     transform: translateY(-1px);
 }
 
 .toast-action:focus-visible,
 .toast-close:focus-visible {
-    outline: 2px solid var(--wine-accent);
+    outline: 2px solid var(--wine-focus);
     outline-offset: 2px;
 }
 

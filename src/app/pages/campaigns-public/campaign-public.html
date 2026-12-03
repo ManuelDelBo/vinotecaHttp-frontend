@@ -1,0 +1,71 @@
+<div class="campaign-page">
+
+    <nav class="breadcrumb" aria-label="Navegación">
+        <a routerLink="/">Inicio</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Campaña</span>
+    </nav>
+
+    @if (loading()) {
+    <p class="state loading" role="status">Cargando campaña...</p>
+    } @else if (failure() === 'not-found') {
+    <section class="state-card" aria-labelledby="not-found-title">
+        <h1 id="not-found-title">Esta campaña no está disponible</h1>
+        <p>No existe o ya no está vigente. Puede que haya terminado o que el enlace esté incompleto.</p>
+        <a class="btn" routerLink="/products">Ver productos</a>
+    </section>
+    } @else if (failure() === 'server') {
+    <section class="state-card" role="alert" aria-labelledby="server-title">
+        <h1 id="server-title">No pudimos cargar la campaña</h1>
+        <p>Hubo un problema de conexión o del servidor. Probá de nuevo en unos instantes.</p>
+        <button type="button" class="btn" (click)="load()">Reintentar</button>
+    </section>
+    } @else if (campaign(); as c) {
+
+    <header class="hero">
+        <div class="hero-media">
+            @if (hasCover()) {
+            <img class="cover" [src]="c.coverImageUrl" [alt]="'Portada de la campaña ' + c.name" (error)="coverBroken.set(true)" />
+            } @else {
+            <div class="cover cover-fallback" data-testid="cover-fallback" aria-hidden="true">
+                <span class="fallback-symbol">{{ initial() }}</span>
+                <span class="fallback-caption">VINOTECA HTTP</span>
+            </div>
+            }
+        </div>
+
+        <div class="hero-text">
+            <span class="eyebrow">Campaña</span>
+            <h1>{{ c.name }}</h1>
+
+            @if (c.description) {
+            <p class="description">{{ c.description }}</p>
+            }
+
+            <p class="validity">
+                <span class="validity-label">Vigencia</span>
+                <span>Del <time [attr.datetime]="c.startAt">{{ format(c.startAt) }}</time>
+                    al <time [attr.datetime]="c.endAt">{{ format(c.endAt) }}</time></span>
+            </p>
+        </div>
+    </header>
+
+    @if (c.promotions.length === 0) {
+    <section class="state-card info" aria-labelledby="empty-title">
+        <h2 id="empty-title">Por ahora no hay promociones vigentes</h2>
+        <p>Esta campaña no tiene promociones activas en este momento. Mientras tanto, podés ver todo nuestro catálogo.</p>
+        <a class="btn" routerLink="/products">Ver productos</a>
+    </section>
+    } @else {
+
+    <section class="products" aria-labelledby="products-title">
+        <h2 id="products-title" class="sr-only">Vinos de {{ c.name }}</h2>
+
+        <app-offer-catalog [products]="products()" />
+
+        <p class="footnote">El precio final de tu compra se confirma en el carrito: se aplica siempre el más conveniente para vos.</p>
+    </section>
+    }
+    }
+
+</div>

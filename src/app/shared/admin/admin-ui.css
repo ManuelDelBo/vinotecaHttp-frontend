@@ -62,7 +62,7 @@
     padding: 10px 16px;
     border: 1px solid transparent;
     border-radius: 9px;
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
     font: 600 13px/1.2 inherit;
     font-family: inherit;
@@ -72,12 +72,12 @@
 }
 
 .btn:hover:not(:disabled) {
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     transform: translateY(-2px);
 }
 
 .btn:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 
@@ -229,12 +229,12 @@
 
 .chip[aria-pressed='true'] {
     border-color: var(--wine-primary);
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
 }
 
 .chip:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 2px;
 }
 
@@ -281,7 +281,6 @@
 
 .field input:focus-visible,
 .field textarea:focus-visible {
-    outline: none;
     border-color: var(--wine-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
 }

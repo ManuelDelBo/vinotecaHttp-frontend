@@ -44,7 +44,7 @@
 }
 
 .file-button:focus-within {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 

@@ -180,7 +180,7 @@ describe('PromotionDetail', () => {
             await create(promotionFixture({ type: 'AMOUNT_OFF', discountValue: 1500, buyQty: null, payQty: null, detail: '$ 1.500' }));
 
             expect(text()).toContain('Descuento fijo por unidad');
-            expect(text()).toContain('$ 1.500,00 de descuento por cada unidad.');
+            expect(text()).toContain('$1.500 de descuento por cada unidad.');
         });
 
         it('FIXED_PRICE, with the promotional price of each variant', async () => {
@@ -192,7 +192,7 @@ describe('PromotionDetail', () => {
             expect(text()).toContain('Precio fijo');
             expect(text()).toContain('Cada variante se vende a su precio promocional.');
             expect(text()).toContain('Precio promocional');
-            expect(text()).toContain('$ 8.500,00');
+            expect(text()).toContain('$8.500');
             expect(text()).toContain('Falta el precio promocional.');
         });
 
@@ -264,7 +264,7 @@ describe('PromotionDetail', () => {
             expect(text()).toContain('Variantes específicas (2)');
             expect(rows[0]).toContain('Malbec Reserva');
             expect(rows[0]).toContain('750 ml');
-            expect(rows[0]).toContain('$ 10.000,00');
+            expect(rows[0]).toContain('$10.000');
             expect(rows[0]).not.toContain('No participa');
             expect(rows[1]).toContain('Torrontés');
             expect(rows[1]).toContain('No participa hoy');

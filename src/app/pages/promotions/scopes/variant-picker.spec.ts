@@ -73,9 +73,9 @@ describe('VariantPicker', () => {
         expect(rows()).toHaveLength(2);
         expect(rows()[0].textContent).toContain('Malbec Reserva');
         expect(rows()[0].textContent).toContain('750 ml');
-        expect(rows()[0].textContent).toContain('Precio de lista $ 10.000,00');
+        expect(rows()[0].textContent).toContain('Precio de lista $10.000');
         expect(rows()[1].textContent).toContain('375 ml');
-        expect(rows()[1].textContent).toContain('$ 5.500,00');
+        expect(rows()[1].textContent).toContain('$5.500');
     });
 
     it('searches with the Enter key without submitting an enclosing form', async () => {

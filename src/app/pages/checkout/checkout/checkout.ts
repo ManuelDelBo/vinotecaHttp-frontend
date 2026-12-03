@@ -9,15 +9,17 @@ import { CheckoutRequest, DeliveryType } from '../../../models/order';
 import { AddressService } from '../../../services/address.service';
 import { CartService } from '../../../services/cart.service';
 import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
+import { lineTotal, listPrice } from '../../../shared/offers/line-prices';
 import { PromoNote } from '../../../shared/promo-note/promo-note';
 import { OrderService } from '../../../services/order.service';
 import { UserService } from '../../../services/user.service';
 import { AddressDialog } from '../../../shared/address-dialog/address-dialog';
+import { MoneyPipe, formatMoney } from '../../../shared/money/money';
 
 const IDEMPOTENCY_STORAGE_KEY = 'vinoteca.checkout.idempotency';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, AddressDialog, PromoNote],
+  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, AddressDialog, PromoNote],
   selector: 'app-checkout',
   styleUrl: './checkout.css',
   templateUrl: './checkout.html',
@@ -173,14 +175,9 @@ export class Checkout implements OnInit {
     this.focusAddAddressButton();
   }
 
-  /** Importe final de la línea: lo calcula el backend. Solo si falta (respuesta sin desglose) se usa unitario × cantidad. */
-  lineTotal(item: CartItem): number {
-    return item.lineTotal ?? item.unitPrice * item.quantity;
-  }
-
-  listPrice(item: CartItem): number {
-    return item.originalUnitPrice ?? item.unitPrice;
-  }
+  /** Importe final de la línea y precio de lista: salen del backend (ver shared/offers/line-prices). */
+  readonly lineTotal = lineTotal;
+  readonly listPrice = listPrice;
 
   get hasDiscounts(): boolean {
     return (this.cart?.promotionsDiscountTotal ?? 0) > 0 && this.cart?.itemsOriginalTotal != null;
@@ -252,8 +249,8 @@ export class Checkout implements OnInit {
           // Los precios cambiaron desde que se cargó la página: no se creó ningún pedido (ni se tocó el stock ni el
           // carrito). Se muestran los dos importes, se recarga el carrito con los precios nuevos y la persona decide.
           // La clave de idempotencia se conserva: no hay pedido asociado.
-          this.errorMessage = `Los precios cambiaron: el total era ${this.money(error.error.expectedTotal)} y ahora es `
-            + `${this.money(error.error.currentTotal)}. Revisá el resumen y volvé a confirmar.`;
+          this.errorMessage = `Los precios cambiaron: el total era ${formatMoney(error.error.expectedTotal)} y ahora es `
+            + `${formatMoney(error.error.currentTotal)}. Revisá el resumen y volvé a confirmar.`;
           this.refreshCart();
         } else if (error?.status === 409) {
           const backendMessage = this.resolveError(error, '');
@@ -281,9 +278,6 @@ export class Checkout implements OnInit {
     });
   }
 
-  private money(amount: number): string {
-    return `$ ${Number(amount).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
 
   /** Relee el carrito sin borrar el mensaje de error que se está mostrando. */
   private refreshCart(): void {

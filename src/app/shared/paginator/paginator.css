@@ -67,7 +67,7 @@
 
 .pg-current {
     border-color: var(--wine-primary);
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
     font-weight: 600;
     cursor: default;
@@ -106,7 +106,6 @@
 
 .pg-size select:focus-visible,
 .pg-btn:focus-visible {
-    outline: none;
     border-color: var(--wine-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 18%, transparent);
 }

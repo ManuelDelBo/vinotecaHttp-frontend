@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 
-import { Cart as CartModel } from '../../../models/cart';
+import { Cart as CartModel, CartItem } from '../../../models/cart';
 import { AuthService } from '../../../services/auth.service';
 import { Order } from '../../../models/order';
 import { CartService } from '../../../services/cart.service';
@@ -10,6 +10,7 @@ import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { OrderService } from '../../../services/order.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { Cart } from './cart';
+import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions, refresh } from '../../../testing/live-regions';
 
 const cart: CartModel = {
   id: 'cart-1',
@@ -83,6 +84,7 @@ describe('Cart', () => {
     cancelOrder: ReturnType<typeof vi.fn>;
   };
   let pendingOrders: Order[] = [];
+  let cartSubject: BehaviorSubject<CartModel | null>;
 
   beforeEach(() => {
     pendingOrders = [];
@@ -94,7 +96,7 @@ describe('Cart', () => {
     transfer = { pending: vi.fn().mockReturnValue(transferPending), retry: vi.fn().mockResolvedValue(undefined) };
 
     cartService = {
-      cart$: of(currentCart),
+      cart$: (cartSubject = new BehaviorSubject<CartModel | null>(currentCart)).asObservable(),
       getCartOrNull: vi.fn().mockReturnValue(of(currentCart)),
       updateItemQuantity: vi.fn().mockReturnValue(of(cart)),
       removeItem: vi.fn().mockReturnValue(of({ ...cart, cartItems: [] })),
@@ -186,17 +188,121 @@ describe('Cart', () => {
       }]
     };
 
-    it('shows the list price, the promotion with its discount and the final subtotal of the line', async () => {
+    const quoted = (quantity: number, list: number, discount: number, extra: Partial<CartItem> = {}): CartModel => {
+      const original = list * quantity;
+
+      return {
+        ...cart,
+        totalAmount: original - discount,
+        itemsOriginalTotal: original,
+        promotionsDiscountTotal: discount,
+        cartItems: [{
+          ...cart.cartItems[0],
+          quantity,
+          unitPrice: (original - discount) / quantity,
+          originalUnitPrice: list,
+          originalTotal: original,
+          discountAmount: discount,
+          lineTotal: original - discount,
+          priceSource: discount > 0 ? 'PROMOTION' : 'RETAIL',
+          promotionName: 'descuento vino sin ventas',
+          promotionDetail: '2x1',
+          ...extra
+        }]
+      };
+    };
+
+    const text = (selector: string): string => ((fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('shows the list price, the discount below it and the final subtotal of the line', async () => {
       await configure(promoCart);
       const element = fixture.nativeElement as HTMLElement;
 
       expect(element.querySelector('.item-price')?.textContent).toContain('Precio de lista');
-      expect(element.querySelector('.item-price')?.textContent).toContain('$ 10,000.00');
-      expect(element.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Promo «Fin de semana» (2x1)');
-      expect(element.querySelector('.item-total strong')?.textContent).toContain('$ 20,000.00');
+      expect(element.querySelector('.item-price')?.textContent).toContain('$10.000');
+      expect(text('[data-testid="line-discount"]')).toBe('Promoción 2x1: -$10.000');
+      expect(element.querySelector('.item-price [data-testid="line-discount"]')).not.toBeNull();
+      expect(element.querySelector('.item-total strong')?.textContent).toContain('$20.000');
       // El unitario efectivo (6.666,67) es referencial: no se muestra ni se multiplica por la cantidad.
       expect(element.textContent).not.toContain('6,666.67');
       expect(component.lineTotal(promoCart.cartItems[0])).toBe(20000);
+    });
+
+    it('does not show the old violet box nor the internal name of the promotion', async () => {
+      await configure(promoCart);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('[data-testid="promo-note"], app-promo-note, .promo-note')).toBeNull();
+      expect(element.textContent).not.toContain('Fin de semana');
+      expect(element.textContent).not.toContain('Promo «');
+    });
+
+    describe('2x1 with a list price of $21.000 (amounts come from the backend)', () => {
+      const cases: [number, number, number, number][] = [
+        // cantidad, subtotal sin descuentos, descuento, total de la línea
+        [1, 21000, 0, 21000],
+        [2, 42000, 21000, 21000],
+        [3, 63000, 21000, 42000],
+        [4, 84000, 42000, 42000]
+      ];
+
+      for (const [quantity, original, discount, total] of cases) {
+        it(`quantity ${quantity}: list $21.000, discount ${discount}, line total ${total}, summary matches`, async () => {
+          await configure(quoted(quantity, 21000, discount));
+          const fmt = (n: number) => n.toLocaleString('es-AR');
+
+          expect(text('.item-price strong')).toBe('$21.000');
+          expect(text('.item-total strong')).toBe(`$${fmt(total)}`);
+
+          if (discount > 0) {
+            expect(text('[data-testid="line-discount"]')).toBe(`Promoción 2x1: -$${fmt(discount)}`);
+            expect(text('.cart-summary')).toContain(`Subtotal sin descuentos$${fmt(original)}`);
+            expect(text('[data-testid="cart-discounts"]')).toContain(`−$${fmt(discount)}`);
+          } else {
+            expect(fixture.nativeElement.querySelector('[data-testid="line-discount"]')).toBeNull();
+            expect(fixture.nativeElement.querySelector('[data-testid="cart-discounts"]')).toBeNull();
+          }
+
+          expect(text('.summary-row.total')).toContain(`$${fmt(total)}`);
+          expect(text('.cart-summary')).toContain(`Unidades${quantity}`);
+        });
+      }
+    });
+
+    it('3x2 is named after its benefit', async () => {
+      await configure(quoted(3, 10000, 10000, { promotionDetail: '3x2' }));
+
+      expect(text('[data-testid="line-discount"]')).toBe('Promoción 3x2: -$10.000');
+      expect(text('.item-total strong')).toBe('$20.000');
+    });
+
+    it('a fixed amount discount per unit is a simple «Descuento aplicado» with the list price kept', async () => {
+      await configure(quoted(1, 8000, 5000, { promotionDetail: '$ 5000 menos por unidad' }));
+
+      expect(text('.item-price strong')).toBe('$8.000');
+      expect(text('[data-testid="line-discount"]')).toBe('Descuento aplicado: -$5.000');
+      expect(text('.item-total strong')).toBe('$3.000');
+      expect(fixture.nativeElement.textContent).not.toContain('menos por unidad');
+    });
+
+    it('a fixed amount discount for two units shows the total discount of the backend', async () => {
+      await configure(quoted(2, 8000, 10000, { promotionDetail: '$ 5000 menos por unidad' }));
+
+      expect(text('[data-testid="line-discount"]')).toBe('Descuento aplicado: -$10.000');
+      expect(text('.item-total strong')).toBe('$6.000');
+    });
+
+    it('a percentage discount is a simple «Descuento aplicado»', async () => {
+      await configure(quoted(2, 10000, 4000, { promotionDetail: '20 %' }));
+
+      expect(text('[data-testid="line-discount"]')).toBe('Descuento aplicado: -$4.000');
+      expect(text('.item-total strong')).toBe('$16.000');
+    });
+
+    it('a special price is a simple «Descuento aplicado»', async () => {
+      await configure(quoted(1, 10000, 3000, { promotionDetail: 'Precio promocional' }));
+
+      expect(text('[data-testid="line-discount"]')).toBe('Descuento aplicado: -$3.000');
     });
 
     it('shows subtotal without discounts, discounts and total in the summary', async () => {
@@ -205,9 +311,9 @@ describe('Cart', () => {
       const summary = element.querySelector('.cart-summary')?.textContent ?? '';
 
       expect(summary).toContain('Subtotal sin descuentos');
-      expect(summary).toContain('$ 30,000.00');
-      expect(element.querySelector('[data-testid="cart-discounts"]')?.textContent).toContain('−$ 10,000.00');
-      expect(element.querySelector('.summary-row.total')?.textContent).toContain('$ 20,000.00');
+      expect(summary).toContain('$30.000');
+      expect(element.querySelector('[data-testid="cart-discounts"]')?.textContent).toContain('−$10.000');
+      expect(element.querySelector('.summary-row.total')?.textContent).toContain('$20.000');
     });
 
     it('a wholesale line is labelled as wholesale price', async () => {
@@ -216,17 +322,66 @@ describe('Cart', () => {
         cartItems: [{ ...promoCart.cartItems[0], priceSource: 'WHOLESALE', promotionName: null, promotionDetail: null }]
       });
 
-      expect(fixture.nativeElement.querySelector('[data-testid="promo-note"]')?.textContent).toContain('Precio mayorista');
+      expect(text('[data-testid="line-discount"]')).toContain('Precio mayorista: -$10.000');
     });
 
     it('without discounts it looks exactly as before', async () => {
       await configure(cart);
       const element = fixture.nativeElement as HTMLElement;
 
-      expect(element.querySelector('[data-testid="promo-note"]')).toBeNull();
+      expect(element.querySelector('[data-testid="line-discount"]')).toBeNull();
       expect(element.querySelector('[data-testid="cart-discounts"]')).toBeNull();
       expect(element.querySelector('.item-price')?.textContent).toContain('Precio unitario');
       expect(element.querySelector('.cart-summary')?.textContent).not.toContain('sin descuentos');
+    });
+
+    it('does not show a discount for a line that is not available', async () => {
+      await configure(quoted(2, 21000, 21000, { available: false, availability: 'OUT_OF_STOCK', availableStock: 0 }));
+
+      expect(fixture.nativeElement.querySelector('[data-testid="line-discount"]')).toBeNull();
+    });
+
+    describe('when the quantity changes', () => {
+      it('increasing asks the backend for the new quote and shows its amounts', async () => {
+        await configure(quoted(1, 21000, 0));
+        cartService.updateItemQuantity.mockImplementation(() => {
+          cartSubject.next(quoted(2, 21000, 21000));
+          return of(quoted(2, 21000, 21000));
+        });
+
+        component.changeQuantity(component.cart!.cartItems[0], 1);
+        fixture.detectChanges();
+
+        expect(cartService.updateItemQuantity).toHaveBeenCalledWith('variant-1', 2);
+        expect(text('[data-testid="line-discount"]')).toBe('Promoción 2x1: -$21.000');
+        expect(text('.item-total strong')).toBe('$21.000');
+      });
+
+      it('decreasing removes the discount when the benefit no longer applies', async () => {
+        await configure(quoted(2, 21000, 21000));
+        cartService.updateItemQuantity.mockImplementation(() => {
+          cartSubject.next(quoted(1, 21000, 0));
+          return of(quoted(1, 21000, 0));
+        });
+
+        component.changeQuantity(component.cart!.cartItems[0], -1);
+        fixture.detectChanges();
+
+        expect(cartService.updateItemQuantity).toHaveBeenCalledWith('variant-1', 1);
+        expect(fixture.nativeElement.querySelector('[data-testid="line-discount"]')).toBeNull();
+        expect(text('.item-total strong')).toBe('$21.000');
+      });
+
+      it('shows the error when the quote cannot be updated, without inventing a total', async () => {
+        await configure(quoted(2, 21000, 21000));
+        cartService.updateItemQuantity.mockReturnValue(throwError(() => ({ status: 409, error: 'No hay stock suficiente.' })));
+
+        component.changeQuantity(component.cart!.cartItems[0], 1);
+        fixture.detectChanges();
+
+        expect(text('.field-error')).toContain('No hay stock suficiente.');
+        expect(text('.item-total strong')).toBe('$21.000');
+      });
     });
   });
 
@@ -336,7 +491,7 @@ describe('Cart', () => {
       expect(section.textContent).toContain('#ABCDEF12');
       expect(section.textContent).toContain('Torrontés Dulce');
       expect(section.textContent).toContain('750 ml');
-      expect(section.textContent).toContain('4,500.00');
+      expect(section.textContent).toContain('$4.500');
       expect(section.textContent).toContain('Podés pagarla hasta');
       // El carrito vacío sigue mostrándose aparte.
       expect(fixture.nativeElement.textContent).toContain('Tu carrito está vacío');
@@ -528,4 +683,71 @@ describe('Cart', () => {
       expect(component.successMessage).toContain('no disponibles');
     });
   });
+
+  describe('accessible notices', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+
+    it('announces an error at once (role="alert") and a confirmation politely (role="status")', async () => {
+      await configure(cart);
+
+      component.errorMessage = 'No se pudo actualizar el carrito.';
+      component.successMessage = 'Producto quitado.';
+      refresh(fixture);
+
+      expect(root().querySelector('.message.error')?.getAttribute('role')).toBe('alert');
+      expect(root().querySelector('.message.success')?.getAttribute('role')).toBe('status');
+    });
+
+    it('identifies the loading state as a polite status', async () => {
+      await configure(cart);
+
+      component.loading = true;
+      refresh(fixture);
+
+      expect(root().querySelector('.loading')?.getAttribute('role')).toBe('status');
+      expect(root().querySelector('.loading')?.textContent).toContain('Cargando tu carrito');
+    });
+
+    it('announces the error of a quantity as an alert, and marks the items as busy while one is updating', async () => {
+      await configure(cart);
+      const id = cart.cartItems[0].productVariantId;
+
+      component.quantityErrors = { [id]: 'No hay stock suficiente.' };
+      component.updatingItemId = id;
+      refresh(fixture);
+
+      expect(root().querySelector('.field-error')?.getAttribute('role')).toBe('alert');
+      expect(root().querySelector('.cart-items')?.getAttribute('aria-busy')).toBe('true');
+
+      component.updatingItemId = null;
+      refresh(fixture);
+
+      expect(root().querySelector('.cart-items')?.getAttribute('aria-busy')).toBe('false');
+    });
+
+    it('does not repeat announcements: no live region inside another and no repeated message', async () => {
+      await configure(cart);
+
+      component.errorMessage = 'Falló algo.';
+      component.successMessage = 'Hecho.';
+      refresh(fixture);
+
+      expect(nestedLiveRegions(root())).toHaveLength(0);
+      expect(hasDuplicates(liveTexts(root()))).toBe(false);
+      expect(root().querySelectorAll('[role="alert"]')).toHaveLength(1);
+    });
+
+    it('stops announcing when the message goes away', async () => {
+      await configure(cart);
+
+      component.errorMessage = 'Falló algo.';
+      refresh(fixture);
+      expect(liveRegions(root()).some(region => region.getAttribute('role') === 'alert')).toBe(true);
+
+      component.errorMessage = '';
+      refresh(fixture);
+      expect(liveRegions(root()).some(region => region.getAttribute('role') === 'alert')).toBe(false);
+    });
+  });
+
 });

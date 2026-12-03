@@ -24,9 +24,10 @@ import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { MoneyPipe } from '../../../shared/money/money';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, PromoNote],
+  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote],
   selector: 'app-order-detail',
   styleUrl: './order-detail.css',
   templateUrl: './order-detail.html',

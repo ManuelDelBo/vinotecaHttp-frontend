@@ -6,6 +6,7 @@ import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { OrderSummary } from '../../../models/order';
 import { OrderList } from './order-list';
+import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions, refresh } from '../../../testing/live-regions';
 
 const order: OrderSummary = {
   id: 'order-12345678',
@@ -129,4 +130,22 @@ describe('OrderList (customer filter)', () => {
 
     expect(fixture.nativeElement.querySelector('.order-expiry')?.textContent).toContain('Pagala hasta el');
   });
+
+  describe('accessible notices', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+
+    it('announces the error as an alert and the loading as a polite status, without repeating', async () => {
+      await configure({}, {});
+
+      component.errorMessage = 'No se pudieron cargar los pedidos.';
+      component.loading = true;
+      refresh(fixture);
+
+      expect(root().querySelector('.message.error')?.getAttribute('role')).toBe('alert');
+      expect(root().querySelector('.loading')?.getAttribute('role')).toBe('status');
+      expect(nestedLiveRegions(root())).toHaveLength(0);
+      expect(hasDuplicates(liveTexts(root()))).toBe(false);
+    });
+  });
+
 });

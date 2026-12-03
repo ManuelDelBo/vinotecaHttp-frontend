@@ -80,7 +80,7 @@
   left: 0;
   width: 0;
   height: 2px;
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   transition: width 0.25s ease;
 }
 
@@ -96,7 +96,7 @@
   justify-content: center;
   padding: 11px 19px;
   border-radius: 9px;
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
   text-decoration: none;
   font-size: 14px;
@@ -108,7 +108,7 @@
 }
 
 .management-link:hover {
-  background: var(--wine-primary-hover);
+  background: var(--wine-primary-fill-hover);
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(103, 52, 81, 0.2);
 }
@@ -123,7 +123,7 @@
   border: 1px solid var(--wine-primary);
   border-radius: 9px;
   color: #ffffff;
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   text-decoration: none;
   font-size: 14px;
   font-weight: 600;
@@ -134,7 +134,7 @@
 }
 
 .login-link:hover {
-  background: var(--wine-primary-hover);
+  background: var(--wine-primary-fill-hover);
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(103, 52, 81, 0.2);
 }
@@ -160,7 +160,7 @@
 }
 
 .register-link:hover {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
   transform: translateY(-2px);
 }
@@ -200,7 +200,7 @@
 .nav-icon-link:focus-visible,
 .nav-icon-link.active,
 .nav-icon-link.is-open {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   border-color: var(--wine-primary);
   color: #ffffff;
   transform: translateY(-2px);
@@ -259,7 +259,6 @@
 .dropdown-item:focus-visible {
   background: var(--wine-surface-alt);
   color: var(--wine-primary);
-  outline: none;
 }
 
 .dropdown-divider {
@@ -280,6 +279,165 @@
 
 .nav-link.active {
   color: var(--wine-primary);
+}
+
+/* Menú de Ofertas: enlace + botón + panel. El hover es un atajo en escritorio; el botón sirve con teclado y con el dedo. */
+
+.offers-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.offers-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wine-text);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.offers-toggle svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+
+.offers-toggle:hover,
+.offers-toggle.is-open {
+  background: var(--wine-surface-alt);
+  color: var(--wine-primary);
+}
+
+.offers-toggle.is-open svg {
+  transform: rotate(180deg);
+}
+
+.offers-toggle:focus-visible,
+.offers-link:focus-visible,
+.offers-campaign:focus-visible,
+.offers-all:focus-visible {
+  outline: 3px solid var(--wine-focus);
+  outline-offset: 2px;
+}
+
+/* El contenedor llega hasta el enlace (sin hueco): al bajar el mouse al panel no se cierra. */
+.offers-dropdown {
+  position: absolute;
+  top: 100%;
+  left: -12px;
+  z-index: 200;
+  padding-top: 10px;
+}
+
+.offers-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 10px;
+  box-sizing: border-box;
+  background: var(--wine-surface);
+  border: 1px solid var(--wine-border);
+  border-radius: 14px;
+  box-shadow: 0 16px 38px rgba(46, 28, 39, 0.18);
+  animation: dropdown-in 0.16s ease both;
+}
+
+.offers-heading {
+  margin: 2px 6px 4px;
+  color: var(--wine-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.offers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.offers-campaign {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--wine-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.offers-campaign:hover,
+.offers-campaign:focus-visible {
+  background: var(--wine-surface-alt);
+  color: var(--wine-primary);
+}
+
+.offers-thumb {
+  flex: none;
+  width: 56px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--wine-surface-alt);
+}
+
+.offers-thumb-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--wine-border);
+  color: var(--wine-primary);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+}
+
+.offers-campaign-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.offers-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--wine-border);
+  border-radius: 0 0 10px 10px;
+  color: var(--wine-primary);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.18s ease;
+}
+
+.offers-all:first-child {
+  border-top: none;
+  border-radius: 10px;
+}
+
+.offers-all:hover {
+  background: var(--wine-surface-alt);
 }
 
 .nav-link.active::after {
@@ -305,7 +463,7 @@
   justify-content: center;
   border: 2px solid var(--wine-surface);
   border-radius: 999px;
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
@@ -409,7 +567,7 @@
 /* Efecto al pasar el mouse */
 
 .theme-toggle:hover {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
   border-color: var(--wine-primary);
 
@@ -462,6 +620,34 @@
 }
 
 @media (max-width: 600px) {
+  .offers-menu {
+    position: static;
+  }
+
+  .offers-dropdown {
+    top: 100%;
+    right: 16px;
+    left: 16px;
+    padding-top: 0;
+  }
+
+  .offers-panel {
+    width: auto;
+    max-width: none;
+  }
+
+  /* En celular los controles del encabezado tienen el área táctil cómoda de 44 px */
+  .offers-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .nav-icon-link,
+  .theme-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
   .header {
     padding: 16px;
     gap: 14px;
@@ -493,7 +679,8 @@
     transition: none;
   }
 
-  .profile-dropdown {
+  .profile-dropdown,
+  .offers-panel {
     animation: none;
   }
 }

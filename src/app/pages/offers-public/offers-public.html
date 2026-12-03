@@ -1,0 +1,76 @@
+<div class="offers-page">
+
+    <header class="page-head">
+        <h1>Ofertas</h1>
+        <p>Descubrí nuestras campañas y promociones exclusivas</p>
+    </header>
+
+    @if (loading()) {
+    <p class="state loading" role="status">Cargando ofertas...</p>
+    } @else if (failed()) {
+    <section class="state-card" role="alert" aria-labelledby="offers-error-title">
+        <h2 id="offers-error-title">No pudimos cargar las ofertas</h2>
+        <p>Hubo un problema de conexión o del servidor. Probá de nuevo en unos instantes.</p>
+        <button type="button" class="btn" (click)="retry()">Reintentar</button>
+    </section>
+    } @else {
+
+    @if (partialNotice(); as notice) {
+    <p class="notice" role="status">
+        {{ notice }}
+        <button type="button" class="notice-retry" (click)="retry()">Reintentar</button>
+    </p>
+    }
+
+    @if (!hasOffers()) {
+    <section class="state-card" aria-labelledby="offers-empty-title">
+        <h2 id="offers-empty-title">Por ahora no hay ofertas vigentes</h2>
+        <p>Volvé pronto: cada tanto sumamos campañas y promociones. Mientras tanto, podés explorar todo el catálogo.</p>
+        <a class="btn" routerLink="/products">Ver productos</a>
+    </section>
+    } @else {
+
+    <!-- Las campañas son la portada de la sección: banners a todo el ancho, siempre visibles, aunque los filtros no dejen productos. -->
+    @for (block of blocks(); track block.campaign.id) {
+    <section class="campaign-block" [attr.aria-labelledby]="'campaign-' + block.campaign.id">
+
+        <article class="banner">
+            @if (hasCover(block.campaign)) {
+            <img class="banner-cover" [src]="block.campaign.coverImageUrl" [alt]="'Portada de la campaña ' + block.campaign.name"
+                (error)="coverFailed(block.campaign)" />
+            } @else {
+            <div class="banner-cover cover-fallback" data-testid="cover-fallback" aria-hidden="true">
+                <span class="fallback-symbol">{{ initial(block.campaign) }}</span>
+            </div>
+            }
+
+            <div class="banner-text">
+                <h2 [id]="'campaign-' + block.campaign.id">{{ block.campaign.name }}</h2>
+
+                @if (block.campaign.description) {
+                <p class="tagline">{{ block.campaign.description }}</p>
+                }
+
+                <a class="banner-link" [routerLink]="['/campaigns', block.campaign.slug]"
+                    [attr.aria-label]="'Ver campaña ' + block.campaign.name">
+                    Ver campaña <span aria-hidden="true">→</span>
+                </a>
+            </div>
+        </article>
+
+        @if (block.state === 'failed') {
+        <p class="products-state" data-testid="campaign-products-failed">
+            No pudimos cargar los vinos de esta campaña.
+            <button type="button" class="notice-retry" (click)="retryCampaign(block.campaign)">Reintentar</button>
+        </p>
+        }
+    </section>
+    }
+
+    <app-offer-catalog [products]="products()" [campaigns]="campaignOptions()" [loading]="productsLoading()" />
+
+    <p class="footnote">El precio final de tu compra se confirma en el carrito: se aplica siempre el más conveniente para vos.</p>
+    }
+    }
+
+</div>

@@ -1,4 +1,4 @@
-<main class="home-page">
+<div class="home-page">
 
   <!-- PORTADA PRINCIPAL -->
   <section class="hero">
@@ -45,6 +45,9 @@
     </div>
   </section>
 
+  <!-- CAMPAÑA DESTACADA (no ocupa lugar si no hay campañas vigentes) -->
+  <app-featured-campaign />
+
   <!-- VINOS DESTACADOS -->
   <section class="featured-products" aria-labelledby="featured-title">
     <div class="section-heading">
@@ -81,7 +84,7 @@
                 <div class="featured-price">
                   @if (item.minPrice !== null) {
                     <small>Desde</small>
-                    <strong>{{ item.minPrice | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</strong>
+                    <strong>{{ item.minPrice | money }}</strong>
                   } @else {
                     <span>Consultar opciones</span>
                   }
@@ -116,7 +119,7 @@
     <div class="features-grid">
 
       <article class="feature-card">
-        <span class="feature-number">01</span>
+        <span class="feature-number" aria-hidden="true">01</span>
         <div class="feature-icon" aria-hidden="true">✦</div>
         <h3>Descubrí</h3>
         <p>
@@ -126,7 +129,7 @@
       </article>
 
       <article class="feature-card">
-        <span class="feature-number">02</span>
+        <span class="feature-number" aria-hidden="true">02</span>
         <div class="feature-icon" aria-hidden="true">◇</div>
         <h3>Elegí</h3>
         <p>
@@ -136,7 +139,7 @@
       </article>
 
       <article class="feature-card">
-        <span class="feature-number">03</span>
+        <span class="feature-number" aria-hidden="true">03</span>
         <div class="feature-icon" aria-hidden="true">✧</div>
         <h3>Disfrutá</h3>
         <p>
@@ -167,4 +170,4 @@
     </div>
   </section>
 
-</main>
+</div>

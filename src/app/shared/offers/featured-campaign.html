@@ -1,0 +1,25 @@
+@if (campaign(); as c) {
+<section class="featured-campaign" [attr.aria-labelledby]="'featured-campaign-' + c.id">
+    <article class="banner">
+        @if (hasCover()) {
+        <img class="banner-cover" [src]="c.coverImageUrl" [alt]="'Portada de la campaña ' + c.name" (error)="coverFailed()" />
+        } @else {
+        <div class="banner-cover cover-fallback" data-testid="cover-fallback" aria-hidden="true">
+            <span class="fallback-symbol">{{ initial() }}</span>
+        </div>
+        }
+
+        <div class="banner-text">
+            <h2 [id]="'featured-campaign-' + c.id">{{ c.name }}</h2>
+
+            @if (c.description) {
+            <p class="tagline">{{ c.description }}</p>
+            }
+
+            <a class="banner-link" [routerLink]="['/campaigns', c.slug]" [attr.aria-label]="'Ver campaña ' + c.name">
+                Ver campaña <span aria-hidden="true">→</span>
+            </a>
+        </div>
+    </article>
+</section>
+}

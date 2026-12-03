@@ -97,7 +97,7 @@
      padding: 10px 15px;
      border: 1px solid transparent;
      border-radius: 9px;
-     background: var(--wine-primary);
+     background: var(--wine-primary-fill);
      color: #fff;
      font: 600 13px/1.2 inherit;
      font-family: inherit;
@@ -106,12 +106,12 @@
  }
 
  button:hover:not(:disabled) {
-     background: var(--wine-primary-hover);
+     background: var(--wine-primary-fill-hover);
      transform: translateY(-2px);
  }
 
  button:focus-visible {
-     outline: 3px solid var(--wine-accent);
+     outline: 3px solid var(--wine-focus);
      outline-offset: 3px;
  }
 

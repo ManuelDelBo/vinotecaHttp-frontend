@@ -1,10 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { computed, signal } from '@angular/core';
+import { Observable, of, throwError } from 'rxjs';
+
+import { PublicCampaign } from '../../models/offers';
+import { OffersService } from '../../services/offers.service';
 
 import { ProductService } from '../../services/product.service';
 import { Product } from '../../models/product';
 import { Home } from './home';
+import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions } from '../../testing/live-regions';
 
 const makeProduct = (index: number, minPrice: number | null): Product => ({
   id: `prod-${index}`,
@@ -29,14 +34,27 @@ describe('Home featured products', () => {
   let fixture: ComponentFixture<Home>;
   let component: Home;
 
-  const configure = async (products: Product[]) => {
+  const campaigns = signal<PublicCampaign[]>([]);
+  let loadOffers: ReturnType<typeof vi.fn>;
+  let getCatalog: ReturnType<typeof vi.fn>;
+
+  const campaign = (): PublicCampaign => ({
+    id: 'c1', name: 'Hot Sale', description: 'Descuentos', slug: 'hot-sale', coverImageUrl: null,
+    startAt: '2026-01-01T00:00:00', endAt: '2026-12-31T00:00:00', promotionCount: 1, promotions: []
+  });
+
+  const configure = async (products: Product[], offers: { list?: PublicCampaign[]; load?: () => Observable<void> } = {}) => {
+    campaigns.set(offers.list ?? []);
+    loadOffers = vi.fn(offers.load ?? (() => of(undefined)));
+    getCatalog = vi.fn(() => of(products));
     await TestBed.configureTestingModule({
       imports: [Home],
       providers: [
         provideRouter([]),
+        { provide: OffersService, useValue: { load: loadOffers, featuredCampaign: computed(() => campaigns()[0] ?? null) } },
         {
           provide: ProductService,
-          useValue: { getCatalogProducts: () => of(products) }
+          useValue: { getCatalogProducts: getCatalog }
         }
       ]
     }).compileComponents();
@@ -92,4 +110,66 @@ describe('Home featured products', () => {
     expect(component.featuredProducts.map(item => item.product.id))
       .toEqual(['prod-1', 'prod-3', 'prod-4', 'prod-5']);
   });
+
+  describe('featured campaign banner', () => {
+    const products = [makeProduct(1, 1000)];
+    const el = () => fixture.nativeElement as HTMLElement;
+
+    it('shows the banner at the top of Home, after the hero and before the featured wines', async () => {
+      await configure(products, { list: [campaign()] });
+
+      const order = Array.from(el().querySelectorAll('.home-page > *')).map(node => node.className.split(' ')[0] || node.tagName.toLowerCase());
+
+      expect(order.slice(0, 3)).toEqual(['hero', 'app-featured-campaign', 'featured-products']);
+      expect(el().querySelector('app-featured-campaign h2')?.textContent).toBe('Hot Sale');
+      expect(el().querySelector('app-featured-campaign a.banner-link')?.getAttribute('href')).toBe('/campaigns/hot-sale');
+    });
+
+    it('keeps the hero and the rest of Home untouched', async () => {
+      await configure(products, { list: [campaign()] });
+
+      expect(el().querySelector('.hero h1')?.textContent).toContain('Cada vino tiene');
+      expect(el().querySelectorAll('.featured-card')).toHaveLength(1);
+      expect(el().querySelector('.experience')).not.toBeNull();
+      expect(el().querySelector('.home-cta')).not.toBeNull();
+    });
+
+    it('shows nothing and reserves no space when there are no campaigns', async () => {
+      await configure(products, { list: [] });
+
+      expect(el().querySelector('app-featured-campaign')?.children.length).toBe(0);
+      expect(el().querySelector('app-featured-campaign .banner')).toBeNull();
+    });
+
+    it('works normally when the offers cannot be loaded', async () => {
+      await configure(products, { load: () => throwError(() => new Error('boom')) });
+
+      expect(el().querySelector('app-featured-campaign .banner')).toBeNull();
+      expect(el().querySelectorAll('.featured-card')).toHaveLength(1);
+    });
+
+    it('uses the shared load once and does not duplicate requests', async () => {
+      await configure(products, { list: [campaign()] });
+
+      expect(loadOffers).toHaveBeenCalledTimes(1);
+      expect(getCatalog).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not block the wines while the offers are still loading', async () => {
+      await configure(products, { load: () => new Observable<void>(() => undefined) });
+
+      expect(el().querySelectorAll('.featured-card')).toHaveLength(1);
+      expect(el().querySelector('app-featured-campaign .banner')).toBeNull();
+    });
+  });
+
+  describe('page structure', () => {
+    it('has no <main> of its own: the only main landmark is the one of the layout', async () => {
+      await configure([makeProduct(1, 1000)], { list: [] });
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('main')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.home-page h1')).not.toBeNull();
+    });
+  });
+
 });

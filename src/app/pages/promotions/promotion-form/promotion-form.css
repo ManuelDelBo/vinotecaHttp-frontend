@@ -24,7 +24,6 @@
 }
 
 .field select:focus-visible {
-    outline: none;
     border-color: var(--wine-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
 }

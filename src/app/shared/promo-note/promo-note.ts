@@ -1,22 +1,27 @@
-import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { PriceSource } from '../../models/cart';
+import { discountLabel } from '../offers/discount-label';
+import { MoneyPipe } from '../money/money';
 
 /**
- * Aviso del descuento de UNA línea (carrito, checkout y detalle del pedido): «Promo "Fin de semana" (2x1) −$ 10.000,00»
- * o «Precio mayorista −$ 7.500,00». Todo lo que muestra viene del backend (nombre, detalle y descuento ya calculado): acá
- * no se calcula nada. Sin descuento (o sin desglose, como en pedidos históricos) no dibuja nada.
+ * Aviso del descuento de UNA línea (checkout y detalle del pedido). Todo lo que muestra viene del backend (detalle y descuento ya
+ * calculado): acá no se calcula nada. Sin descuento (o sin desglose, como en pedidos históricos) no dibuja nada.
+ *
+ * - Para el cliente (por omisión): la etiqueta comercial de `discountLabel`, la misma del carrito: «Promoción 2x1», «Descuento
+ *   aplicado» o «Precio mayorista». Nunca el nombre interno de la promoción.
+ * - Para el personal de gestión (`showInternalName`): «Promo «Fin de semana» (2x1)», con el nombre interno, útil para administrar
+ *   los pedidos.
  */
 @Component({
   selector: 'app-promo-note',
-  imports: [DecimalPipe],
+  imports: [MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (label(); as text) {
       <span class="promo-note" data-testid="promo-note">
         <span class="promo-label">{{ text }}</span>
-        <strong class="promo-discount">−$ {{ discount() | number:'1.2-2' }}</strong>
+        <strong class="promo-discount">−{{ discount() | money }}</strong>
       </span>
     }
   `,
@@ -44,26 +49,25 @@ export class PromoNote {
   readonly name = input<string | null | undefined>(null);
   readonly detail = input<string | null | undefined>(null);
   readonly discountAmount = input<number | null | undefined>(null);
+  /** Solo en la interfaz de gestión: muestra el nombre interno de la promoción. El cliente nunca lo ve. */
+  readonly showInternalName = input(false);
 
   readonly discount = computed(() => this.discountAmount() ?? 0);
 
   /** Texto del origen del descuento, o null si no hay nada que mostrar. */
   readonly label = computed(() => {
-    if (this.discount() <= 0) {
+    if (this.showInternalName() && this.source() === 'PROMOTION' && this.discount() > 0) {
+      const name = this.name()?.trim();
+      const detail = this.detail()?.trim();
+
+      return `Promo${name ? ` «${name}»` : ''}${detail ? ` (${detail})` : ''}`;
+    }
+
+    // Solo una promoción o el precio mayorista explican un descuento de la línea; cualquier otro origen no dibuja nada.
+    if (this.source() !== 'PROMOTION' && this.source() !== 'WHOLESALE') {
       return null;
     }
 
-    switch (this.source()) {
-      case 'PROMOTION': {
-        const name = this.name()?.trim();
-        const detail = this.detail()?.trim();
-
-        return `Promo${name ? ` «${name}»` : ''}${detail ? ` (${detail})` : ''}`;
-      }
-      case 'WHOLESALE':
-        return 'Precio mayorista';
-      default:
-        return null;
-    }
+    return discountLabel({ priceSource: this.source(), promotionDetail: this.detail(), discountAmount: this.discount() });
   });
 }

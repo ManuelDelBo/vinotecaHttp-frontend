@@ -9,7 +9,9 @@
     --profile-text: var(--wine-text);
     --profile-muted: var(--wine-muted);
     --profile-primary: var(--wine-primary);
+    --profile-primary-fill: var(--wine-primary-fill);
     --profile-primary-hover: var(--wine-primary-hover);
+    --profile-primary-hover-fill: var(--wine-primary-fill-hover);
     --profile-accent: var(--wine-accent);
     --profile-shadow: var(--wine-shadow);
 }
@@ -58,7 +60,7 @@
     height: 80px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: var(--profile-primary);
+    background: var(--profile-primary-fill);
     border: 2px solid var(--profile-accent);
     color: #fff;
     font-size: 27px;
@@ -283,7 +285,7 @@
     text-align: center;
 }
 
-.empty-state h3 {
+.empty-state h2 {
     margin: 0 0 10px;
     color: var(--profile-text);
     font-size: 19px;
@@ -365,7 +367,6 @@
     color: var(--profile-text);
     font-family: inherit;
     font-size: 14px;
-    outline: none;
     transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
 }
 
@@ -422,12 +423,12 @@ button:focus-visible {
 }
 
 .btn-primary {
-    background: var(--profile-primary);
+    background: var(--profile-primary-fill);
     color: #fff;
 }
 
 .btn-primary:hover:not(:disabled) {
-    background: var(--profile-primary-hover);
+    background: var(--profile-primary-hover-fill);
     transform: translateY(-2px);
     box-shadow: var(--profile-shadow);
 }

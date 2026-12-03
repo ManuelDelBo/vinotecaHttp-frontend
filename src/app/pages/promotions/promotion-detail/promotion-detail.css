@@ -43,6 +43,6 @@
 }
 
 .link:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 2px;
 }

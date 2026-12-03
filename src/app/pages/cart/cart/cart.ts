@@ -11,11 +11,13 @@ import { AuthService } from '../../../services/auth.service';
 import { GuestCartTransfer } from '../../../services/guest-cart-transfer';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
-import { PromoNote } from '../../../shared/promo-note/promo-note';
+import { discountLabel } from '../../../shared/offers/discount-label';
+import { lineTotal, listPrice } from '../../../shared/offers/line-prices';
 import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
+import { MoneyPipe } from '../../../shared/money/money';
 
 @Component({
-  imports: [CommonModule, RouterLink, PromoNote],
+  imports: [MoneyPipe, CommonModule, RouterLink],
   selector: 'app-cart',
   styleUrl: './cart.css',
   templateUrl: './cart.html',
@@ -424,14 +426,13 @@ export class Cart implements OnInit {
     });
   }
 
-  /** Importe final de la línea: lo calcula el backend. Solo si falta (respuesta sin desglose) se usa unitario × cantidad. */
-  lineTotal(item: CartItem): number {
-    return item.lineTotal ?? item.unitPrice * item.quantity;
-  }
+  /** Importe final de la línea y precio de lista: salen del backend (ver shared/offers/line-prices). */
+  readonly lineTotal = lineTotal;
+  readonly listPrice = listPrice;
 
-  /** Precio de lista unitario (el que se muestra junto al descuento). */
-  listPrice(item: CartItem): number {
-    return item.originalUnitPrice ?? item.unitPrice;
+  /** «Promoción 2x1», «Descuento aplicado» o «Precio mayorista» (nunca el nombre interno de la promoción). */
+  discountText(item: CartItem): string | null {
+    return discountLabel(item);
   }
 
   hasDiscount(item: CartItem): boolean {

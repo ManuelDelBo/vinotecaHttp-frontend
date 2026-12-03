@@ -117,7 +117,6 @@
 }
 
 .price-edit input:focus-visible {
-    outline: none;
     border-color: var(--wine-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
 }
@@ -157,12 +156,12 @@
 
 .scope-tab[aria-pressed='true'] {
     border-color: var(--wine-primary);
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
 }
 
 .scope-tab:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 2px;
 }
 
