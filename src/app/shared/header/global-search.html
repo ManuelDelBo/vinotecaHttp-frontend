@@ -1,0 +1,111 @@
+<button
+    #searchToggle
+    type="button"
+    class="nav-icon-link search-toggle"
+    [class.is-open]="open()"
+    (click)="toggleSearch()"
+    [attr.aria-expanded]="open()"
+    aria-controls="global-search-panel"
+    aria-label="Buscar"
+    title="Buscar">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+    </svg>
+</button>
+
+@if (open()) {
+<div class="search-panel" id="global-search-panel" role="search" aria-label="Buscador del catálogo">
+    <form class="search-form" (submit)="submit($event)">
+        <input
+            #searchInput
+            type="search"
+            class="search-input"
+            name="q"
+            autocomplete="off"
+            placeholder="Buscar productos, categorías o marcas"
+            aria-label="Buscar productos, categorías o marcas"
+            [value]="term()"
+            (input)="onInput($any($event.target).value)" />
+
+        <button type="button" class="search-close" aria-label="Cerrar buscador" (click)="close(true)">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+        </button>
+    </form>
+
+    <div class="search-body" aria-live="polite">
+        @if (!hasMinChars) {
+        <p class="search-hint" data-testid="search-hint">Escribí al menos {{ minChars }} letras para buscar.</p>
+        } @else if (state() === 'loading') {
+        <p class="search-hint" data-testid="search-loading" role="status">Buscando...</p>
+        } @else if (results(); as r) {
+        @if (r.failed) {
+        <p class="search-hint" data-testid="search-error" role="alert">
+            No pudimos buscar en este momento. Probá de nuevo en unos instantes.
+        </p>
+        } @else if (isEmpty) {
+        <p class="search-hint" data-testid="search-empty">
+            No encontramos coincidencias para «{{ r.term }}».
+            <a routerLink="/products" (click)="close()">Ver todo el catálogo</a>
+        </p>
+        } @else {
+
+        @if (r.categories.length > 0) {
+        <section class="search-group" data-testid="group-categories" aria-labelledby="search-categories">
+            <h3 id="search-categories">Categorías</h3>
+            <ul>
+                @for (category of r.categories; track category.id) {
+                <li>
+                    <a class="search-result" routerLink="/products" [queryParams]="categoryParams(category)" (click)="close()">
+                        {{ category.name }}
+                    </a>
+                </li>
+                }
+            </ul>
+        </section>
+        }
+
+        @if (r.products.length > 0) {
+        <section class="search-group" data-testid="group-products" aria-labelledby="search-products">
+            <h3 id="search-products">Productos</h3>
+            <ul>
+                @for (product of r.products; track product.id) {
+                <li>
+                    <a class="search-result" [routerLink]="['/products', product.id]" (click)="close()">
+                        <span>{{ product.name }}</span>
+                        <small>{{ product.brandName }}</small>
+                    </a>
+                </li>
+                }
+            </ul>
+            @if (r.totalProducts > r.products.length) {
+            <a class="search-more" routerLink="/products" [queryParams]="allProductsParams()" (click)="close()">
+                Ver los {{ r.totalProducts }} productos <span aria-hidden="true">→</span>
+            </a>
+            }
+        </section>
+        }
+
+        @if (r.brands.length > 0) {
+        <section class="search-group" data-testid="group-brands" aria-labelledby="search-brands">
+            <h3 id="search-brands">Marcas</h3>
+            <ul>
+                @for (brand of r.brands; track brand.id) {
+                <li>
+                    <a class="search-result" routerLink="/products" [queryParams]="brandParams(brand)" (click)="close()">
+                        {{ brand.name }}
+                    </a>
+                </li>
+                }
+            </ul>
+        </section>
+        }
+        }
+        }
+    </div>
+</div>
+}

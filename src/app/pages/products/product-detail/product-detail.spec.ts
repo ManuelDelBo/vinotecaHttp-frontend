@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -8,6 +8,7 @@ import { Product } from '../../../models/product';
 import { ProductVariant } from '../../../models/product-variant';
 import { AuthService } from '../../../services/auth.service';
 import { CartService } from '../../../services/cart.service';
+import { OffersService } from '../../../services/offers.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { CatalogService } from '../../../services/catalog.service';
 import { ProductService } from '../../../services/product.service';
@@ -57,6 +58,7 @@ describe('ProductDetail', () => {
     addItem: ReturnType<typeof vi.fn>;
     getCartOrNull: ReturnType<typeof vi.fn>;
     createOrUpdateCart: ReturnType<typeof vi.fn>;
+    previewGuest: ReturnType<typeof vi.fn>;
   };
   let catalogService: { getProductVariants: ReturnType<typeof vi.fn> };
   let variantService: {
@@ -68,7 +70,8 @@ describe('ProductDetail', () => {
     cartService = {
       addItem: vi.fn().mockReturnValue(of({ cartItems: [] })),
       getCartOrNull: vi.fn(),
-      createOrUpdateCart: vi.fn()
+      createOrUpdateCart: vi.fn(),
+      previewGuest: vi.fn().mockReturnValue(of({ cartItems: [] }))
     };
     catalogService = { getProductVariants: vi.fn().mockReturnValue(of([variant])) };
     variantService = {
@@ -89,6 +92,7 @@ describe('ProductDetail', () => {
         { provide: ProductVariantService, useValue: variantService },
         { provide: CatalogService, useValue: catalogService },
         { provide: CartService, useValue: cartService },
+        { provide: OffersService, useValue: { catalogPromotions: signal([]), loadCatalogPromotions: () => of(undefined) } },
         {
           provide: AuthService,
           useValue: {
@@ -121,7 +125,7 @@ describe('ProductDetail', () => {
 
     it('shows variants and prices, and lets a guest build a cart without logging in (VHT-46)', () => {
       expect(element.querySelectorAll('.variant-option').length).toBe(1);
-      expect(element.querySelector('.variant-price')?.textContent).toContain('1,500.00');
+      expect(element.querySelector('.variant-price')?.textContent).toContain('$1.500');
 
       component.selectVariant(variant);
       harness.detectChanges();

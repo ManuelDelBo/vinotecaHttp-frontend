@@ -1,0 +1,118 @@
+/* VINOTECA UTN - PAGINADOR DE LISTADOS DE GESTIÓN */
+:host {
+    display: block;
+    min-width: 0;
+    color: var(--wine-text);
+}
+
+.pg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+    margin: 26px 0 8px;
+    padding: 14px 18px;
+    background: var(--wine-surface);
+    border: 1px solid var(--wine-border);
+    border-radius: var(--wine-radius, 14px);
+    box-shadow: var(--wine-shadow);
+}
+
+.pg-summary {
+    margin: 0;
+    color: var(--wine-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.pg-summary strong {
+    color: var(--wine-text);
+    font-weight: 600;
+}
+
+.pg-pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pg-btn {
+    min-width: 38px;
+    height: 38px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color .2s ease, background-color .2s ease, color .2s ease;
+}
+
+.pg-btn:hover:not(:disabled):not(.pg-current) {
+    border-color: var(--wine-accent);
+}
+
+.pg-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.pg-current {
+    border-color: var(--wine-primary);
+    background: var(--wine-primary-fill);
+    color: #fff;
+    font-weight: 600;
+    cursor: default;
+}
+
+.pg-step {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.pg-gap {
+    display: inline-block;
+    min-width: 24px;
+    text-align: center;
+    color: var(--wine-muted);
+}
+
+.pg-size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--wine-muted);
+    font-size: 14px;
+}
+
+.pg-size select {
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.pg-size select:focus-visible,
+.pg-btn:focus-visible {
+    border-color: var(--wine-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 18%, transparent);
+}
+
+@media (max-width: 560px) {
+    .pg {
+        justify-content: center;
+        text-align: center;
+    }
+}

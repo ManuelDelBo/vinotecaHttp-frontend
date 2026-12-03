@@ -1,0 +1,38 @@
+<form class="search-bar" role="search" aria-label="Buscar en las ofertas" (submit)="$event.preventDefault(); search()">
+    <div class="search-field">
+        <label for="offer-search">Buscar producto</label>
+        <input id="offer-search" type="text" autocomplete="off" placeholder="Ingresá el nombre del producto"
+            [value]="searchText()" (input)="searchText.set($any($event.target).value)" />
+    </div>
+
+    <div class="search-actions">
+        <button type="submit" class="btn-search">Buscar</button>
+        <button type="button" class="btn-clear" (click)="clearAll()">Limpiar</button>
+    </div>
+</form>
+
+<div class="catalog-layout">
+
+    <app-filter-panel [groups]="groups()" [filters]="filters()" (filtersChange)="onFiltersChange($event)" />
+
+    <div class="catalog-content">
+
+        <div class="list-heading">
+            <p class="result-count" role="status" data-testid="result-count">{{ visible().length }} resultado(s)</p>
+            <app-listing-sort [value]="sort()" (sortChange)="onSortChange($event)" />
+        </div>
+
+        @if (visible().length > 0) {
+        <div class="products-grid">
+            @for (product of visible(); track product.productId) {
+            <app-offer-product-card [product]="product" />
+            }
+        </div>
+        } @else if (loading()) {
+        <p class="empty" role="status" data-testid="catalog-loading">Cargando vinos...</p>
+        } @else {
+        <p class="empty" data-testid="no-match">No hay productos que coincidan con los filtros.</p>
+        }
+
+    </div>
+</div>

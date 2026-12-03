@@ -1,0 +1,117 @@
+<button #toggle type="button" class="filter-toggle" aria-haspopup="dialog" aria-controls="filter-panel"
+    [attr.aria-expanded]="open()" (click)="openPanel()">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </svg>
+    Filtrar
+    @if (activeCount() > 0) {
+    <span class="filter-count" data-testid="active-count">
+        {{ activeCount() }}<span class="sr-only"> filtros activos</span>
+    </span>
+    }
+</button>
+
+@if (open()) {
+<div class="backdrop" data-testid="backdrop" aria-hidden="true" (click)="closePanel()"></div>
+}
+
+<aside #panel id="filter-panel" class="panel" [class.open]="open()" aria-label="Filtros" tabindex="-1"
+    [attr.role]="isMobile() ? 'dialog' : null" [attr.aria-modal]="isMobile() ? 'true' : null">
+
+    <header class="panel-head">
+        <h2>Filtros</h2>
+
+        @if (!isMobile() && draftCount() > 0) {
+        <button type="button" class="link-clear" (click)="clear()">Limpiar filtros</button>
+        }
+
+        <button type="button" class="panel-close" aria-label="Cerrar filtros" (click)="closePanel()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+        </button>
+    </header>
+
+    <div class="panel-body">
+
+        @for (group of groups(); track group.key) {
+        <section class="group" [attr.data-testid]="'group-' + group.key">
+            <h3>
+                <button type="button" class="group-toggle" [attr.aria-expanded]="!groupCollapsed(group)"
+                    [attr.aria-controls]="'filter-group-' + group.key" (click)="toggleGroup(group)">
+                    <span>{{ group.label }}</span>
+                    @if (selectedCount(group) > 0) {
+                    <span class="group-count">{{ selectedCount(group) }}</span>
+                    }
+                    <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </button>
+            </h3>
+
+            @if (!groupCollapsed(group)) {
+            @if (group.options.length === 0) {
+            <p class="group-empty" [id]="'filter-group-' + group.key">No hay opciones disponibles.</p>
+            } @else {
+            <ul class="options" [id]="'filter-group-' + group.key">
+                @for (option of group.options; track option.value) {
+                <li>
+                    <label class="option">
+                        <input type="checkbox" [checked]="isChecked(group, option)" (change)="toggleOption(group, option)" />
+                        <span>{{ option.label }}</span>
+                    </label>
+                </li>
+                }
+            </ul>
+            }
+            }
+        </section>
+        }
+
+        @if (showPrice()) {
+        <section class="group" data-testid="group-price">
+            <h3>
+                <button type="button" class="group-toggle" [attr.aria-expanded]="!priceCollapsed()"
+                    aria-controls="filter-group-price" (click)="togglePrice()">
+                    <span>Precio</span>
+                    @if (draft().minPrice !== null || draft().maxPrice !== null) {
+                    <span class="group-count">1</span>
+                    }
+                    <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </button>
+            </h3>
+
+            @if (!priceCollapsed()) {
+            <div class="price-fields" id="filter-group-price">
+                <label>
+                    <span>Mínimo</span>
+                    <input type="number" inputmode="decimal" min="0" placeholder="$ 0" aria-label="Precio mínimo"
+                        [class.invalid]="priceError()" [attr.aria-invalid]="priceError() ? 'true' : null"
+                        [value]="minText()" (input)="onMinInput($any($event.target).value)" (change)="commitPrice()" />
+                </label>
+
+                <span class="price-dash" aria-hidden="true">–</span>
+
+                <label>
+                    <span>Máximo</span>
+                    <input type="number" inputmode="decimal" min="0" placeholder="Sin límite" aria-label="Precio máximo"
+                        [class.invalid]="priceError()" [attr.aria-invalid]="priceError() ? 'true' : null"
+                        [value]="maxText()" (input)="onMaxInput($any($event.target).value)" (change)="commitPrice()" />
+                </label>
+            </div>
+
+            @if (priceError(); as error) {
+            <p class="price-error" role="alert">{{ error }}</p>
+            }
+            }
+        </section>
+        }
+    </div>
+
+    <footer class="panel-actions">
+        <button type="button" class="btn-clear" (click)="clear()">Limpiar filtros</button>
+        <button type="button" class="btn-apply" (click)="apply()">Ver resultados</button>
+    </footer>
+</aside>

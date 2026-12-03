@@ -1,0 +1,298 @@
+/* ==========================================
+   VINOTECA HTTP - OFERTAS (vidriera)
+   Claro / Oscuro (usa las variables --wine-*)
+   ========================================== */
+
+.offers-page {
+  display: block;
+  width: 100%;
+  max-width: var(--catalog-max-width);
+  margin: 0 auto;
+  padding: var(--catalog-padding);
+  box-sizing: border-box;
+  color: var(--wine-text);
+}
+
+.page-head {
+  margin-bottom: 36px;
+}
+
+.page-head h1 {
+  margin: 0 0 10px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(36px, 5.2vw, 60px);
+  font-weight: 500;
+  letter-spacing: -1.2px;
+  line-height: 1.1;
+}
+
+.page-head p {
+  margin: 0;
+  color: var(--wine-muted);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+/* ESTADOS */
+
+.state {
+  margin: 60px 0;
+  color: var(--wine-muted);
+  text-align: center;
+}
+
+.state-card {
+  max-width: 640px;
+  margin: 24px auto;
+  padding: 36px 32px;
+  background: var(--wine-surface);
+  border: 1px solid var(--wine-border);
+  border-radius: 18px;
+  box-shadow: var(--wine-shadow);
+  text-align: center;
+}
+
+.state-card h2 {
+  margin: 0 0 10px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.state-card p {
+  margin: 0 0 22px;
+  color: var(--wine-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 11px 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--wine-primary-fill);
+  color: #fff;
+  font: 600 14px/1.2 inherit;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.btn:hover {
+  background: var(--wine-primary-fill-hover);
+  transform: translateY(-2px);
+}
+
+.btn:focus-visible,
+.banner-link:focus-visible,
+.notice-retry:focus-visible {
+  outline: 3px solid var(--wine-focus);
+  outline-offset: 3px;
+}
+
+/* El enlace del banner va sobre la imagen oscura: el dorado se ve en ambos temas. */
+.banner-link:focus-visible {
+  outline-color: var(--wine-accent);
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 28px;
+  padding: 10px 16px;
+  border: 1px solid var(--wine-border);
+  border-left: 4px solid #c58a12;
+  border-radius: 10px;
+  background: var(--wine-surface);
+  color: var(--wine-text);
+  font-size: 14px;
+}
+
+.notice-retry {
+  padding: 4px 12px;
+  border: 1px solid var(--wine-border);
+  border-radius: 999px;
+  background: var(--wine-surface-alt);
+  color: var(--wine-text);
+  font: 600 13px/1.2 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.notice-retry:hover {
+  border-color: var(--wine-accent);
+}
+
+/* CAMPAÑA: BANNER */
+
+/* Las campañas son la portada: banners a todo el ancho del contenido, uno bajo otro, y el catálogo debajo. */
+.campaign-block {
+  margin-bottom: 28px;
+}
+
+.campaign-block:last-of-type {
+  margin-bottom: 36px;
+}
+
+.banner {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(240px, 32vw, 400px);
+  overflow: hidden;
+  background: var(--wine-surface-alt);
+  border: 1px solid var(--wine-border);
+  border-radius: 22px;
+  box-shadow: var(--wine-shadow);
+}
+
+.banner-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8%;
+  background:
+    radial-gradient(circle at 80% 30%, color-mix(in srgb, var(--wine-accent) 40%, transparent), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--wine-primary-fill) 55%, #1c171c), #1c171c);
+}
+
+.fallback-symbol {
+  color: #fff;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(90px, 16vw, 200px);
+  line-height: 1;
+  opacity: 0.22;
+}
+
+/* Velo oscuro para que el texto se lea sobre cualquier imagen, en claro y en oscuro */
+.banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(20, 12, 18, 0.82) 0%, rgba(20, 12, 18, 0.55) 45%, rgba(20, 12, 18, 0.05) 100%);
+  pointer-events: none;
+}
+
+.banner-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 620px;
+  padding: clamp(24px, 4vw, 48px);
+  color: #fff;
+}
+
+.banner-text h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(32px, 5vw, 58px);
+  font-weight: 500;
+  letter-spacing: -1px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+.tagline {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: clamp(15px, 1.6vw, 18px);
+  line-height: 1.5;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.banner-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: 4px;
+  padding: 9px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(4px);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.banner-link:hover {
+  background: #fff;
+  color: #2a1722;
+}
+
+/* ESTADO DE LOS PRODUCTOS DE UNA CAMPAÑA */
+
+.products-state {
+  margin: 16px 0 0;
+  color: var(--wine-muted);
+  font-size: 15px;
+}
+
+.footnote {
+  margin: 24px 0 0;
+  color: var(--wine-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .banner {
+    min-height: 280px;
+    border-radius: 18px;
+  }
+
+  /* En pantallas angostas el velo cubre todo el ancho: el texto va sobre la imagen */
+  .banner::after {
+    background: linear-gradient(0deg, rgba(20, 12, 18, 0.85) 0%, rgba(20, 12, 18, 0.45) 60%, rgba(20, 12, 18, 0.15) 100%);
+  }
+
+  .state-card {
+    padding: 28px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .banner-link {
+    transition: none;
+  }
+
+  .btn:hover {
+    transform: none;
+  }
+}
+
+/* La entrada de la página (estilos globales) deja un `transform` al terminar, que vuelve a este componente el «bloque» de todo
+   lo que tenga `position: fixed`: el panel lateral de filtros del celular quedaría pegado a la página y debajo del header (igual
+   que en Productos). Con `backwards` la animación se ve igual y no queda ningún transform. */
+:host {
+  animation-fill-mode: backwards;
+}

@@ -1,0 +1,8 @@
+/* VINOTECA UTN - ALCANCES INICIALES DE UNA PROMOCIÓN NUEVA (lo común está en admin-ui.css y scope-ui.css) */
+:host {
+    display: block;
+}
+
+.rejected {
+    color: #b84b53;
+}

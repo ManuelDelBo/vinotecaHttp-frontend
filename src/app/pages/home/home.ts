@@ -1,9 +1,11 @@
-import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Product } from '../../models/product';
+import { OffersService } from '../../services/offers.service';
 import { ProductService } from '../../services/product.service';
+import { FeaturedCampaign } from '../../shared/offers/featured-campaign';
+import { MoneyPipe } from '../../shared/money/money';
 
 interface FeaturedProduct {
     product: Product;
@@ -12,19 +14,22 @@ interface FeaturedProduct {
 
 @Component({
     selector: 'app-home',
-    imports: [RouterLink, CurrencyPipe],
+    imports: [MoneyPipe, RouterLink, FeaturedCampaign],
     templateUrl: './home.html',
     styleUrl: './home.css',
 })
 export class Home implements OnInit {
     private productService = inject(ProductService);
     private cdr = inject(ChangeDetectorRef);
+    private offers = inject(OffersService);
 
     featuredProducts: FeaturedProduct[] = [];
     loadingProducts = true;
     productsError = false;
 
     ngOnInit(): void {
+        // Carga compartida de ofertas: no bloquea el Home y, si falla, el banner simplemente no aparece.
+        this.offers.load().subscribe({ error: () => undefined });
         this.loadFeaturedProducts();
     }
 

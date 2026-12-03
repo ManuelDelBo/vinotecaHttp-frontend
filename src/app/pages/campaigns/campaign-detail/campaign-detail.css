@@ -1,0 +1,71 @@
+/* VINOTECA UTN - DETALLE DE CAMPAÑA (lo común está en shared/admin/admin-ui.css) */
+.status-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.path {
+    color: var(--wine-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.data {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+    gap: 24px;
+    align-items: start;
+}
+
+.facts {
+    margin: 0;
+}
+
+.facts div {
+    margin-bottom: 14px;
+}
+
+.facts dt {
+    color: var(--wine-muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+
+.facts dd {
+    margin: 3px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    object-fit: cover;
+    border: 1px solid var(--wine-border);
+    border-radius: 12px;
+    background: var(--wine-surface-alt);
+}
+
+.cover-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--wine-muted);
+    font-size: 13px;
+}
+
+@media (max-width: 860px) {
+    .data {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .data-cover {
+        order: -1;
+    }
+}

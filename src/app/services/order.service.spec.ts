@@ -32,6 +32,54 @@ describe('OrderService', () => {
     request.flush(backendOrder, { status: 201, statusText: 'Created' });
   });
 
+  it('sends the total the customer is looking at (expectedTotal) with two decimals, and not as part of the request data', () => {
+    service.checkout({ deliveryType: 'PICKUP' }, 'k', 20000).subscribe();
+
+    const request = http.expectOne(request => request.url === `${API_URL}/api/carts/checkout`);
+    expect(request.request.params.get('expectedTotal')).toBe('20000.00');
+    request.flush(backendOrder, { status: 201, statusText: 'Created' });
+  });
+
+  it('does not send expectedTotal when it is not given', () => {
+    service.checkout({ deliveryType: 'PICKUP' }, 'k').subscribe();
+
+    const request = http.expectOne(request => request.url === `${API_URL}/api/carts/checkout`);
+    expect(request.request.params.has('expectedTotal')).toBe(false);
+    request.flush(backendOrder, { status: 201, statusText: 'Created' });
+  });
+
+  it('maps the price breakdown of the order and its lines (and leaves nulls for historical orders)', () => {
+    let result: any;
+
+    service.getOrderById('o1').subscribe(order => (result = order));
+    http.expectOne(`${API_URL}/api/orders/o1`).flush({
+      ...backendOrder,
+      total: 20000,
+      itemsOriginalTotal: 30000,
+      promotionsDiscountTotal: 10000,
+      items: [{
+        externalId: 'i1', quantity: 3, unitPrice: 6666.67, subtotal: 20000,
+        originalUnitPrice: 10000, originalTotal: 30000, discountAmount: 10000, priceSource: 'PROMOTION',
+        promotionName: 'Fin de semana', promotionDetail: '2x1'
+      }]
+    });
+
+    expect(result.itemsOriginalTotal).toBe(30000);
+    expect(result.promotionsDiscountTotal).toBe(10000);
+    expect(result.items[0]).toMatchObject({
+      originalUnitPrice: 10000, originalTotal: 30000, discountAmount: 10000, subtotal: 20000,
+      priceSource: 'PROMOTION', promotionName: 'Fin de semana', promotionDetail: '2x1'
+    });
+
+    service.getOrderById('o2').subscribe(order => (result = order));
+    http.expectOne(`${API_URL}/api/orders/o2`).flush(backendOrder);
+
+    expect(result.itemsOriginalTotal).toBeNull();
+    expect(result.items[0].originalUnitPrice).toBeNull();
+    expect(result.items[0].discountAmount).toBeNull();
+    expect(result.items[0].priceSource).toBeNull();
+  });
+
   it('does not send an address for a pickup', () => {
     service.checkout({ deliveryType: 'PICKUP' }, 'k').subscribe();
 

@@ -64,7 +64,6 @@
     color: var(--wine-text);
     font: 14px/1.4 inherit;
     font-family: inherit;
-    outline: none;
     transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
 }
 
@@ -115,17 +114,17 @@
 }
 
 #acciones-formulario button:last-child {
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #fff;
 }
 
 #acciones-formulario button:last-child:hover {
-    background: var(--wine-primary-hover);
+    background: var(--wine-primary-fill-hover);
     transform: translateY(-2px);
 }
 
 #acciones-formulario button:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 

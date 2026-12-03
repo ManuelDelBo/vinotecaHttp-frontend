@@ -37,7 +37,25 @@
         </button>
     </div>
 
-    <div class="filters">
+    <!-- Catálogo público: el buscador por nombre; los demás filtros viven en el panel lateral. -->
+    <div class="search-bar" *ngIf="!isManagement">
+        <div class="search-field">
+            <label for="searchName">Buscar producto</label>
+            <input
+                id="searchName"
+                type="text"
+                [(ngModel)]="searchName"
+                (keyup.enter)="search()"
+                placeholder="Ingresá el nombre del producto">
+        </div>
+
+        <div class="filter-actions">
+            <button class="btn-primary" (click)="search()">Buscar</button>
+            <button class="btn-clear" (click)="clearFilters()">Limpiar</button>
+        </div>
+    </div>
+
+    <div class="filters" *ngIf="isManagement">
 
         <div class="search-field">
             <label for="searchName">Buscar producto</label>
@@ -98,13 +116,25 @@
         {{ errorMessage }}
     </div>
 
+    <div class="catalog-layout" [class.with-panel]="!isManagement">
+
+    <app-filter-panel
+        *ngIf="!isManagement"
+        [groups]="filterGroups"
+        [filters]="filters"
+        (filtersChange)="onPanelFiltersChange($event)" />
+
+    <div class="catalog-content">
+
     <div class="list-heading">
         <h2>{{ showingInactive ? 'Productos deshabilitados' : 'Productos' }}</h2>
 
         <div class="list-controls">
             <span>{{ products.length }} resultado(s)</span>
 
-            <div class="sort-field">
+            <app-listing-sort *ngIf="!isManagement" [value]="$any(sortBy)" (sortChange)="onSortChange($event)" />
+
+            <div class="sort-field" *ngIf="isManagement">
                 <label for="sortBy">Ordenar por:</label>
 
                 <select
@@ -128,7 +158,7 @@
 
     <div class="empty-state" *ngIf="!loading && products.length === 0">
         <div class="empty-icon">📦</div>
-        <h3>No hay productos para mostrar</h3>
+        <h2>No hay productos para mostrar</h2>
         <p>
             {{ showingInactive
                 ? 'No se encontraron productos deshabilitados.'
@@ -144,9 +174,42 @@
 
     <div class="products-grid" *ngIf="!loading && products.length > 0">
 
-        <article class="product-card" *ngFor="let product of paginatedProducts">
+        <ng-container *ngFor="let product of paginatedProducts">
+
+        <!-- Catálogo público: la tarjeta común de la tienda (la misma de Ofertas y de las campañas). Toda ella lleva al detalle. -->
+        <app-product-card
+            *ngIf="!isManagement; else managementCard"
+            [productId]="product.id"
+            [name]="product.name"
+            [imageUrl]="product.principalImagePath"
+            [badge]="offerOf(product)?.badge ?? null">
+
+            <app-offer-pricing *ngIf="offerOf(product) as offer; else regularPrice" [product]="offer" />
+
+            <ng-template #regularPrice>
+                <ng-container *ngIf="product.minPrice !== null; else noPrice">
+                    <p class="card-from">Desde</p>
+                    <p class="card-prices">
+                        <strong class="card-now">{{ product.minPrice | money }}</strong>
+                    </p>
+                </ng-container>
+
+                <ng-template #noPrice>
+                    <p class="card-from">Sin variantes disponibles</p>
+                </ng-template>
+            </ng-template>
+
+            <!-- Visible y con precio, pero sin unidades para comprar ahora. -->
+            <p class="card-stock" *ngIf="product.hasActiveVariants && !product.available">Sin stock</p>
+        </app-product-card>
+
+        <!-- Gestión: la tarjeta de siempre, con sus acciones. -->
+        <ng-template #managementCard>
+        <article class="product-card">
 
             <div class="product-image">
+                <app-offer-badge *ngIf="offerOf(product) as offer" [text]="offer.badge" />
+
                 <img *ngIf="product.principalImagePath" [src]="product.principalImagePath" [alt]="product.name"
                     loading="lazy" />
 
@@ -188,16 +251,20 @@
                     </div>
                 </div>
 
-                <div class="product-price">
+                <div class="product-price" [class.with-offer]="offerOf(product)">
+                    <app-offer-pricing *ngIf="offerOf(product) as offer; else regularPrice" [product]="offer" />
+
+                    <ng-template #regularPrice>
                     <ng-container *ngIf="product.minPrice !== null; else noPrice">
                         <span class="price-label">Desde</span>
                         <strong class="price-value">
-                            {{ product.minPrice | currency:'ARS':'symbol':'1.0-0':'es-AR' }}
+                            {{ product.minPrice | money }}
                         </strong>
                     </ng-container>
 
                     <ng-template #noPrice>
                         <span class="price-unavailable">Sin variantes disponibles</span>
+                    </ng-template>
                     </ng-template>
 
                     <!-- Visible y con precio, pero sin unidades para comprar ahora. -->
@@ -241,6 +308,9 @@
             </div>
 
         </article>
+        </ng-template>
+
+        </ng-container>
 
     </div>
 
@@ -272,5 +342,8 @@
             </button>
 
         </nav>
+
+    </div>
+    </div>
 
 </div>

@@ -1,0 +1,43 @@
+/* VINOTECA UTN - FORMULARIO DE PROMOCIONES (lo común está en shared/admin/admin-ui.css) */
+.optional {
+    color: var(--wine-muted);
+    font-weight: 400;
+}
+
+.field select {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.field select:hover:not(:disabled) {
+    border-color: var(--wine-accent);
+}
+
+.field select:focus-visible {
+    border-color: var(--wine-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
+}
+
+.field select.invalid {
+    border-color: #b84b53;
+}
+
+.locked {
+    margin: 0 0 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface-alt);
+    color: var(--wine-text);
+    overflow-wrap: anywhere;
+}

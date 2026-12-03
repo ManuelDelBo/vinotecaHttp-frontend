@@ -77,12 +77,12 @@
 }
 
 #btn-agregar {
-    background: var(--wine-primary, #632b50);
+    background: var(--wine-primary-fill, #632b50);
     color: #ffffff;
 }
 
 #btn-agregar:hover:not(:disabled) {
-    background: var(--wine-primary-hover, #4c203e);
+    background: var(--wine-primary-fill-hover, #4c203e);
     transform: translateY(-2px);
 }
 
@@ -185,12 +185,12 @@
 }
 
 .acciones-usuario a {
-    background: var(--wine-primary, #632b50);
+    background: var(--wine-primary-fill, #632b50);
     color: #ffffff;
 }
 
 .acciones-usuario a:hover {
-    background: var(--wine-primary-hover, #4c203e);
+    background: var(--wine-primary-fill-hover, #4c203e);
     transform: translateY(-2px);
 }
 
@@ -220,7 +220,7 @@
 .acciones-usuario a:focus-visible,
 .acciones-usuario button:focus-visible,
 #btn-volver:focus-visible {
-    outline: 3px solid var(--wine-accent, #c6a16b);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 
@@ -300,7 +300,7 @@
 
 :host-context(html.dark) #btn-agregar,
 :host-context(html.dark) .acciones-usuario a {
-    background: var(--wine-primary, #95637e);
+    background: var(--wine-primary-fill, #95637e);
     color: #ffffff;
 }
 

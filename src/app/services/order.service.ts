@@ -26,6 +26,12 @@ export class OrderService {
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             subtotal: item.subtotal,
+            originalUnitPrice: item.originalUnitPrice ?? null,
+            originalTotal: item.originalTotal ?? null,
+            discountAmount: item.discountAmount ?? null,
+            priceSource: item.priceSource ?? null,
+            promotionName: item.promotionName ?? null,
+            promotionDetail: item.promotionDetail ?? null,
             productName: item.productName ?? null,
             variantAttribute: item.variantAttribute ?? null
         };
@@ -37,6 +43,8 @@ export class OrderService {
             userId: order.userExternalId,
             addressId: order.addressExternalId ?? null,
             total: order.total,
+            itemsOriginalTotal: order.itemsOriginalTotal ?? null,
+            promotionsDiscountTotal: order.promotionsDiscountTotal ?? null,
             createdAt: order.createdAt,
             status: order.status,
             deliveryType: order.deliveryType,
@@ -74,8 +82,14 @@ export class OrderService {
      * El backend recibe deliveryType y addressId como query params y
      * exige el header Idempotency-Key.
      */
-    checkout(request: CheckoutRequest, idempotencyKey: string): Observable<CheckoutOutcome> {
+    checkout(request: CheckoutRequest, idempotencyKey: string, expectedTotal?: number): Observable<CheckoutOutcome> {
         let params = new HttpParams().set('deliveryType', request.deliveryType);
+
+        // Total que el cliente está viendo: si cambió (por ejemplo, venció una promoción) el backend no crea el pedido
+        // y responde 409 CHECKOUT_PRICE_CHANGED. No forma parte de la clave de idempotencia.
+        if (expectedTotal !== undefined) {
+            params = params.set('expectedTotal', expectedTotal.toFixed(2));
+        }
 
         if (request.addressId) {
             params = params.set('addressId', request.addressId);

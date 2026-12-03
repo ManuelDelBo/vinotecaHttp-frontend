@@ -27,13 +27,13 @@
         </button>
     </div>
 
-    <div class="message error" *ngIf="errorMessage">{{ errorMessage }}</div>
+    <div class="message error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</div>
 
-    <div class="loading" *ngIf="loading">Cargando pedidos...</div>
+    <div class="loading" role="status" *ngIf="loading">Cargando pedidos...</div>
 
     <ng-container *ngIf="!loading && !errorMessage">
         <div class="empty-state" *ngIf="orders.length === 0">
-            <h3>{{ hasUserFilter ? 'Este cliente todavía no tiene órdenes' : (isStaff ? 'Todavía no hay órdenes registradas' : 'Todavía no realizaste ningún pedido') }}</h3>
+            <h2>{{ hasUserFilter ? 'Este cliente todavía no tiene órdenes' : (isStaff ? 'Todavía no hay órdenes registradas' : 'Todavía no realizaste ningún pedido') }}</h2>
             <p>{{ hasUserFilter ? 'Cuando el cliente realice una compra, aparecerá en esta lista.' : (isStaff ? 'Las órdenes creadas por los clientes aparecerán acá.' : 'Cuando confirmes una compra vas a poder seguirla desde esta sección.') }}</p>
             <a class="btn-primary" *ngIf="!isStaff" routerLink="/products">Ver catálogo</a>
         </div>
@@ -55,7 +55,7 @@
 
                 <div class="order-customer" *ngIf="isStaff">{{ order.customerName || 'Cliente' }}</div>
 
-                <div class="order-total">$ {{ order.total | number:'1.2-2' }}</div>
+                <div class="order-total">{{ order.total | money }}</div>
 
                 <div class="order-status">
                     <span class="status-badge" [ngClass]="statusClass(order.status)">

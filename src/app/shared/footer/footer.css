@@ -6,7 +6,7 @@
 .footer {
   width: 100%;
   margin-top: auto;
-  padding: 55px 6% 22px;
+  padding: 55px 0 22px;
   box-sizing: border-box;
 
   background: linear-gradient(
@@ -28,9 +28,11 @@
   align-items: flex-start;
   gap: 40px;
 
-  max-width: 1400px;
+  /* El mismo ancho y los mismos márgenes laterales que los catálogos: el texto queda alineado con su contenido */
+  max-width: var(--catalog-max-width);
   margin: 0 auto;
-  padding-bottom: 35px;
+  padding: 0 var(--catalog-padding-x) 35px;
+  box-sizing: border-box;
 }
 
 /* Identidad de marca */
@@ -79,13 +81,20 @@
 /* Separador y copyright */
 
 .footer-bottom {
-  max-width: 1400px;
+  max-width: var(--catalog-max-width);
   margin: 0 auto;
-
-  padding-top: 22px;
-  border-top: 1px solid rgba(197, 167, 123, 0.25);
+  padding: 0 var(--catalog-padding-x);
+  box-sizing: border-box;
 
   text-align: center;
+}
+
+/* El separador respeta los mismos márgenes laterales que el contenido */
+.footer-bottom::before {
+  content: '';
+  display: block;
+  margin-bottom: 22px;
+  border-top: 1px solid rgba(197, 167, 123, 0.25);
 }
 
 .footer-bottom p {
@@ -101,7 +110,7 @@
 
 @media (max-width: 768px) {
   .footer {
-    padding: 40px 5% 20px;
+    padding: 40px 0 20px;
   }
 
   .footer-content {
@@ -127,4 +136,9 @@
   .footer-bottom {
     text-align: left;
   }
+}
+
+/* El footer es siempre oscuro: el anillo de foco del tema claro (vino) no se vería sobre él. */
+.footer :focus-visible {
+  outline-color: #c5a77b;
 }

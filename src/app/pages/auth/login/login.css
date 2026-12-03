@@ -96,7 +96,6 @@
 
   font-family: inherit;
   font-size: 14px;
-  outline: none;
 
   transition:
     background-color 0.3s ease,
@@ -139,7 +138,7 @@
   border: none;
   border-radius: 9px;
 
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
 
   font-family: inherit;
@@ -156,7 +155,7 @@
 }
 
 .login-form button:hover:not(:disabled) {
-  background: var(--wine-primary-hover);
+  background: var(--wine-primary-fill-hover);
   transform: translateY(-2px);
   box-shadow: 0 8px 22px rgba(103, 52, 81, 0.22);
 }
@@ -166,7 +165,7 @@
 }
 
 .login-form button:focus-visible {
-  outline: 3px solid var(--wine-accent);
+  outline: 3px solid var(--wine-focus);
   outline-offset: 3px;
 }
 
@@ -202,7 +201,7 @@
 }
 
 .login-form a:focus-visible {
-  outline: 2px solid var(--wine-accent);
+  outline: 2px solid var(--wine-focus);
   outline-offset: 3px;
   border-radius: 2px;
 }

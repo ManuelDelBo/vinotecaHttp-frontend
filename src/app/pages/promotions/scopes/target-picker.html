@@ -1,0 +1,74 @@
+<div class="picker">
+
+    <!-- Sin <form>: este selector también vive dentro del formulario de alta y un submit anidado lo enviaría. -->
+    <div class="search" role="search">
+        <label class="sr-only" [for]="'target-search-' + type()">
+            {{ isProduct() ? 'Buscar productos por nombre' : type() === 'CATEGORY' ? 'Filtrar categorías' : 'Filtrar marcas' }}
+        </label>
+        <input [id]="'target-search-' + type()" type="search" [name]="'target-search-' + type()" [ngModel]="query()"
+            (ngModelChange)="query.set($event)" [ngModelOptions]="{ standalone: true }" autocomplete="off"
+            (keydown.enter)="$event.preventDefault(); search()" [disabled]="disabled()"
+            [placeholder]="isProduct() ? 'Nombre del producto (por ejemplo: Malbec)' : type() === 'CATEGORY' ? 'Filtrar categorías' : 'Filtrar marcas'" />
+        @if (isProduct()) {
+        <button type="button" class="btn btn-secondary btn-small" [disabled]="disabled() || loading()" (click)="search()">
+            {{ loading() ? 'Buscando...' : 'Buscar' }}
+        </button>
+        }
+    </div>
+
+    @if (tooShort()) {
+    <p class="field-error" role="alert">Escribí al menos {{ minLength }} letras del nombre del producto.</p>
+    }
+
+    @if (error()) {
+    <p class="field-error" role="alert">
+        {{ error() }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="reload()">Reintentar</button>
+    </p>
+    }
+
+    @if (loading() && !options()) {
+    <p class="muted" role="status">Cargando...</p>
+    }
+
+    @if (options() !== null) {
+    @if (visible().length === 0) {
+    <p class="muted">
+        @if (isProduct()) {
+        No hay productos activos que se llamen «{{ searched() }}».
+        } @else if (query().trim()) {
+        Ninguna {{ type() === 'CATEGORY' ? 'categoría' : 'marca' }} coincide con «{{ query().trim() }}».
+        } @else {
+        No hay {{ type() === 'CATEGORY' ? 'categorías' : 'marcas' }} activas.
+        }
+    </p>
+    } @else {
+    <ul class="scope-list results" [attr.aria-busy]="loading()" [attr.aria-label]="'Opciones: ' + kindLabels[type()]">
+        @for (target of visible(); track target.id) {
+        <li class="scope-item" [attr.data-kind]="type()">
+            <span class="scope-main">
+                <strong>{{ target.name }}</strong>
+                @if (target.detail) {
+                <span class="scope-sub">{{ target.detail }}</span>
+                }
+            </span>
+            <span class="scope-actions">
+                @if (isAdded(target)) {
+                <span class="added" aria-label="Ya asociada">✓ Ya asociada</span>
+                } @else {
+                <button type="button" class="btn btn-secondary btn-small" [disabled]="disabled()"
+                    [attr.aria-label]="'Agregar ' + kindLabels[type()].toLowerCase() + ' ' + target.name" (click)="pick(target)">
+                    Agregar
+                </button>
+                }
+            </span>
+        </li>
+        }
+    </ul>
+    @if (hidden() > 0) {
+    <p class="muted">Hay {{ hidden() }} resultados más: escribí más letras para afinar.</p>
+    }
+    }
+    }
+
+</div>

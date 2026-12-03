@@ -7,9 +7,9 @@
 
 .products-page {
   width: 100%;
-  max-width: 1500px;
+  max-width: var(--catalog-max-width);
   margin: 0 auto;
-  padding: 48px 5%;
+  padding: var(--catalog-padding);
   box-sizing: border-box;
   color: var(--wine-text);
 }
@@ -89,19 +89,19 @@ button:active {
 }
 
 button:focus-visible {
-  outline: 3px solid var(--wine-accent);
+  outline: 3px solid var(--wine-focus);
   outline-offset: 3px;
 }
 
 /* Botón principal */
 
 .btn-primary {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
 }
 
 .btn-primary:hover {
-  background: var(--wine-primary-hover);
+  background: var(--wine-primary-fill-hover);
   box-shadow: 0 6px 18px rgba(103, 52, 81, 0.2);
 }
 
@@ -182,7 +182,6 @@ button:focus-visible {
 
 .filters input:focus,
 .filters select:focus {
-  outline: none;
   border-color: var(--wine-primary);
   box-shadow: 0 0 0 3px rgba(103, 52, 81, 0.12);
 }
@@ -255,7 +254,7 @@ button:focus-visible {
 }
 
 .context-banner .btn-clear:hover {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
 }
 
@@ -329,6 +328,7 @@ button:focus-visible {
 /* IMAGEN */
 
 .product-image {
+  position: relative;
   width: 100%;
   height: 240px;
   overflow: hidden;
@@ -492,6 +492,10 @@ button:focus-visible {
   border-top: 1px solid var(--wine-border);
 }
 
+.product-price.with-offer {
+  display: block;
+}
+
 .price-label {
   color: var(--wine-muted);
   font-size: 11px;
@@ -544,7 +548,7 @@ button:focus-visible {
 }
 
 .btn-outline:hover {
-  background: var(--wine-primary);
+  background: var(--wine-primary-fill);
   color: #ffffff;
 }
 
@@ -592,7 +596,7 @@ button:focus-visible {
   font-size: 40px;
 }
 
-.empty-state h3 {
+.empty-state h2 {
   margin: 0 0 10px;
   color: var(--wine-text);
   font-family: Georgia, 'Times New Roman', serif;
@@ -649,10 +653,6 @@ button:focus-visible {
    ========================================== */
 
 @media (max-width: 650px) {
-  .products-page {
-    padding: 28px 16px;
-  }
-
   .page-header {
     flex-direction: column;
     align-items: flex-start;
@@ -793,7 +793,7 @@ button:focus-visible {
 }
 
 .pagination-btn:hover:not(:disabled) {
-    background: var(--wine-primary);
+    background: var(--wine-primary-fill);
     color: #ffffff;
     border-color: var(--wine-primary);
     transform: translateY(-2px);
@@ -806,7 +806,7 @@ button:focus-visible {
 }
 
 .pagination-btn:focus-visible {
-    outline: 3px solid var(--wine-accent);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 
@@ -888,7 +888,6 @@ button:focus-visible {
 }
 
 .sort-field select:focus {
-    outline: none;
     border-color: var(--wine-primary);
     box-shadow: 0 0 0 3px rgba(103, 52, 81, 0.12);
 }
@@ -928,4 +927,143 @@ button:focus-visible {
   font-size: 12px;
   font-weight: 600;
   vertical-align: middle;
+}
+
+/* ==========================================
+   CATÁLOGO PÚBLICO: BUSCADOR + PANEL DE FILTROS LATERAL
+   ========================================== */
+
+.search-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+
+  margin-bottom: 28px;
+  padding: 20px 25px;
+
+  background: var(--wine-surface);
+  border: 1px solid var(--wine-border);
+  border-radius: 16px;
+  box-shadow: var(--wine-shadow);
+}
+
+.search-bar .search-field {
+  flex: 1;
+}
+
+.search-bar label {
+  display: block;
+  margin-bottom: 9px;
+  color: var(--wine-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.search-bar input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+
+  background: var(--wine-bg);
+  color: var(--wine-text);
+  border: 1px solid var(--wine-border);
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 13px;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.search-bar input::placeholder {
+  color: var(--wine-muted);
+  opacity: 0.8;
+}
+
+.search-bar input:focus {
+  border-color: var(--wine-primary);
+  box-shadow: 0 0 0 3px rgba(103, 52, 81, 0.12);
+}
+
+/* Con panel: columna de filtros a la izquierda (sticky) y el listado a la derecha. */
+
+.catalog-layout.with-panel {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 32px;
+}
+
+.catalog-content {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .catalog-layout.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
+@media (max-width: 650px) {
+  .search-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .search-bar .filter-actions button {
+    flex: 1;
+  }
+}
+
+/* La entrada de la página (estilos globales) deja un `transform` aplicado al terminar. Eso vuelve al contenedor de este
+   componente el «bloque» de todo lo que tenga `position: fixed` (el panel lateral de filtros del celular quedaba pegado a la
+   página, no a la pantalla, y debajo del header). Con `backwards` la animación se ve igual y al terminar no queda ningún transform. */
+:host {
+  animation-fill-mode: backwards;
+}
+
+/* ==========================================
+   TARJETA PÚBLICA (la común de la tienda: app-product-card)
+   El contenido proyectado pertenece a esta pantalla; el aspecto de la tarjeta, a ProductCard.
+   ========================================== */
+
+.card-from {
+  margin: 0;
+  color: var(--wine-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.card-prices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 12px 0 0;
+}
+
+.card-now {
+  color: var(--wine-primary);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.card-stock {
+  align-self: flex-start;
+  margin: 12px 0 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fbf3e0;
+  color: #7a5a14;
+  border: 1px solid #ecd9a8;
+  font-size: 12px;
+  font-weight: 600;
 }

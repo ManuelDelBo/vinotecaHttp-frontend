@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { PromoNote } from '../../../shared/promo-note/promo-note';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -23,9 +24,10 @@ import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
 import { ModalService } from '../../../shared/modal/modal.service';
+import { MoneyPipe } from '../../../shared/money/money';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote],
   selector: 'app-order-detail',
   styleUrl: './order-detail.css',
   templateUrl: './order-detail.html',
@@ -76,6 +78,11 @@ export class OrderDetail implements OnInit {
     this.userName = this.route.snapshot.queryParamMap.get('userName') ?? '';
 
     this.loadOrder();
+  }
+
+  /** El pedido tiene desglose (posterior a la V6) y hubo descuentos: se muestran «Subtotal sin descuentos» y «Descuentos». */
+  get hasDiscounts(): boolean {
+    return (this.order?.promotionsDiscountTotal ?? 0) > 0 && this.order?.itemsOriginalTotal != null;
   }
 
   get isStaff(): boolean {

@@ -15,12 +15,25 @@
 
   /* Textos */
   --wine-text: #282127;
-  --wine-muted: #71666c;
+  --wine-muted: #6b6066;
 
   /* Colores principales */
   --wine-primary: #673451;
   --wine-primary-hover: #50253e;
   --wine-accent: #c5a77b;
+
+  /* Relleno de botones y badges (texto blanco encima). En claro es el mismo color principal; en oscuro es más profundo para
+     que el blanco llegue a 4,5:1, mientras el principal (que ahí se usa como texto) es más claro. */
+  --wine-primary-fill: var(--wine-primary);
+  --wine-primary-fill-hover: var(--wine-primary-hover);
+
+  /* Contenedor de los catálogos (Productos, Ofertas y campañas) y del footer: el mismo ancho y los mismos márgenes */
+  --catalog-max-width: 1500px;
+  --catalog-padding-x: 5%;
+  --catalog-padding: 48px var(--catalog-padding-x);
+
+  /* Anillo de foco: 3:1 como mínimo contra el fondo */
+  --wine-focus: #673451;
 
   /* Bordes y sombras */
   --wine-border: #e4d9cf;
@@ -29,6 +42,14 @@
 
   /* Tipografía */
   font-family: 'Inter', system-ui, 'Segoe UI', sans-serif;
+}
+
+/* En celular el contenedor de los catálogos baja sus márgenes (sin ancho fijo) */
+@media (max-width: 650px) {
+  :root {
+    --catalog-padding-x: 16px;
+    --catalog-padding: 28px 16px;
+  }
 }
 
 /* Estilos generales */
@@ -44,9 +65,16 @@ body {
 }
 
 /* Accesibilidad */
+/* Indicador de foco global (botones, enlaces y campos); los campos suman además su propio borde de color. */
 :focus-visible {
-  outline: 3px solid var(--wine-accent);
+  outline: 3px solid var(--wine-focus);
   outline-offset: 3px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 2px;
 }
 
 /* ====================================
@@ -69,8 +97,11 @@ html.dark {
   --wine-text: #f7f0ea;
   --wine-muted: #c7b9c2;
 
-  --wine-primary: #a36e91;
-  --wine-primary-hover: #bc8baa;
+  --wine-primary: #bb8eaa;
+  --wine-primary-hover: #d1a7c1;
+  --wine-primary-fill: #8a5577;
+  --wine-primary-fill-hover: #744a64;
+  --wine-focus: #c5a77b;
 
   --wine-border: #51414d;
   --wine-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);

@@ -129,7 +129,7 @@
 }
 
 .dialog-actions button:focus-visible {
-    outline: 3px solid var(--wine-accent, #c8a77c);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 3px;
 }
 
@@ -152,12 +152,12 @@
 
 .btn-confirm {
     border: 1px solid var(--wine-primary, #6d3559);
-    background: var(--wine-primary, #6d3559);
+    background: var(--wine-primary-fill, #6d3559);
     color: #fff;
 }
 
 .btn-confirm:hover:not(:disabled) {
-    background: var(--wine-primary-hover, #552541);
+    background: var(--wine-primary-fill-hover, #552541);
     transform: translateY(-2px);
 }
 
@@ -298,6 +298,6 @@
 }
 
 .dialog-input:focus-visible {
-    outline: 3px solid var(--wine-accent, #c8a77c);
+    outline: 3px solid var(--wine-focus);
     outline-offset: 2px;
 }

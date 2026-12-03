@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 
+import { CatalogSearchService } from '../../../services/catalog-search.service';
 import { CatalogService } from '../../../services/catalog.service';
+import { OffersService } from '../../../services/offers.service';
 import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
@@ -89,6 +92,7 @@ describe('ProductList', () => {
         { provide: ProductService, useValue: productService },
         { provide: CatalogService, useValue: catalogService },
         { provide: ModalService, useValue: modal },
+        { provide: OffersService, useValue: { catalogPromotions: signal([]), loadCatalogPromotions: () => of(undefined) } },
         { provide: ProductVariantService, useValue: variantService },
         { provide: Router, useValue: router },
         {
@@ -155,13 +159,14 @@ describe('ProductList', () => {
       makeProduct({ id: 'b', name: 'Sin variantes', minPrice: null, hasActiveVariants: false, available: false, availableStock: 0 })
     ]);
 
-    const priceValues = fixture.nativeElement.querySelectorAll('.price-value');
-    const unavailable = fixture.nativeElement.querySelectorAll('.price-unavailable');
+    const priceValues = fixture.nativeElement.querySelectorAll('app-product-card .card-now');
+    const unavailable = fixture.nativeElement.querySelectorAll('app-product-card .card-from:not(:first-child), app-product-card .card-from');
+    const texts = Array.from(unavailable).map(item => (item as HTMLElement).textContent?.trim());
 
     expect(priceValues.length).toBe(1);
     expect(priceValues[0].textContent?.trim().length).toBeGreaterThan(0);
-    expect(unavailable.length).toBe(1);
-    expect(unavailable[0].textContent).toContain('Sin variantes disponibles');
+    expect(texts).toContain('Desde');
+    expect(texts).toContain('Sin variantes disponibles');
   });
 
   it('should fill the filters from the public catalog', async () => {
@@ -171,14 +176,25 @@ describe('ProductList', () => {
     expect(catalogService.getBrands).toHaveBeenCalled();
     expect(catalogService.getSuppliers).toHaveBeenCalled();
 
-    const options = (id: string) => Array.from(
-      fixture.nativeElement.querySelectorAll(`#${id} option`) as NodeListOf<HTMLOptionElement>
+    // El catálogo público los muestra como casillas en el panel lateral (el proveedor, en una sección contraída).
+    const labels = (group: string) => Array.from(
+      fixture.nativeElement.querySelectorAll(`[data-testid="group-${group}"] .option`) as NodeListOf<HTMLElement>
     ).map(option => option.textContent?.trim());
 
-    expect(options('category')).toContain('Tintos');
-    expect(options('brand')).toContain('Marca Test');
-    expect(options('supplier')).toContain('Bodega Test');
+    expect(labels('categoryId')).toContain('Tintos');
+    expect(labels('brandId')).toContain('Marca Test');
+    expect(component.filterGroups.find(group => group.key === 'supplierId')?.options.map(option => option.label)).toContain('Bodega Test');
     expect(component.filtersError).toBe('');
+  });
+
+  it('should keep the management screen with its drop-down filters and without the side panel', async () => {
+    currentUrl = '/management/products';
+    await configure({});
+
+    expect(fixture.nativeElement.querySelector('app-filter-panel')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.filters #category')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.filters #brand')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.filters #supplier')).not.toBeNull();
   });
 
   it('should tell the user when a filter could not be loaded instead of hiding it', async () => {
@@ -238,15 +254,13 @@ describe('ProductList', () => {
       makeProduct({ id: 'b', name: 'Disponible', minPrice: 1000 })
     ]);
 
-    const cards = Array.from(fixture.nativeElement.querySelectorAll('.product-card')) as HTMLElement[];
+    const cards = Array.from(fixture.nativeElement.querySelectorAll('app-product-card')) as HTMLElement[];
     const soldOut = cards.find(card => card.textContent?.includes('Agotado'))!;
     const inStock = cards.find(card => card.textContent?.includes('Disponible'))!;
 
-    expect(soldOut.querySelector('.stock-badge.out-of-stock')?.textContent).toContain('Sin stock');
-    expect(soldOut.querySelector('.price-value')?.textContent?.trim().length).toBeGreaterThan(0);
-    expect(soldOut.querySelector('.status')?.textContent).toContain('Activo');
-    expect(soldOut.querySelector('.status.inactive')).toBeNull();
-    expect(inStock.querySelector('.stock-badge')).toBeNull();
+    expect(soldOut.querySelector('.card-stock')?.textContent).toContain('Sin stock');
+    expect(soldOut.querySelector('.card-now')?.textContent?.trim().length).toBeGreaterThan(0);
+    expect(inStock.querySelector('.card-stock')).toBeNull();
   });
 
   // ---------- Etapa 4: reactivar producto y variantes ----------
@@ -294,5 +308,330 @@ describe('ProductList', () => {
     component.sortBy = 'price-asc';
 
     expect(component.sortedProducts.map(product => product.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  describe('shared search implementation', () => {
+    it('asks for the products through the same search service the header uses, keeping all the filters', async () => {
+      await configure({ categoryId: 'cat-1', brandId: 'brand-1', supplierId: 'sup-1', name: 'malbec' });
+
+      const service = TestBed.inject(CatalogSearchService);
+      const spy = vi.spyOn(service, 'searchProducts');
+
+      component.search();
+
+      expect(spy).toHaveBeenCalledWith('malbec', { name: 'malbec', categoryId: 'cat-1', brandId: 'brand-1', supplierId: 'sup-1' });
+      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith({
+        name: 'malbec', categoryId: 'cat-1', brandId: 'brand-1', supplierId: 'sup-1'
+      });
+    });
+
+    it('writes the filters in the address with the parameters shared with the global search', async () => {
+      await configure({ categoryId: 'cat-1', categoryName: 'Tintos' });
+
+      component.searchName = 'malbec';
+      component.search();
+
+      expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+        queryParams: { categoryId: 'cat-1', categoryName: 'Tintos', name: 'malbec' }
+      }));
+    });
+  });
+
+  describe('side filter panel (public catalog)', () => {
+    const products = [
+      makeProduct({ id: 'a', name: 'Alfa', categoryId: 'cat-1', brandId: 'brand-1', minPrice: 1000 }),
+      makeProduct({ id: 'b', name: 'Beta', categoryId: 'cat-2', categoryName: 'Blancos', brandId: 'brand-1', minPrice: 3000 }),
+      makeProduct({ id: 'c', name: 'Gama', categoryId: 'cat-3', categoryName: 'Rosados', brandId: 'brand-2', minPrice: 5000 }),
+      makeProduct({ id: 'd', name: 'Delta', categoryId: 'cat-1', brandId: 'brand-2', minPrice: null, hasActiveVariants: false, available: false, availableStock: 0 })
+    ];
+    const ids = () => component.products.map(product => product.id).sort();
+    const filters = (selections: Record<string, string[]>, minPrice: number | null = null, maxPrice: number | null = null) => ({
+      selections: { categoryId: [], brandId: [], supplierId: [], ...selections }, minPrice, maxPrice
+    });
+
+    it('shows the panel in the public catalog', async () => {
+      await configure({}, products);
+
+      expect(fixture.nativeElement.querySelector('app-filter-panel aside')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.search-bar #searchName')).not.toBeNull();
+    });
+
+    it('with a single choice asks the server, as before', async () => {
+      await configure({}, products);
+      productService.getCatalogProducts.mockClear();
+
+      component.onPanelFiltersChange(filters({ categoryId: ['cat-1'] }));
+
+      expect(productService.getCatalogProducts).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'cat-1' }));
+    });
+
+    it('combines several categories and brands on this side without asking the server again', async () => {
+      await configure({}, products);
+
+      component.onPanelFiltersChange(filters({ categoryId: ['cat-1', 'cat-2'] }));
+      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: undefined }));
+      expect(ids()).toEqual(['a', 'b', 'd']);
+
+      productService.getCatalogProducts.mockClear();
+      component.onPanelFiltersChange(filters({ categoryId: ['cat-1', 'cat-2'], brandId: ['brand-1', 'brand-2'] }, 2000, null));
+
+      expect(productService.getCatalogProducts).not.toHaveBeenCalled();
+      expect(ids()).toEqual(['b']);
+    });
+
+    it('filters by the price range on the "desde" price and leaves out the products with no price', async () => {
+      await configure({}, products);
+
+      component.onPanelFiltersChange(filters({}, 2000, 5000));
+
+      expect(ids()).toEqual(['b', 'c']);
+
+      component.onPanelFiltersChange(filters({}, null, 1000));
+
+      expect(ids()).toEqual(['a']);
+    });
+
+    it('goes back to the first page and shows the number of results when filtering', async () => {
+      await configure({}, products);
+      component.currentPage = 3;
+
+      component.onPanelFiltersChange(filters({ brandId: ['brand-2'] }));
+
+      expect(component.currentPage).toBe(1);
+      expect(component.products).toHaveLength(2);
+    });
+
+    describe('page in the address', () => {
+      const many = Array.from({ length: 30 }, (_, index) => makeProduct({ id: `p${index}`, name: `Vino ${String(index).padStart(2, '0')}` }));
+
+      it('writes the page in the address when it is not the first, and leaves it out of the first', async () => {
+        await configure({}, many);
+
+        component.changePage(2);
+
+        expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: '2' } }));
+
+        component.changePage(1);
+
+        expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: {} }));
+      });
+
+      it('opens on the page of the address', async () => {
+        await configure({ page: '3' }, many);
+
+        expect(component.currentPage).toBe(3);
+        expect(component.paginatedProducts[0].id).toBe('p24');
+      });
+
+      it('falls back to the last page, or the first, when the page of the address does not exist or is not valid', async () => {
+        await configure({ page: '99' }, many);
+        expect(component.currentPage).toBe(3);
+
+        TestBed.resetTestingModule();
+        await configure({ page: 'abc' }, many);
+        expect(component.currentPage).toBe(1);
+      });
+
+      it('goes back to the first page when something else changes the address', async () => {
+        await configure({ page: '3' }, many);
+
+        component.onPanelFiltersChange(filters({ brandId: ['brand-1'] }));
+
+        expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.not.objectContaining({ page: expect.anything() }) }));
+      });
+    });
+
+    it('writes several choices and the range in the address, and keeps the old single-value links working', async () => {
+      await configure({}, products);
+
+      component.onPanelFiltersChange(filters({ categoryId: ['cat-1', 'cat-2'], brandId: ['brand-1'] }, 1000, 4000));
+
+      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { categoryId: 'cat-1,cat-2', brandId: 'brand-1', brandName: 'Marca Test', minPrice: '1000', maxPrice: '4000' }
+      }));
+    });
+
+    it('reads several choices and the range from the address', async () => {
+      await configure({ categoryId: 'cat-1,cat-2', minPrice: '2000' }, products);
+
+      expect(component.filters.selections['categoryId']).toEqual(['cat-1', 'cat-2']);
+      expect(component.filters.minPrice).toBe(2000);
+      expect(ids()).toEqual(['b']);
+    });
+
+    it('names every chosen category in the banner', async () => {
+      await configure({ categoryId: 'cat-1,cat-2' }, products);
+      component.categories = [{ id: 'cat-1', name: 'Tintos' }, { id: 'cat-2', name: 'Blancos' }];
+
+      expect(component.contextLabel).toContain('Categoría: Tintos, Blancos');
+    });
+
+    it('"Limpiar" removes the choices, the range and the typed name', async () => {
+      await configure({ categoryId: 'cat-1', minPrice: '10', name: 'alfa' }, products);
+
+      component.clearFilters();
+
+      expect(component.filters.selections['categoryId']).toEqual([]);
+      expect(component.filters.minPrice).toBeNull();
+      expect(component.searchName).toBe('');
+      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: {} }));
+    });
+
+    it('"Quitar filtro" removes the choices but keeps the price range', async () => {
+      await configure({ categoryId: 'cat-1', minPrice: '10' }, products);
+
+      component.removeContextFilter();
+
+      expect(component.filters.selections['categoryId']).toEqual([]);
+      expect(component.filters.minPrice).toBe(10);
+    });
+
+  describe('availability and sorting (D9.2)', () => {
+      const stock = [
+        makeProduct({ id: 'a', name: 'Alfa', minPrice: 3000 }),
+        makeProduct({ id: 'b', name: 'Beta agotado', minPrice: 1000, available: false, availableStock: 0 }),
+        makeProduct({ id: 'c', name: 'Gama', minPrice: 2000, categoryId: 'cat-2' }),
+        makeProduct({ id: 'd', name: 'Delta agotado', minPrice: 500, available: false, availableStock: 0, categoryId: 'cat-2' })
+      ];
+      const ids = () => component.products.map(product => product.id).sort();
+      const order = () => component.sortedProducts.map(product => product.id);
+      const withFilters = (selections: Record<string, string[]>, minPrice: number | null = null, maxPrice: number | null = null) => ({
+        selections: { categoryId: [], brandId: [], supplierId: [], availability: [], ...selections }, minPrice, maxPrice
+      });
+
+      it('offers «Solo productos con stock» in the panel as a group of its own', async () => {
+        await configure({}, stock);
+
+        const group = component.filterGroups.find(item => item.key === 'availability')!;
+
+        expect(group.label).toBe('Disponibilidad');
+        expect(group.options).toEqual([{ value: 'stock', label: 'Solo productos con stock' }]);
+      });
+
+      it('keeps only the products with stock (using available) and shows them all otherwise', async () => {
+        await configure({}, stock);
+        expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+
+        component.onPanelFiltersChange(withFilters({ availability: ['stock'] }));
+
+        expect(ids()).toEqual(['a', 'c']);
+      });
+
+      it('combines the stock filter with the category and the price range, with no new request', async () => {
+        await configure({}, stock);
+        productService.getCatalogProducts.mockClear();
+
+        component.onPanelFiltersChange(withFilters({ availability: ['stock'], categoryId: ['cat-1', 'cat-2'] }, 2500, null));
+
+        expect(productService.getCatalogProducts).not.toHaveBeenCalled();
+        expect(ids()).toEqual(['a']);
+      });
+
+      it('range of prices uses minPrice, ignoring promotions', async () => {
+        await configure({}, stock);
+        (component as any).offerByProduct = new Map([['a', { productId: 'a', badge: '50% OFF', variants: [{ finalTotal: 1 }] }]]);
+
+        component.onPanelFiltersChange(withFilters({}, 2500, 3500));
+
+        expect(ids()).toEqual(['a']);
+      });
+
+      it('"Quitar filtro" keeps the stock filter', async () => {
+        await configure({ categoryId: 'cat-1', availability: 'stock' }, stock);
+
+        component.removeContextFilter();
+
+        expect(component.filters.selections['availability']).toEqual(['stock']);
+      });
+
+      it('writes the stock filter and the order in the address and reads them back', async () => {
+        await configure({}, stock);
+
+        component.onPanelFiltersChange(withFilters({ availability: ['stock'] }));
+        component.onSortChange('price-desc');
+
+        expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+          queryParams: { availability: 'stock', sort: 'price-desc' }
+        }));
+
+        TestBed.resetTestingModule();
+        await configure({ availability: 'stock', sort: 'price-desc' }, stock);
+
+        expect(component.filters.selections['availability']).toEqual(['stock']);
+        expect(component.sortBy).toBe('price-desc');
+        expect(ids()).toEqual(['a', 'c']);
+      });
+
+      it('does not write the default order in the address', async () => {
+        await configure({ sort: 'name-asc' }, stock);
+
+        component.onSortChange('default');
+
+        expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: {} }));
+      });
+
+      it('ignores an unknown order in the address', async () => {
+        await configure({ sort: 'nada' }, stock);
+
+        expect(component.sortBy).toBe('default');
+      });
+
+      it('shows the five options of the order, the default first', async () => {
+        await configure({}, stock);
+
+        const options = Array.from(fixture.nativeElement.querySelectorAll('app-listing-sort option')) as HTMLOptionElement[];
+
+        expect(options.map(option => option.textContent?.trim())).toEqual([
+          'Predeterminado', 'Precio: menor a mayor', 'Precio: mayor a menor', 'Nombre: A-Z', 'Nombre: Z-A'
+        ]);
+        expect(fixture.nativeElement.querySelector('#sortBy')).toBeNull();
+      });
+
+      it('sorts: default keeps the catalog order (stock first); then each criterion, going back to page 1', async () => {
+        await configure({}, stock);
+        component.currentPage = 2;
+
+        component.onSortChange('default');
+        expect(order()).toEqual(['a', 'c', 'b', 'd']);
+        expect(component.currentPage).toBe(1);
+
+        component.onSortChange('price-asc');
+        expect(order()).toEqual(['c', 'a', 'd', 'b']);
+
+        component.onSortChange('price-desc');
+        expect(order()).toEqual(['a', 'c', 'b', 'd']);
+
+        component.onSortChange('name-asc');
+        expect(order()).toEqual(['a', 'c', 'b', 'd']);
+
+        component.onSortChange('name-desc');
+        expect(order()).toEqual(['c', 'a', 'd', 'b']);
+      });
+
+      it('sorts the filtered list, not the whole catalog', async () => {
+        await configure({}, stock);
+
+        component.onPanelFiltersChange(withFilters({ categoryId: ['cat-2'] }));
+        component.onSortChange('price-asc');
+
+        expect(order()).toEqual(['c', 'd']);
+      });
+
+      it('management keeps its own order list and does not read the order from the address', async () => {
+        currentUrl = '/management/products';
+        await configure({ sort: 'price-desc' }, stock);
+
+        expect(component.sortBy).toBe('name-asc');
+        expect(fixture.nativeElement.querySelector('#sortBy')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('app-listing-sort')).toBeNull();
+      });
+    });
+
+    it('does not apply a price range in management', async () => {
+      currentUrl = '/management/products';
+      await configure({ minPrice: '2000' }, products);
+
+      expect(component.products).toHaveLength(4);
+    });
   });
 });

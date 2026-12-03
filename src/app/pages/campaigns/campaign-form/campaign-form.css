@@ -1,0 +1,63 @@
+/* VINOTECA UTN - FORMULARIO DE CAMPAÑA (lo común está en shared/admin/admin-ui.css) */
+.optional {
+    color: var(--wine-muted);
+    font-weight: 400;
+}
+
+.path {
+    color: var(--wine-text);
+    overflow-wrap: anywhere;
+}
+
+.cover-preview {
+    display: block;
+    width: 100%;
+    max-width: 520px;
+    aspect-ratio: 16 / 7;
+    margin-bottom: 14px;
+    object-fit: cover;
+    border: 1px solid var(--wine-border);
+    border-radius: 12px;
+    background: var(--wine-surface-alt);
+}
+
+.cover-actions {
+    margin-top: 6px;
+}
+
+.file-button {
+    position: relative;
+    overflow: hidden;
+}
+
+.file-button input[type='file'] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.file-button.disabled {
+    opacity: .55;
+    pointer-events: none;
+}
+
+.file-button:focus-within {
+    outline: 3px solid var(--wine-focus);
+    outline-offset: 3px;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.check input {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--wine-600, #7a1f3d);
+}

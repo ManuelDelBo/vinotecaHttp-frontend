@@ -95,6 +95,28 @@ export class ManagementHome implements OnInit {
                 ]
             },
             {
+                nombre: 'Campañas',
+                descripcion: 'Administrar campañas y su vigencia',
+                icono: '📣',
+                ruta: '/management/campaigns',
+                permisos: [
+                    'CAMPAIGN_LIST',
+                    'CAMPAIGN_CREATE',
+                    'CAMPAIGN_UPDATE'
+                ]
+            },
+            {
+                nombre: 'Promociones',
+                descripcion: 'Administrar promociones y a qué productos alcanzan',
+                icono: '🎁',
+                ruta: '/management/promotions',
+                permisos: [
+                    'PROMOTION_LIST',
+                    'PROMOTION_CREATE',
+                    'PROMOTION_UPDATE'
+                ]
+            },
+            {
                 nombre: 'Ordenes',
                 descripcion: 'Consultar y gestionar ordenes',
                 icono: '🛒',

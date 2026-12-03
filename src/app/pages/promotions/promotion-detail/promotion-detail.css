@@ -1,0 +1,48 @@
+/* VINOTECA UTN - DETALLE DE PROMOCIÓN (lo común está en shared/admin/admin-ui.css) */
+.status-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.type {
+    color: var(--wine-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 4px 28px;
+    margin: 0;
+}
+
+.facts div {
+    margin-bottom: 12px;
+}
+
+.facts dt {
+    color: var(--wine-muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+
+.facts dd {
+    margin: 3px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.link {
+    color: var(--wine-primary);
+    font-weight: 600;
+}
+
+.link:focus-visible {
+    outline: 3px solid var(--wine-focus);
+    outline-offset: 2px;
+}

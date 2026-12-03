@@ -1,0 +1,124 @@
+<div class="draft">
+
+    @if (!type()) {
+    <p class="muted scope-note">Elegí primero el tipo de promoción: según cuál sea, cambia lo que se puede agregar.</p>
+    }
+
+    @if (scopesProblem(); as problem) {
+    <p class="alert alert-error" role="alert">
+        {{ problem }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="clearScopes()">Quitar productos, categorías y marcas</button>
+    </p>
+    }
+
+    @if (variants().length === 0 && scopes().length === 0) {
+    <p class="empty-hint">Todavía no elegiste nada. También podés agregar los alcances después, desde el detalle de la promoción.</p>
+    }
+
+    <!-- ===== Lo elegido ===== -->
+
+    @if (variants().length > 0) {
+    <div class="scope-block">
+        <h3><span class="scope-tag" data-kind="VARIANT">{{ kindLabels.VARIANT }}</span> Variantes específicas ({{ variants().length }})</h3>
+
+        <ul class="scope-list" aria-label="Variantes elegidas">
+            @for (variant of variants(); track variant.variantId) {
+            <li class="scope-item" data-kind="VARIANT" [class.missing]="!!problem(variant)">
+                <span class="scope-main">
+                    <strong>{{ variant.productName }}</strong>
+                    <span class="scope-sub">{{ variant.attribute }} · Precio de lista {{ money(variant.price) }}</span>
+                    @if (!fixedPrice() && problem(variant); as why) {
+                    <span class="scope-sub rejected">{{ why }}</span>
+                    }
+                </span>
+                <span class="scope-actions">
+                    @if (fixedPrice()) {
+                    <span class="price-edit">
+                        <label [for]="'draft-price-' + variant.variantId">Precio promocional ($)</label>
+                        <input [id]="'draft-price-' + variant.variantId" type="text" inputmode="decimal" autocomplete="off"
+                            [value]="variant.fixedPrice" [class.invalid]="!!problem(variant)" [attr.aria-invalid]="!!problem(variant)"
+                            placeholder="Por ejemplo: 8500" [disabled]="disabled()"
+                            (input)="setPrice(variant.variantId, $any($event.target).value)"
+                            (keydown.enter)="$event.preventDefault()" />
+                        @if (problem(variant); as why) {
+                        <span class="field-error" role="alert">{{ why }}</span>
+                        }
+                    </span>
+                    }
+                    <button type="button" class="btn btn-secondary btn-small" [disabled]="disabled()"
+                        [attr.aria-label]="'Quitar ' + variant.productName + ' ' + variant.attribute" (click)="removeVariant(variant.variantId)">
+                        Quitar
+                    </button>
+                </span>
+            </li>
+            }
+        </ul>
+    </div>
+    }
+
+    @for (type of dynamicKinds; track type) {
+    @if (scopesOf(type); as chosen) {
+    @if (chosen.length > 0) {
+    <div class="scope-block">
+        <h3><span class="scope-tag" [attr.data-kind]="type">{{ kindLabels[type] }}</span> {{ kindTabs[type] }} ({{ chosen.length }})</h3>
+
+        <ul class="scope-list" [attr.aria-label]="kindTabs[type] + ' elegidos'">
+            @for (scope of chosen; track scope.targetId) {
+            <li class="scope-item" [attr.data-kind]="type">
+                <span class="scope-main">
+                    <strong>{{ scope.name }}</strong>
+                    <span class="scope-sub">{{ kindHints[type] }}</span>
+                </span>
+                <span class="scope-actions">
+                    <button type="button" class="btn btn-secondary btn-small" [disabled]="disabled()"
+                        [attr.aria-label]="'Quitar ' + kindLabels[type].toLowerCase() + ' ' + scope.name" (click)="removeScope(scope)">
+                        Quitar
+                    </button>
+                </span>
+            </li>
+            }
+        </ul>
+    </div>
+    }
+    }
+    }
+
+    <!-- ===== Elegir ===== -->
+
+    <div class="add-panel">
+        <h3>Elegir alcances</h3>
+
+        @if (fixedPrice()) {
+        <p class="muted scope-note">
+            Una promoción de precio fijo solo admite variantes específicas, cada una con su precio promocional.
+        </p>
+        }
+
+        <div class="scope-tabs" role="group" aria-label="Qué querés elegir">
+            @for (kind of kinds(); track kind) {
+            <button type="button" class="scope-tab" [attr.aria-pressed]="currentTab() === kind"
+                [id]="'draft-tab-' + kind" (click)="selectTab(kind)">
+                {{ kindTabs[kind] }}
+            </button>
+            }
+        </div>
+
+        <p class="muted scope-note">{{ kindHints[currentTab()] }}</p>
+
+        @switch (currentTab()) {
+        @case ('VARIANT') {
+        <app-variant-picker [excludedIds]="variantIds()" [rejection]="rejection" [disabled]="disabled()" (picked)="pickVariant($event)" />
+        }
+        @case ('PRODUCT') {
+        <app-target-picker type="PRODUCT" [excludedIds]="idsOf('PRODUCT')" [disabled]="disabled()" (picked)="pickTarget('PRODUCT', $event)" />
+        }
+        @case ('CATEGORY') {
+        <app-target-picker type="CATEGORY" [excludedIds]="idsOf('CATEGORY')" [disabled]="disabled()" (picked)="pickTarget('CATEGORY', $event)" />
+        }
+        @case ('BRAND') {
+        <app-target-picker type="BRAND" [excludedIds]="idsOf('BRAND')" [disabled]="disabled()" (picked)="pickTarget('BRAND', $event)" />
+        }
+        }
+    </div>
+
+</div>

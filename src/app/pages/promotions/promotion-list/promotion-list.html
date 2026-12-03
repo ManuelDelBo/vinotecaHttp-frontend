@@ -1,0 +1,123 @@
+<div class="page">
+
+    <div class="page-head">
+        <div>
+            <h1>Promociones</h1>
+            <p>Descuentos sobre variantes, productos, categorías o marcas, sueltos o dentro de una campaña.</p>
+        </div>
+
+        @if (canCreate()) {
+        <a class="btn" routerLink="/management/promotions/new">Nueva promoción</a>
+        }
+    </div>
+
+    <div class="filters" role="group" aria-label="Filtrar promociones por activación">
+        @for (option of stateFilters; track option.value) {
+        <button type="button" class="chip" [attr.aria-pressed]="stateFilter() === option.value" [disabled]="loading()"
+            (click)="setStateFilter(option.value)">
+            {{ option.label }}
+        </button>
+        }
+
+        <div class="origin">
+            <label for="promotion-origin">Origen</label>
+            <select id="promotion-origin" [value]="origin()" [disabled]="loading()" (change)="setOrigin($any($event.target).value)">
+                <option [value]="originAll" [selected]="origin() === originAll">Todas las promociones</option>
+                <option [value]="originIndependent" [selected]="origin() === originIndependent">Independientes (sin campaña)</option>
+                @for (campaign of campaigns(); track campaign.id) {
+                <option [value]="campaign.id" [selected]="origin() === campaign.id">Campaña: {{ campaign.name }}</option>
+                }
+                @if (originIsCampaign() && !selectedCampaign()) {
+                <option [value]="origin()" selected>Campaña seleccionada</option>
+                }
+            </select>
+        </div>
+
+        @if (hasFilters()) {
+        <button type="button" class="btn btn-secondary btn-small" [disabled]="loading()" (click)="clearFilters()">
+            Quitar filtros
+        </button>
+        }
+    </div>
+
+    @if (campaignsTruncated()) {
+    <p class="muted hint">El selector muestra las primeras campañas. Para ver las promociones de otra, entrá a su detalle.</p>
+    }
+
+    @if (error()) {
+    <div class="alert alert-error" role="alert">
+        {{ error() }}
+        <button type="button" class="btn btn-secondary btn-small" (click)="load()">Reintentar</button>
+    </div>
+    }
+
+    @if (loading() && !result()) {
+    <p class="loading" role="status">Cargando promociones...</p>
+    }
+
+    @if (result(); as page) {
+
+    @if (page.items.length === 0) {
+    <p class="empty">{{ emptyMessage() }}</p>
+    } @else {
+
+    <div class="cards" [attr.aria-busy]="loading()">
+        @for (promotion of page.items; track promotion.id) {
+        <article class="card">
+            <div class="card-body">
+                <div class="card-top">
+                    <app-status-badge [kind]="effective(promotion).code" [label]="effective(promotion).label" />
+                </div>
+
+                @if (effective(promotion).reason; as reason) {
+                <p class="reason">{{ reason }}</p>
+                }
+
+                <h2>{{ promotion.name }}</h2>
+                <p class="type">{{ typeLabels[promotion.type] }} · {{ promotion.detail }}</p>
+
+                <dl class="facts">
+                    <div>
+                        <dt>Vigencia</dt>
+                        <dd>{{ format(promotion.startAt) }} → {{ format(promotion.endAt) }}</dd>
+                    </div>
+                    <div>
+                        <dt>Campaña</dt>
+                        <dd>
+                            @if (promotion.campaignId && promotion.campaignName) {
+                            @if (canReadCampaigns()) {
+                            <a class="link" [routerLink]="['/management/campaigns', promotion.campaignId]">{{ promotion.campaignName }}</a>
+                            } @else {
+                            {{ promotion.campaignName }}
+                            }
+                            } @else {
+                            Independiente
+                            }
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Alcances</dt>
+                        <dd>{{ scopeSummary(promotion) || 'Sin variantes ni alcances' }}</dd>
+                    </div>
+                </dl>
+
+                <div class="row actions-row">
+                    @if (canRead()) {
+                    <a class="btn btn-small" [routerLink]="['/management/promotions', promotion.id]">Ver detalle</a>
+                    }
+                    @if (canUpdate()) {
+                    <a class="btn btn-secondary btn-small" [routerLink]="['/management/promotions', promotion.id, 'edit']">Editar</a>
+                    }
+                </div>
+            </div>
+        </article>
+        }
+    </div>
+
+    <app-paginator [page]="page.page" [size]="page.size" [totalElements]="page.totalElements"
+        [totalPages]="page.totalPages" label="promociones" [busy]="loading()" (pageChange)="goToPage($event)"
+        (sizeChange)="changeSize($event)" />
+    }
+    }
+
+</div>

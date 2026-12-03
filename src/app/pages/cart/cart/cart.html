@@ -10,10 +10,10 @@
         <a class="btn-primary" routerLink="/products">Seguir comprando</a>
     </div>
 
-    <div class="message error" *ngIf="errorMessage">{{ errorMessage }}</div>
-    <div class="message success" *ngIf="successMessage">{{ successMessage }}</div>
+    <div class="message error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</div>
+    <div class="message success" role="status" *ngIf="successMessage">{{ successMessage }}</div>
 
-    <div class="loading" *ngIf="loading">Cargando tu carrito...</div>
+    <div class="loading" role="status" *ngIf="loading">Cargando tu carrito...</div>
 
     <ng-container *ngIf="!loading">
         <!-- Carrito de invitado: se arma sin iniciar sesión; para finalizar la compra hace falta una cuenta. -->
@@ -26,7 +26,7 @@
         </div>
 
         <!-- Productos de invitado que todavía no pasaron a la cuenta (se difirió o falló el intento). -->
-        <div class="message warning transfer-notice" *ngIf="transfer.pending()">
+        <div class="message warning transfer-notice" role="status" *ngIf="transfer.pending()">
             <p>Tenés productos de tu carrito de invitado que todavía no pasaron a tu cuenta.</p>
             <button type="button" class="btn-primary" (click)="retryTransfer()">Pasarlos ahora</button>
         </div>
@@ -58,13 +58,13 @@
                             {{ item.productName || 'Producto' }}
                             <ng-container *ngIf="item.variantAttribute"> · {{ item.variantAttribute }}</ng-container>
                         </span>
-                        <span>{{ item.quantity }} × $ {{ item.unitPrice | number:'1.2-2' }}</span>
-                        <strong>$ {{ item.subtotal | number:'1.2-2' }}</strong>
+                        <span>{{ item.quantity }} × {{ item.unitPrice | money }}</span>
+                        <strong>{{ item.subtotal | money }}</strong>
                     </li>
                 </ul>
 
                 <footer class="pending-order-footer">
-                    <span class="pending-total">Total: <strong>$ {{ order.total | number:'1.2-2' }}</strong></span>
+                    <span class="pending-total">Total: <strong>{{ order.total | money }}</strong></span>
 
                     <div class="pending-actions">
                         <button type="button" class="btn-danger" [disabled]="cancellingOrderId === order.id"
@@ -83,17 +83,17 @@
         </section>
 
         <div class="empty-state" *ngIf="!cart || cart.cartItems.length === 0">
-            <h3>Tu carrito está vacío</h3>
+            <h2>Tu carrito está vacío</h2>
             <p>Agregá productos desde el catálogo para verlos acá.</p>
             <a class="btn-primary" routerLink="/products">Ver catálogo</a>
         </div>
 
         <div class="cart-content" *ngIf="cart && cart.cartItems.length > 0">
 
-            <div class="cart-items">
+            <div class="cart-items" [attr.aria-busy]="updatingItemId !== null">
 
                 <!-- Aviso: hay productos que impiden finalizar la compra -->
-                <div class="message warning cart-notice" *ngIf="hasUnavailableItems">
+                <div class="message warning cart-notice" role="status" *ngIf="hasUnavailableItems">
                     <p>
                         Hay productos que ya no se pueden comprar como están cargados.
                         Quitá o ajustá los que están marcados para poder finalizar la compra.
@@ -119,8 +119,13 @@
                     </div>
 
                     <div class="item-price">
-                        <span>Precio unitario</span>
-                        <strong>$ {{ item.unitPrice | number:'1.2-2' }}</strong>
+                        <span>{{ hasDiscount(item) ? 'Precio de lista' : 'Precio unitario' }}</span>
+                        <strong>{{ listPrice(item) | money }}</strong>
+
+                        <!-- Descuento de la línea, debajo del precio de lista (importe y beneficio los calcula el backend). -->
+                        <p class="line-discount" data-testid="line-discount" *ngIf="item.available && discountText(item) as label">
+                            {{ label }}: <strong>-{{ item.discountAmount | money }}</strong>
+                        </p>
                     </div>
 
                     <div class="item-quantity">
@@ -139,7 +144,7 @@
                                 (click)="changeQuantity(item, 1)">+</button>
                         </div>
 
-                        <p class="field-error" *ngIf="quantityErrors[item.productVariantId]">
+                        <p class="field-error" role="alert" *ngIf="quantityErrors[item.productVariantId]">
                             {{ quantityErrors[item.productVariantId] }}
                         </p>
 
@@ -152,7 +157,7 @@
 
                     <div class="item-total">
                         <span>Subtotal</span>
-                        <strong *ngIf="item.available">$ {{ lineTotal(item) | number:'1.2-2' }}</strong>
+                        <strong *ngIf="item.available">{{ lineTotal(item) | money }}</strong>
                         <strong class="not-counted" *ngIf="!item.available">No se cobra</strong>
                         <button type="button" class="btn-remove"
                             [disabled]="removingItemId === item.productVariantId || updatingItemId === item.productVariantId || removingUnavailable"
@@ -170,12 +175,16 @@
                     <strong>{{ totalUnits }}</strong>
                 </div>
                 <div class="summary-row">
-                    <span>Subtotal</span>
-                    <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
+                    <span>{{ hasDiscounts ? 'Subtotal sin descuentos' : 'Subtotal' }}</span>
+                    <strong>{{ (hasDiscounts ? cart.itemsOriginalTotal : cart.totalAmount) | money }}</strong>
+                </div>
+                <div class="summary-row discounts" *ngIf="hasDiscounts" data-testid="cart-discounts">
+                    <span>Descuentos</span>
+                    <strong>−{{ cart.promotionsDiscountTotal | money }}</strong>
                 </div>
                 <div class="summary-row total">
                     <span>Total</span>
-                    <strong>$ {{ cart.totalAmount | number:'1.2-2' }}</strong>
+                    <strong>{{ cart.totalAmount | money }}</strong>
                 </div>
 
                 <p class="summary-note" *ngIf="hasUnavailableItems">

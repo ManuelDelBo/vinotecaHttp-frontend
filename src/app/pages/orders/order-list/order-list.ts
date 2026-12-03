@@ -5,9 +5,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../models/order';
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
+import { MoneyPipe } from '../../../shared/money/money';
 
 @Component({
-  imports: [CommonModule, RouterLink],
+  imports: [MoneyPipe, CommonModule, RouterLink],
   selector: 'app-order-list',
   styleUrl: './order-list.css',
   templateUrl: './order-list.html',

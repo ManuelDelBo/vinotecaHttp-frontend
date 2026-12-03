@@ -10,9 +10,10 @@ import {
   PaymentStatus
 } from '../../../models/payment';
 import { PaymentService } from '../../../services/payment.service';
+import { MoneyPipe } from '../../../shared/money/money';
 
 @Component({
-  imports: [CommonModule, RouterLink],
+  imports: [MoneyPipe, CommonModule, RouterLink],
   selector: 'app-payment-detail',
   styleUrl: './payment-detail.css',
   templateUrl: './payment-detail.html',

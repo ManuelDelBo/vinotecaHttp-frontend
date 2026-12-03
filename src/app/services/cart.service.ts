@@ -103,6 +103,13 @@ export class CartService {
             variantAttribute: item.variantAttribute,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
+            originalUnitPrice: item.originalUnitPrice ?? null,
+            originalTotal: item.originalTotal ?? null,
+            discountAmount: item.discountAmount ?? null,
+            lineTotal: item.lineTotal ?? null,
+            priceSource: item.priceSource ?? null,
+            promotionName: item.promotionName ?? null,
+            promotionDetail: item.promotionDetail ?? null,
             available: item.available ?? true,
             availability: item.availability ?? 'AVAILABLE',
             availableStock: item.availableStock ?? 0
@@ -113,6 +120,8 @@ export class CartService {
             userId: cart.userExternalId,
             lastUpdated: cart.lastUpdated,
             totalAmount: cart.totalAmount,
+            itemsOriginalTotal: cart.itemsOriginalTotal ?? null,
+            promotionsDiscountTotal: cart.promotionsDiscountTotal ?? null,
             cartItems,
             purchasable: cart.purchasable ?? cartItems.length > 0
         };
@@ -347,6 +356,8 @@ export class CartService {
             userId: '',
             lastUpdated: new Date().toISOString(),
             totalAmount: mapped.totalAmount ?? 0,
+            itemsOriginalTotal: mapped.itemsOriginalTotal ?? null,
+            promotionsDiscountTotal: mapped.promotionsDiscountTotal ?? null,
             cartItems,
             purchasable: cartItems.length > 0 && cartItems.every(item => item.available)
         };
