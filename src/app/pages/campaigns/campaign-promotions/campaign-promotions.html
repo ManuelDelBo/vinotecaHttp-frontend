@@ -39,6 +39,13 @@
     <p class="loading" role="status">Cargando promociones...</p>
     }
 
+    @if (nothingPublished()) {
+    <p class="alert alert-warn" role="status">
+        La campaña todavía no se muestra en la tienda: ninguna de sus promociones está activa y vigente. Entrá al detalle de
+        una para activarla, o editá sus fechas.
+    </p>
+    }
+
     @if (current(); as page) {
     @if (page.items.length === 0) {
     <p class="empty">Esta campaña todavía no tiene promociones. Una campaña sin promociones no se puede publicar.</p>
@@ -67,11 +74,18 @@
                 </p>
             </div>
 
-            @if (canManage()) {
-            <button type="button" class="btn btn-secondary btn-small" [disabled]="busyId() !== null" (click)="detach(promotion)">
-                {{ busyId() === promotion.id ? 'Quitando...' : 'Quitar de la campaña' }}
-            </button>
-            }
+            <div class="row">
+                @if (canRead()) {
+                <a class="btn btn-small" [routerLink]="['/management/promotions', promotion.id]">Ver detalle</a>
+                }
+                @if (canManage()) {
+                <a class="btn btn-secondary btn-small" [routerLink]="['/management/promotions', promotion.id, 'edit']"
+                    [queryParams]="editQueryParams()">Editar</a>
+                <button type="button" class="btn btn-secondary btn-small" [disabled]="busyId() !== null" (click)="detach(promotion)">
+                    {{ busyId() === promotion.id ? 'Quitando...' : 'Quitar de la campaña' }}
+                </button>
+                }
+            </div>
         </li>
         }
     </ul>

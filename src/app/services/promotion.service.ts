@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { map, Observable, tap } from 'rxjs';
 
 import { API_URL } from '../config/api';
 import { Page, PageRequest } from '../models/page';
@@ -15,6 +15,7 @@ import {
 } from '../models/promotion';
 import { fromBackendDateTime, toBackendDateTime } from '../shared/datetime/local-datetime';
 import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
+import { OffersService } from './offers.service';
 
 /**
  * Administración de promociones (`/api/promotions`). Cada método usa un endpoint existente del backend; los permisos
@@ -28,6 +29,7 @@ import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/p
 export class PromotionService {
 
     private http: HttpClient = inject(HttpClient);
+    private offers = inject(OffersService);
     private url = `${API_URL}/api/promotions`;
 
     static readonly SORT = 'id,desc';
@@ -56,20 +58,20 @@ export class PromotionService {
 
     /** Alta (inactiva). Puede traer sus variantes y alcances iniciales. */
     create(request: PromotionRequest): Observable<Promotion> {
-        return this.http.post<any>(this.url, this.toBody(request, true)).pipe(map(promotion => this.toPromotion(promotion)));
+        return this.http.post<any>(this.url, this.toBody(request, true)).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     /** Edición de la definición: no toca variantes ni alcances. Reenvía siempre `campaignId` (nulo = independiente). */
     update(id: string, request: PromotionRequest): Observable<Promotion> {
-        return this.http.put<any>(`${this.url}/${id}`, this.toBody(request, false)).pipe(map(promotion => this.toPromotion(promotion)));
+        return this.http.put<any>(`${this.url}/${id}`, this.toBody(request, false)).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     activate(id: string): Observable<Promotion> {
-        return this.http.post<any>(`${this.url}/${id}/activate`, {}).pipe(map(promotion => this.toPromotion(promotion)));
+        return this.http.post<any>(`${this.url}/${id}/activate`, {}).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     deactivate(id: string): Observable<Promotion> {
-        return this.http.post<any>(`${this.url}/${id}/deactivate`, {}).pipe(map(promotion => this.toPromotion(promotion)));
+        return this.http.post<any>(`${this.url}/${id}/deactivate`, {}).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     // ------------------------------------------------------------------ campaña
@@ -96,11 +98,11 @@ export class PromotionService {
     /** Suma variantes (o cambia el precio fijo de las que ya están). Solo variantes activas de productos activos. */
     addVariants(id: string, variants: PromotionVariantRequest[]): Observable<Promotion> {
         return this.http.post<any>(`${this.url}/${id}/variants`, { variants: variants.map(variant => this.toVariantBody(variant)) })
-            .pipe(map(promotion => this.toPromotion(promotion)));
+            .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     removeVariant(id: string, variantId: string): Observable<Promotion> {
-        return this.http.delete<any>(`${this.url}/${id}/variants/${variantId}`).pipe(map(promotion => this.toPromotion(promotion)));
+        return this.http.delete<any>(`${this.url}/${id}/variants/${variantId}`).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     /** Acción manual: suma las variantes activas que el producto tiene hoy (las que cree después NO se suman solas). */
@@ -108,7 +110,7 @@ export class PromotionService {
         const body = fixedPrice === null || fixedPrice === undefined ? {} : { fixedPrice };
 
         return this.http.post<any>(`${this.url}/${id}/variants/products/${productId}`, body)
-            .pipe(map(promotion => this.toPromotion(promotion)));
+            .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     // ------------------------------------------------------------------ alcances dinámicos
@@ -120,12 +122,17 @@ export class PromotionService {
     /** Asocia productos, categorías o marcas completos. Dinámico: lo creado o movido después entra o sale solo. */
     addScopes(id: string, scopes: PromotionScopeRequest[]): Observable<Promotion> {
         return this.http.post<any>(`${this.url}/${id}/scopes`, { scopes })
-            .pipe(map(promotion => this.toPromotion(promotion)));
+            .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     removeScope(id: string, type: PromotionScopeType, targetId: string): Observable<Promotion> {
         return this.http.delete<any>(`${this.url}/${id}/scopes/${type}/${targetId}`)
-            .pipe(map(promotion => this.toPromotion(promotion)));
+            .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
+    }
+
+    /** Después de cada cambio, la tienda vuelve a consultar las ofertas en lugar de usar las guardadas. */
+    private saved<T>() {
+        return tap<T>(() => this.offers.invalidate());
     }
 
     // ------------------------------------------------------------------ conversiones

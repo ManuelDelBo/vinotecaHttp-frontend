@@ -46,6 +46,21 @@ export class CampaignPromotions implements OnChanges {
     readonly canList = computed(() => this.auth.hasPermission('PROMOTION_LIST'));
     readonly canManage = computed(() => this.auth.hasPermission('PROMOTION_UPDATE'));
     readonly canCreate = computed(() => this.auth.hasPermission('PROMOTION_CREATE'));
+    readonly canRead = computed(() => this.auth.hasPermission('PROMOTION_READ'));
+
+    /** Para volver a la campaña después de editar una de sus promociones. */
+    readonly editQueryParams = computed(() => ({ returnUrl: `/management/campaigns/${this.campaign().id}` }));
+
+    /**
+     * La campaña está publicada y vigente pero ninguna de sus promociones se aplica, así que la tienda no la muestra.
+     * Solo se afirma cuando están todas a la vista.
+     */
+    nothingPublished(): boolean {
+        const page = this.current();
+
+        return this.campaign().status === 'ACTIVE' && !!page && page.items.length > 0 && page.totalElements === page.items.length
+            && page.items.every(promotion => !this.effective(promotion).applies);
+    }
 
     /** Una campaña vencida no admite promociones nuevas: su vigencia ya no tiene un fin futuro. */
     readonly canCreateHere = computed(() => this.canCreate() && this.campaign().status !== 'EXPIRED');

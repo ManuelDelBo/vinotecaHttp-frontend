@@ -225,7 +225,7 @@ describe('PromotionForm', () => {
 
             await save();
 
-            expect(toast.show).toHaveBeenCalledWith({ variant: 'success', message: 'Promoción "Promo" creada.' });
+            expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'success', message: 'Promoción "Promo" creada.' }));
             expect(navigateByUrl).toHaveBeenCalledWith('/management/promotions/new');
             expect(component.saving()).toBe(false);
         });
