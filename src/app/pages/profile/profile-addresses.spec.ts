@@ -1,4 +1,6 @@
 ﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { AddressForm } from '../../shared/address-form/address-form';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -105,10 +107,10 @@ describe('Profile addresses', () => {
       await submit();
 
       expect(addressService.createAddress).not.toHaveBeenCalled();
-      expect(element.querySelector('.alert-error')?.textContent).toContain('Completá calle, número, ciudad y código postal.');
+      expect(element.querySelector('.alert-error')?.textContent).toContain('Completá calle, altura, ciudad y código postal.');
       const errors = Array.from(element.querySelectorAll('.address-form .field-error')).map(e => e.textContent?.trim());
       expect(errors).toEqual([
-        'La calle es obligatoria.', 'El número es obligatorio.', 'La ciudad es obligatoria.', 'El código postal es obligatorio.'
+        'La calle es obligatoria.', 'La altura es obligatoria.', 'La ciudad es obligatoria.', 'El código postal es obligatorio.'
       ]);
     });
 
@@ -138,6 +140,22 @@ describe('Profile addresses', () => {
       expect(element.querySelector('.address-form')).toBeNull();
       // Vuelve a leer la lista.
       expect(addressService.getAddressesByUser).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers the map in the shared form and saves the confirmed point', async () => {
+      buttonByText('Agregar dirección')!.click();
+      await settle();
+      fillRequired();
+      expect(element.querySelector('.address-form app-location-picker')).not.toBeNull();
+
+      const form = fixture.debugElement.query(By.directive(AddressForm)).componentInstance as AddressForm;
+      form.choosePoint({ latitude: -38.0055, longitude: -57.5426 });
+      await settle();
+      (element.querySelector('.location-btn.confirm') as HTMLButtonElement).click();
+      await submit();
+
+      expect(addressService.createAddress).toHaveBeenCalledWith(
+        expect.objectContaining({ latitude: -38.0055, longitude: -57.5426, locationConfirmed: true }));
     });
 
     it('sends the optional floor and apartment when filled in', async () => {

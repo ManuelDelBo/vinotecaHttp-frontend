@@ -1,0 +1,123 @@
+<div class="location">
+    <div class="search">
+        <label for="location-search">Buscar dirección</label>
+        <input id="location-search" type="search" autocomplete="off" maxlength="200"
+            placeholder="Ej.: Colón 1000, Mar del Plata" [value]="query()" [disabled]="disabled()"
+            (input)="onInput($any($event.target).value)" (keydown)="onKey($event)" />
+        <small class="note">Opcional: te ayuda a completar los datos. Lo que escribas acá se envía al servicio de mapas.</small>
+    </div>
+
+    @switch (search().kind) {
+    @case ('loading') {
+    <p class="state loading" role="status">Buscando direcciones...</p>
+    }
+    @case ('empty') {
+    <p class="state empty" role="status">No encontramos resultados. Probá con la calle y la altura (ej.: «Colón 1000») o, si es otra localidad, agregala después de una coma. También podés completar
+        los datos a mano y marcar el punto en el mapa.</p>
+    }
+    @case ('error') {
+    <div class="state error" role="alert" [attr.data-error]="$any(search()).type">
+        <span>{{ $any(search()).message }}</span>
+        <button type="button" class="location-link retry" (click)="searchNow()" [disabled]="disabled()">Reintentar</button>
+    </div>
+    }
+    @case ('results') {
+    <ul class="suggestions" aria-label="Sugerencias de direcciones">
+        @for (result of $any(search()).results; track $index) {
+        <li>
+            <button type="button" class="suggestion" [class.highlighted]="highlighted() === $index"
+                (click)="choose(result)" [disabled]="disabled()">
+                <span>{{ label(result) }}</span>
+                @if (isApproximate(result)) {
+                <small>Ubicación aproximada</small>
+                }
+            </button>
+        </li>
+        }
+    </ul>
+    }
+    }
+
+    @if (filled()) {
+    <div class="state filled" role="status">
+        <span>Completamos los datos del domicilio: revisalos antes de guardar.
+            @if (replaced().length) {
+            Reemplazamos lo que habías escrito en: {{ replaced().join(', ') }}.
+            }
+        </span>
+        @if (replaced().length) {
+        <button type="button" class="location-link undo" (click)="undoRequested.emit()" [disabled]="disabled()">Deshacer</button>
+        }
+    </div>
+    }
+
+    <ng-content />
+
+    <h3 class="map-title">Ubicación en el mapa <span class="optional">(opcional)</span></h3>
+    <app-location-map [point]="point()" [disabled]="disabled()" (picked)="onMapPick($event)" />
+    <p class="note">Tocá el mapa o arrastrá el marcador para ajustar el punto.</p>
+
+    @switch (reverse().kind) {
+    @case ('loading') {
+    <p class="state loading" role="status">Buscando la dirección de ese punto...</p>
+    }
+    @case ('found') {
+    <div class="state found">
+        <span>En ese punto: <strong>{{ label($any(reverse()).result) }}</strong></span>
+        <button type="button" class="location-link use-address" (click)="useReverse($any(reverse()).result)"
+            [disabled]="disabled()">Usar estos datos</button>
+    </div>
+    }
+    @case ('empty') {
+    <p class="state empty" role="status">No encontramos una dirección para ese punto. Podés confirmarlo igual.</p>
+    }
+    @case ('error') {
+    <p class="state error" role="alert" [attr.data-error]="$any(reverse()).type">{{ $any(reverse()).message }}</p>
+    }
+    }
+
+    <div class="confirmation" [attr.data-status]="status()">
+        <p class="status" role="status">
+            @switch (status()) {
+            @case ('confirmed') {
+            <strong>✓ Ubicación confirmada.</strong>
+            }
+            @case ('pending') {
+            Punto sin confirmar: revisalo y confirmalo para guardarlo.
+            }
+            @case ('stale') {
+            @if (fromServer()) {
+            Cambiaste la dirección: si no confirmás de nuevo el punto, al guardar se quitará la ubicación.
+            } @else {
+            Cambiaste la dirección después de confirmar: confirmá de nuevo el punto.
+            }
+            }
+            @default {
+            Sin ubicación. La dirección se puede guardar igual.
+            }
+            }
+        </p>
+
+        <div class="actions">
+            @if (status() === 'pending' || status() === 'stale') {
+            <button type="button" class="location-btn confirm" (click)="confirmed.emit()" [disabled]="disabled()">
+                Confirmar ubicación
+            </button>
+            }
+            @if (hasStored() && !fromServer()) {
+            <button type="button" class="location-btn discard" (click)="discard()" [disabled]="disabled()">
+                Volver a la guardada
+            </button>
+            }
+            @if (status() !== 'none') {
+            <button type="button" class="location-btn remove" (click)="remove()" [disabled]="disabled()">
+                Quitar ubicación
+            </button>
+            }
+        </div>
+    </div>
+
+    <p class="attribution">
+        <a href="https://www.geoapify.com/" target="_blank" rel="noopener">{{ attribution() }}</a>
+    </p>
+</div>

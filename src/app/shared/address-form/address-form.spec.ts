@@ -93,7 +93,7 @@ describe('AddressForm', () => {
       submit();
 
       expect(service.createAddress).not.toHaveBeenCalled();
-      expect(eventsOf('failed')).toEqual(['Completá calle, número, ciudad y código postal.']);
+      expect(eventsOf('failed')).toEqual(['Completá calle, altura, ciudad y código postal.']);
       expect(element.querySelectorAll('.field-error').length).toBe(1);
     });
 
@@ -101,9 +101,9 @@ describe('AddressForm', () => {
       submit();
 
       expect(Array.from(element.querySelectorAll('.field-error')).map(e => e.textContent?.trim())).toEqual([
-        'La calle es obligatoria.', 'El número es obligatorio.', 'La ciudad es obligatoria.', 'El código postal es obligatorio.'
+        'La calle es obligatoria.', 'La altura es obligatoria.', 'La ciudad es obligatoria.', 'El código postal es obligatorio.'
       ]);
-      expect(element.querySelector('.alert-error')?.textContent).toContain('Completá calle, número, ciudad y código postal.');
+      expect(element.querySelector('.alert-error')?.textContent).toContain('Completá calle, altura, ciudad y código postal.');
     });
 
     it('does not mark the fields as wrong before the person touches them', () => {

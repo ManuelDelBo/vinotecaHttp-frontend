@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { AddressForm } from '../../../shared/address-form/address-form';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -145,6 +147,24 @@ describe('Checkout: new address popup', () => {
       expect(radios().map(radio => radio.checked)).toEqual([false, false, true]);
     });
 
+    it('offers the map in the popup and saves the confirmed point, selecting the new address', async () => {
+      addButton()!.click();
+      await settle();
+      fillRequired();
+      expect(dialog()!.querySelector('app-location-picker')).not.toBeNull();
+
+      const form = fixture.debugElement.query(By.directive(AddressForm)).componentInstance as AddressForm;
+      form.choosePoint({ latitude: -31.42, longitude: -64.18 });
+      await settle();
+      (dialog()!.querySelector('.location-btn.confirm') as HTMLButtonElement).click();
+      await submit();
+
+      expect(addressService.createAddress).toHaveBeenCalledWith(
+        expect.objectContaining({ latitude: -31.42, longitude: -64.18, locationConfirmed: true }));
+      expect(selectedAddressId()).toBe('addr-new');
+      expect(orderService.checkout).not.toHaveBeenCalled();
+    });
+
     it('keeps everything already completed in the checkout (delivery type, cart, selection) when adding an address', async () => {
       addButton()!.click();
       await settle();
@@ -215,7 +235,7 @@ describe('Checkout: new address popup', () => {
 
       expect(addressService.createAddress).not.toHaveBeenCalled();
       expect(dialog()).not.toBeNull();
-      expect(dialog()!.querySelector('.alert-error')?.textContent).toContain('Completá calle, número, ciudad y código postal.');
+      expect(dialog()!.querySelector('.alert-error')?.textContent).toContain('Completá calle, altura, ciudad y código postal.');
       expect(dialog()!.querySelectorAll('.field-error').length).toBe(4);
     });
 

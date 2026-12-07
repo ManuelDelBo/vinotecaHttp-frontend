@@ -7,6 +7,7 @@
 
 .form-grid {
     display: grid;
+    margin-top: 8px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px 20px;
 }
@@ -24,7 +25,8 @@
     font-weight: 600;
 }
 
-.field input {
+.field input,
+.field select {
     width: 100%;
     box-sizing: border-box;
     padding: 12px 14px;
@@ -42,7 +44,8 @@
     opacity: .8;
 }
 
-.field input:focus {
+.field input:focus,
+.field select:focus {
     border-color: var(--wine-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
 }

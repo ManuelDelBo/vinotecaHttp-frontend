@@ -1,0 +1,208 @@
+/* VINOTECA UTN - SELECTOR DE UBICACIÓN: mismos campos, botones y colores que el formulario de domicilio. */
+:host {
+    display: block;
+}
+
+.location {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.map-title {
+    margin: 10px 0 0;
+    color: var(--wine-text);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.optional,
+.note,
+.attribution {
+    color: var(--wine-muted);
+    font-weight: 400;
+}
+
+.note,
+.attribution {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.attribution a {
+    color: inherit;
+}
+
+.search {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.search label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.search input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.search input:focus {
+    border-color: var(--wine-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine-primary) 15%, transparent);
+}
+
+.suggestions {
+    max-height: 220px;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--wine-border);
+    border-radius: 11px;
+    background: var(--wine-surface);
+    box-shadow: var(--wine-shadow);
+}
+
+.suggestion {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--wine-text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+.suggestion small {
+    color: var(--wine-muted);
+}
+
+.suggestion:hover:not(:disabled),
+.suggestion.highlighted {
+    background: var(--wine-surface-alt);
+}
+
+.state {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.state.loading,
+.state.empty,
+.state.filled {
+    color: var(--wine-muted);
+}
+
+.state.error {
+    color: #c05c65;
+}
+
+.state.found,
+.state.filled,
+.state.error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+.location-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--wine-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.confirmation {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 11px;
+}
+
+.confirmation[data-status='confirmed'] {
+    border-color: var(--wine-primary);
+    background: color-mix(in srgb, var(--wine-primary) 9%, transparent);
+}
+
+.confirmation[data-status='pending'],
+.confirmation[data-status='stale'] {
+    border-color: var(--wine-accent);
+}
+
+.status {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.actions:empty {
+    display: none;
+}
+
+.location-btn {
+    padding: 9px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.location-btn.confirm {
+    border-color: transparent;
+    background: var(--wine-primary-fill);
+    color: #fff;
+}
+
+button:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+}
+
+button:focus-visible {
+    outline: 2px solid var(--wine-focus);
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    .location-btn {
+        flex: 1 1 100%;
+    }
+}
