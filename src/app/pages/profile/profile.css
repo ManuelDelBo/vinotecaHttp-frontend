@@ -551,3 +551,10 @@ button:focus-visible {
         transform: none;
     }
 }
+
+.address-pending {
+    margin: 0 0 12px;
+    color: var(--wine-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}

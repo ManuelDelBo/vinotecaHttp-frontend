@@ -34,6 +34,7 @@ const cart: CartModel = {
 };
 
 const address: Address = {
+  countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmedAt: '2026-12-01T10:00:00',
   externalId: 'addr-1',
   userExternalId: 'user-1',
   street: 'Av. Siempre Viva',

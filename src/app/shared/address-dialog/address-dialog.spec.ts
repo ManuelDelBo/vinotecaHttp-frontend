@@ -1,3 +1,4 @@
+import { confirmLocationIn } from '../../testing/location-fixtures';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -56,13 +57,14 @@ describe('AddressDialog', () => {
     expect(dialog()!.getAttribute('aria-labelledby')).toBe('address-dialog-title');
     expect(dialog()!.querySelector('#address-dialog-title')?.textContent).toContain('Agregar nuevo domicilio');
     expect(dialog()!.querySelector('#address-dialog-hint')?.textContent).toContain('queda seleccionado');
-    expect(dialog()!.querySelectorAll('input').length).toBe(6);
+    expect(dialog()!.querySelectorAll('.form-grid input').length).toBe(8);
+    expect(dialog()!.querySelector('app-location-picker')).not.toBeNull();
   });
 
   it('puts the focus on the first field and locks the page scroll while it is open', () => {
     open();
 
-    expect(document.activeElement).toBe(dialog()!.querySelector('#street'));
+    expect(document.activeElement).toBe(dialog()!.querySelector('#location-search'));
     expect(document.documentElement.style.overflow).toBe('hidden');
   });
 
@@ -104,6 +106,7 @@ describe('AddressDialog', () => {
       field.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
+    confirmLocationIn(fixture.debugElement);
     dialog()!.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 

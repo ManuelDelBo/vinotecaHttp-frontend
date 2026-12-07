@@ -1,3 +1,4 @@
+import { confirmLocationIn } from '../../testing/location-fixtures';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -54,6 +55,8 @@ describe('AddressForm', () => {
     input(id).dispatchEvent(new Event('input', { bubbles: true }));
   };
   const submit = () => {
+    confirmLocationIn(fixture.debugElement);
+    fixture.detectChanges();
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   };
@@ -80,7 +83,8 @@ describe('AddressForm', () => {
       submit();
 
       expect(service.createAddress).toHaveBeenCalledWith({
-        street: 'Belgrano', streetNumber: '742', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null
+        street: 'Belgrano', streetNumber: '742', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null,
+        countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmed: true
       });
       expect(service.updateAddress).not.toHaveBeenCalled();
       expect(eventsOf('saved')).toEqual([expect.objectContaining({ externalId: 'new', city: 'Córdoba' })]);
@@ -93,7 +97,7 @@ describe('AddressForm', () => {
       submit();
 
       expect(service.createAddress).not.toHaveBeenCalled();
-      expect(eventsOf('failed')).toEqual(['Completá calle, número, ciudad y código postal.']);
+      expect(eventsOf('failed')).toEqual(['Completá calle, altura, ciudad y código postal.']);
       expect(element.querySelectorAll('.field-error').length).toBe(1);
     });
 
@@ -101,9 +105,9 @@ describe('AddressForm', () => {
       submit();
 
       expect(Array.from(element.querySelectorAll('.field-error')).map(e => e.textContent?.trim())).toEqual([
-        'La calle es obligatoria.', 'El número es obligatorio.', 'La ciudad es obligatoria.', 'El código postal es obligatorio.'
+        'La calle es obligatoria.', 'La altura es obligatoria.', 'La ciudad es obligatoria.', 'El código postal es obligatorio.'
       ]);
-      expect(element.querySelector('.alert-error')?.textContent).toContain('Completá calle, número, ciudad y código postal.');
+      expect(element.querySelector('.alert-error')?.textContent).toContain('Completá calle, altura, ciudad y código postal.');
     });
 
     it('does not mark the fields as wrong before the person touches them', () => {
@@ -131,7 +135,8 @@ describe('AddressForm', () => {
       submit();
 
       expect(service.updateAddress).toHaveBeenCalledWith('addr-1', {
-        street: 'Av. San Martín', streetNumber: '1234', city: 'Santa Fe', zipCode: '2000', floor: '3', apartmentNumber: 'B'
+        street: 'Av. San Martín', streetNumber: '1234', city: 'Santa Fe', zipCode: '2000', floor: '3', apartmentNumber: 'B',
+        countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmed: true
       });
       expect(service.createAddress).not.toHaveBeenCalled();
       expect(eventsOf('saved')).toHaveLength(1);

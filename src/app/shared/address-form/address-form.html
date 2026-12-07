@@ -3,61 +3,112 @@
     <p class="alert alert-error" role="alert">{{ error() }}</p>
     }
 
-    <div class="form-grid">
-        <div class="field">
-            <label for="street">Calle *</label>
-            <input id="street" type="text" formControlName="street"
-                placeholder="Ej.: Av. San Martín" autocomplete="address-line1" />
-            @if (showError('street')) {
-            <small class="field-error">La calle es obligatoria.</small>
+    <app-location-picker [point]="location().point" [status]="locationStatus" [hasStored]="location().stored !== null"
+        [fromServer]="location().fromServer" [disabled]="saving()" [resetKey]="address()?.externalId ?? 'new'"
+        [replaced]="replacedLabels" [missing]="missingLabels" (pointChosen)="choosePoint($event)" (addressChosen)="fillFrom($event)"
+        (undoRequested)="undoFill()" (confirmed)="confirmLocation()" (removed)="removeLocation()"
+        (discarded)="discardLocation()">
+        @if (!manual() && summary) {
+        <div before-map class="summary">
+            <span>Tu dirección: <strong>{{ summary }}</strong></span>
+            <button type="button" class="text-button edit-data" (click)="toggleManual()" [disabled]="saving()">
+                Corregir datos
+            </button>
+        </div>
+        }
+
+        <button type="button" class="text-button manual-toggle" aria-controls="manual-fields"
+            [attr.aria-expanded]="manual()" (click)="toggleManual()" [disabled]="saving()">
+            @if (manual()) {
+            Ocultar los datos de la dirección
+            } @else {
+            ¿No encontraste tu dirección? Agregar manualmente
             }
+        </button>
+
+        <div id="manual-fields" [hidden]="!manual()">
+            <div class="form-grid">
+                <div class="field">
+                    <label for="street">Calle *</label>
+                    <input id="street" type="text" formControlName="street"
+                        placeholder="Ej.: Av. San Martín" autocomplete="address-line1" />
+                    @if (showError('street')) {
+                    <small class="field-error">La calle es obligatoria.</small>
+                    }
+                </div>
+
+                <div class="field">
+                    <label for="streetNumber">Altura *</label>
+                    <input id="streetNumber" type="text" formControlName="streetNumber"
+                        placeholder="Ej.: 1234" autocomplete="address-line2" />
+                    @if (showError('streetNumber')) {
+                    <small class="field-error">La altura es obligatoria.</small>
+                    }
+                </div>
+
+                <div class="field">
+                    <label for="city">Ciudad o localidad *</label>
+                    <input id="city" type="text" formControlName="city"
+                        placeholder="Ej.: Mar del Plata" autocomplete="address-level2" />
+                    @if (showError('city')) {
+                    <small class="field-error">La ciudad es obligatoria.</small>
+                    }
+                </div>
+
+                <div class="field">
+                    <label for="province">Provincia (opcional)</label>
+                    <input id="province" type="text" formControlName="province" maxlength="100"
+                        placeholder="Ej.: Buenos Aires" autocomplete="address-level1" />
+                </div>
+
+                <div class="field">
+                    <label for="zipCode">Código postal *</label>
+                    <input id="zipCode" type="text" formControlName="zipCode"
+                        placeholder="Ej.: C1001" autocomplete="postal-code" />
+                    @if (showError('zipCode')) {
+                    <small class="field-error">El código postal es obligatorio.</small>
+                    }
+                </div>
+
+                <div class="field">
+                    <label for="country">País</label>
+                    <input id="country" type="text" value="Argentina" readonly aria-describedby="country-note" />
+                    <small id="country-note" class="field-note">
+                        @if (foreignCountry) {
+                        Esta dirección tenía otro país. Solo hacemos envíos dentro de Argentina.
+                        } @else {
+                        Solo hacemos envíos dentro de Argentina.
+                        }
+                    </small>
+                </div>
+            </div>
         </div>
 
-        <div class="field">
-            <label for="streetNumber">Número *</label>
-            <input id="streetNumber" type="text" formControlName="streetNumber"
-                placeholder="Ej.: 1234" autocomplete="address-line2" />
-            @if (showError('streetNumber')) {
-            <small class="field-error">El número es obligatorio.</small>
-            }
-        </div>
+        <div class="form-grid extras">
+            <div class="field">
+                <label for="floor">Piso (opcional)</label>
+                <input id="floor" type="text" formControlName="floor" placeholder="Ej.: 3" />
+            </div>
 
-        <div class="field">
-            <label for="city">Ciudad *</label>
-            <input id="city" type="text" formControlName="city"
-                placeholder="Ej.: Buenos Aires" autocomplete="address-level2" />
-            @if (showError('city')) {
-            <small class="field-error">La ciudad es obligatoria.</small>
-            }
+            <div class="field">
+                <label for="apartmentNumber">Departamento (opcional)</label>
+                <input id="apartmentNumber" type="text" formControlName="apartmentNumber"
+                    placeholder="Ej.: B" />
+            </div>
         </div>
+    </app-location-picker>
 
-        <div class="field">
-            <label for="zipCode">Código postal *</label>
-            <input id="zipCode" type="text" formControlName="zipCode"
-                placeholder="Ej.: C1001" autocomplete="postal-code" />
-            @if (showError('zipCode')) {
-            <small class="field-error">El código postal es obligatorio.</small>
-            }
-        </div>
-
-        <div class="field">
-            <label for="floor">Piso (opcional)</label>
-            <input id="floor" type="text" formControlName="floor" placeholder="Ej.: 3" />
-        </div>
-
-        <div class="field">
-            <label for="apartmentNumber">Departamento (opcional)</label>
-            <input id="apartmentNumber" type="text" formControlName="apartmentNumber"
-                placeholder="Ej.: B" />
-        </div>
-    </div>
+    @if (locationStatus !== 'confirmed') {
+    <p id="location-required" class="location-required">{{ locationRequiredMessage }}</p>
+    }
 
     <div class="form-actions">
         <button type="button" class="btn-secondary" (click)="cancel()" [disabled]="saving()">
             Cancelar
         </button>
 
-        <button type="submit" class="btn-primary" [disabled]="saving()">
+        <button type="submit" class="btn-primary" [disabled]="saving() || locationStatus !== 'confirmed'"
+            [attr.aria-describedby]="locationStatus !== 'confirmed' ? 'location-required' : null">
             {{ saving() ? 'Guardando...' : (isEditing ? 'Guardar cambios' : 'Agregar dirección') }}
         </button>
     </div>
