@@ -118,6 +118,17 @@ describe('OffersService', () => {
             http.expectNone(`${base}/campaigns`);
         });
 
+        it('asks again after something was changed in the administration', () => {
+            service.load().subscribe();
+            answer([], []);
+
+            service.invalidate();
+            service.load().subscribe();
+            answer([backendCampaign()], []);
+
+            expect(service.campaigns()).toHaveLength(1);
+        });
+
         it('reuses a recent load instead of asking again', () => {
             service.load().subscribe();
             answer([backendCampaign()], []);

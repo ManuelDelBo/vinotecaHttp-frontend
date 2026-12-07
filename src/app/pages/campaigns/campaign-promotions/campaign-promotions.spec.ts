@@ -72,6 +72,46 @@ describe('CampaignPromotions', () => {
         expect(text()).toContain('no se puede publicar');
     });
 
+    describe('editing and publication notice', () => {
+        const notice = 'todavía no se muestra en la tienda';
+        const serve = (...items: Parameters<typeof promotionFixture>[0][]) =>
+            service['list'].mockReturnValue(of(pageOf(items.map(item => promotionFixture(item)))));
+        const editLink = () => fixture.nativeElement.querySelector('a[href*="/edit"]') as HTMLAnchorElement | null;
+
+        it('offers to edit an expired promotion and comes back to the campaign', async () => {
+            serve({ id: 'p1', status: 'EXPIRED' });
+            await create();
+
+            expect(editLink()!.getAttribute('href'))
+                .toBe('/management/promotions/p1/edit?returnUrl=%2Fmanagement%2Fcampaigns%2Fc1');
+        });
+
+        it('hides the edit link without permission to update', async () => {
+            permissions = ['PROMOTION_LIST'];
+            await create();
+
+            expect(editLink()).toBeNull();
+        });
+
+        it('warns when the published campaign has no active and current promotion', async () => {
+            serve({ id: 'p1', status: 'EXPIRED' }, { id: 'p2', status: 'INACTIVE', active: false });
+            await create(campaignFixture({ status: 'ACTIVE' }));
+
+            expect(text()).toContain(notice);
+        });
+
+        it('does not warn when one promotion applies, or while the campaign is not current', async () => {
+            serve({ id: 'p1', status: 'EXPIRED' }, { id: 'p2' });
+            await create(campaignFixture({ status: 'ACTIVE' }));
+            expect(text()).not.toContain(notice);
+
+            TestBed.resetTestingModule();
+            serve({ id: 'p1', status: 'INACTIVE', active: false });
+            await create(campaignFixture({ status: 'EXPIRED' }));
+            expect(text()).not.toContain(notice);
+        });
+    });
+
     describe('active versus really applying', () => {
         it('shows "Aplicándose" when the promotion and its campaign are in force', async () => {
             await create(campaignFixture({ status: 'ACTIVE' }));
