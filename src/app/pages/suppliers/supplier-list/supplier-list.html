@@ -15,7 +15,7 @@
 
     <div id="tarjetas">
 
-        @for (supplier of suppliers(); track supplier.id) {
+        @for (supplier of activeView().items; track supplier.id) {
 
         <div id="tarjeta">
 
@@ -48,6 +48,9 @@
 
     </div>
 
+    <app-paginator [page]="activeView().page" [size]="pageSize()" [totalElements]="activeView().totalElements"
+        [totalPages]="activeView().totalPages" label="proveedores" (pageChange)="activePage.set($event)" (sizeChange)="changeSize($event)" />
+
     <button (click)="toggleInactiveSuppliers()">
         {{ mostrarInactivos() ? 'Ocultar proveedores inactivos' : 'Ver proveedores inactivos' }}
     </button>
@@ -58,7 +61,7 @@
 
     <div id="tarjetas">
 
-        @for (supplier of inactiveSuppliers(); track supplier.id) {
+        @for (supplier of inactiveView().items; track supplier.id) {
 
         <div id="tarjeta">
 
@@ -75,6 +78,9 @@
         }
 
     </div>
+
+    <app-paginator [page]="inactiveView().page" [size]="pageSize()" [totalElements]="inactiveView().totalElements"
+        [totalPages]="inactiveView().totalPages" label="proveedores inactivos" (pageChange)="inactivePage.set($event)" (sizeChange)="changeSize($event)" />
 
     }
 

@@ -97,7 +97,7 @@
             </span>
         </div>
 
-        <span>{{ rows.length }} resultado(s)</span>
+        <span>{{ rowsTotal }} resultado(s)</span>
     </div>
 
     <div class="loading" *ngIf="loading">
@@ -206,6 +206,9 @@
         </article>
 
     </div>
+
+    <app-paginator [page]="rowsPage" [size]="rowsSize" [totalElements]="rowsTotal" [totalPages]="rowsTotalPages"
+        [busy]="loading" label="variantes" (pageChange)="goToRowsPage($event)" (sizeChange)="changeRowsSize($event)" />
 
     <!-- Modal para modificar únicamente el stock de una variante -->
     <div class="modal-backdrop" *ngIf="adjustTarget" (click)="closeAdjustModal()">
@@ -381,6 +384,12 @@
                     </span>
                 </article>
             </div>
+
+            @if (!historyError) {
+            <app-paginator [page]="historyPage" [size]="historySize" [totalElements]="historyTotal"
+                [totalPages]="historyTotalPages" [busy]="historyLoading" label="movimientos"
+                (pageChange)="goToHistoryPage($event)" (sizeChange)="changeHistorySize($event)" />
+            }
 
             <div class="modal-actions">
                 <button class="btn-cancel" type="button" (click)="closeHistory()">Cerrar</button>

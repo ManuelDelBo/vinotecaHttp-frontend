@@ -6,6 +6,7 @@ import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { OrderSummary } from '../../../models/order';
 import { OrderList } from './order-list';
+import { paginate } from '../../../shared/pagination/page-utils';
 import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions, refresh } from '../../../testing/live-regions';
 
 const order: OrderSummary = {
@@ -36,9 +37,9 @@ describe('OrderList (customer filter)', () => {
     permissions: { admin?: boolean; orderReadAll?: boolean } = {}
   ) => {
     orderService = {
-      getAllOrders: vi.fn().mockReturnValue(of([order])),
-      getOrdersByUser: vi.fn().mockReturnValue(of([order])),
-      getMyOrders: vi.fn().mockReturnValue(of([order]))
+      getAllOrders: vi.fn().mockReturnValue(of(paginate([order]))),
+      getOrdersByUser: vi.fn().mockReturnValue(of(paginate([order]))),
+      getMyOrders: vi.fn().mockReturnValue(of(paginate([order])))
     };
 
     router = { navigate: vi.fn().mockResolvedValue(true) };
@@ -78,7 +79,7 @@ describe('OrderList (customer filter)', () => {
   it('should load the orders of the selected customer', async () => {
     await configure({ userId: 'user-1', userName: 'Ana Pérez' }, { admin: true });
 
-    expect(orderService.getOrdersByUser).toHaveBeenCalledWith('user-1');
+    expect(orderService.getOrdersByUser).toHaveBeenCalledWith('user-1', { page: 0, size: 20 });
     expect(component.hasUserFilter).toBe(true);
 
     const banner = fixture.nativeElement.querySelector('.context-banner');
@@ -120,6 +121,36 @@ describe('OrderList (customer filter)', () => {
 
     expect(orderService.getAllOrders).toHaveBeenCalled();
     expect(component.hasUserFilter).toBe(false);
+  });
+
+  // ---------- paginación ----------
+
+  it('asks for the requested page and size, keeping the customer filter', async () => {
+    await configure({ userId: 'user-1', userName: 'Ana Pérez' }, { admin: true });
+    const many = Array.from({ length: 45 }, () => order);
+    orderService.getOrdersByUser.mockImplementation((_id: string, request: { page: number; size: number }) => of(paginate(many, request)));
+
+    component.goToPage(2);
+    fixture.detectChanges();
+
+    expect(orderService.getOrdersByUser).toHaveBeenLastCalledWith('user-1', { page: 2, size: 20 });
+    expect(component.orders).toHaveLength(5);
+    expect(fixture.nativeElement.textContent).toContain('Página 3 de 3');
+
+    component.changeSize(50);
+
+    expect(orderService.getOrdersByUser).toHaveBeenLastCalledWith('user-1', { page: 0, size: 50 });
+  });
+
+  it('shows no paginator when there are no orders', async () => {
+    await configure({}, { admin: true });
+    orderService.getAllOrders.mockReturnValue(of(paginate([])));
+
+    component.loadOrders();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.empty-state')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-paginator nav')).toBeNull();
   });
 
   // ---------- ORD-03 ----------

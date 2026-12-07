@@ -103,8 +103,9 @@ describe('OrderService', () => {
   it('maps the order list with the payment deadline', () => {
     let deadline: string | null | undefined;
 
-    service.getMyOrders().subscribe(orders => (deadline = orders[0].expiresAt));
-    http.expectOne(`${API_URL}/api/orders/user`).flush([backendOrder]);
+    service.getMyOrders().subscribe(result => (deadline = result.items[0].expiresAt));
+    http.expectOne(`${API_URL}/api/orders/user?page=0&size=20`)
+      .flush({ content: [backendOrder], page: { number: 0, size: 20, totalElements: 1, totalPages: 1 } });
 
     expect(deadline).toBe('2026-01-10T13:00:00');
   });
@@ -128,10 +129,10 @@ describe('OrderService', () => {
 
   it('uses the administration endpoints for staff', () => {
     service.getAllOrders().subscribe();
-    http.expectOne(`${API_URL}/api/orders/admin`).flush([]);
+    http.expectOne(`${API_URL}/api/orders/admin?page=0&size=20`).flush({ content: [] });
 
-    service.getOrdersByUser('u9').subscribe();
-    http.expectOne(`${API_URL}/api/orders/admin/user/u9`).flush([]);
+    service.getOrdersByUser('u9', { page: 2, size: 10 }).subscribe();
+    http.expectOne(`${API_URL}/api/orders/admin/user/u9?page=2&size=10`).flush({ content: [] });
 
     service.getAdminOrderById('o1').subscribe();
     http.expectOne(`${API_URL}/api/orders/admin/o1`).flush(backendOrder);

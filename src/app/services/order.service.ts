@@ -5,6 +5,8 @@ import { map, Observable } from 'rxjs';
 import { CheckoutRequest, Order, OrderSummary } from '../models/order';
 import { OrderItem } from '../models/order-item';
 import { API_URL } from '../config/api';
+import { Page, PageRequest } from '../models/page';
+import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
 
 export interface CheckoutOutcome {
     order: Order;
@@ -107,9 +109,9 @@ export class OrderService {
         );
     }
 
-    getMyOrders(): Observable<OrderSummary[]> {
-        return this.http.get<any[]>(`${this.url}/user`).pipe(
-            map(orders => orders.map(order => this.mapSummary(order)))
+    getMyOrders(request: Partial<PageRequest> = {}): Observable<Page<OrderSummary>> {
+        return this.http.get<BackendPage<any>>(`${this.url}/user`, { params: pageParams(request) }).pipe(
+            map(body => fromBackendPage(body, order => this.mapSummary(order)))
         );
     }
 
@@ -129,9 +131,9 @@ export class OrderService {
         );
     }
 
-    getAllOrders(): Observable<OrderSummary[]> {
-        return this.http.get<any[]>(`${this.url}/admin`).pipe(
-            map(orders => orders.map(order => this.mapSummary(order)))
+    getAllOrders(request: Partial<PageRequest> = {}): Observable<Page<OrderSummary>> {
+        return this.http.get<BackendPage<any>>(`${this.url}/admin`, { params: pageParams(request) }).pipe(
+            map(body => fromBackendPage(body, order => this.mapSummary(order)))
         );
     }
 
@@ -141,9 +143,9 @@ export class OrderService {
         );
     }
 
-    getOrdersByUser(userExternalId: string): Observable<OrderSummary[]> {
-        return this.http.get<any[]>(`${this.url}/admin/user/${userExternalId}`).pipe(
-            map(orders => orders.map(order => this.mapSummary(order)))
+    getOrdersByUser(userExternalId: string, request: Partial<PageRequest> = {}): Observable<Page<OrderSummary>> {
+        return this.http.get<BackendPage<any>>(`${this.url}/admin/user/${userExternalId}`, { params: pageParams(request) }).pipe(
+            map(body => fromBackendPage(body, order => this.mapSummary(order)))
         );
     }
 

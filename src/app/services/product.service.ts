@@ -1,9 +1,29 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { map } from 'rxjs';
+import { forkJoin, map, Observable, of } from 'rxjs';
 
 import { NewVariantRequest, Product, ProductRequest, ProductDeleteResponse } from '../models/product';
 import { API_URL } from '../config/api';
+import { Page, PageRequest } from '../models/page';
+import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
+
+/** Tamaño de página del catálogo y de los productos de gestión. */
+export const CATALOG_PAGE_SIZE = 12;
+/** Máximo que acepta el servidor por página. */
+const MAX_PAGE_SIZE = 100;
+
+/** Filtros y orden de un listado de productos. `minPrice`, `maxPrice`, `inStock` e `ids` solo los usa el catálogo. */
+export interface ProductQuery {
+    name?: string;
+    supplierId?: string | string[];
+    categoryId?: string | string[];
+    brandId?: string | string[];
+    ids?: string[];
+    minPrice?: number;
+    maxPrice?: number;
+    inStock?: boolean;
+    order?: string;
+}
 
 @Service()
 export class ProductService {
@@ -47,39 +67,28 @@ export class ProductService {
         };
     }
 
-    getProducts(filters?: {
-        name?: string;
-        supplierId?: string;
-        categoryId?: string;
-        brandId?: string;
-    }) {
-        let params = new HttpParams();
-
-        if (filters?.name) params = params.set('name', filters.name);
-        if (filters?.supplierId) params = params.set('supplierId', filters.supplierId);
-        if (filters?.categoryId) params = params.set('categoryId', filters.categoryId);
-        if (filters?.brandId) params = params.set('brandId', filters.brandId);
-
-        return this.http.get<any[]>(`${this.url}/search`, { params }).pipe(
-            map(products => products.map(product => this.mapProduct(product)))
-        );
+    /** Una página de los productos activos (gestión). */
+    getProducts(query: ProductQuery = {}, request: Partial<PageRequest> = {}): Observable<Page<Product>> {
+        return this.listProducts(`${this.url}/search`, query, request);
     }
 
-    getInactiveProducts(filters?: {
-        name?: string;
-        supplierId?: string;
-        categoryId?: string;
-        brandId?: string;
-    }) {
-        let params = new HttpParams();
+    getInactiveProducts(query: ProductQuery = {}, request: Partial<PageRequest> = {}): Observable<Page<Product>> {
+        return this.listProducts(`${this.url}/inactive`, query, request);
+    }
 
-        if (filters?.name) params = params.set('name', filters.name);
-        if (filters?.supplierId) params = params.set('supplierId', filters.supplierId);
-        if (filters?.categoryId) params = params.set('categoryId', filters.categoryId);
-        if (filters?.brandId) params = params.set('brandId', filters.brandId);
+    private listProducts(url: string, query: ProductQuery, request: Partial<PageRequest>): Observable<Page<Product>> {
+        let params = new HttpParams({ fromObject: pageParams({ size: CATALOG_PAGE_SIZE, ...request }) });
 
-        return this.http.get<any[]>(`${this.url}/inactive`, { params }).pipe(
-            map(products => products.map(product => this.mapProduct(product)))
+        for (const [key, value] of Object.entries(query)) {
+            const text = Array.isArray(value) ? value.join(',') : value;
+
+            if (text !== undefined && text !== null && text !== '' && text !== false) {
+                params = params.set(key, String(text));
+            }
+        }
+
+        return this.http.get<BackendPage<any>>(url, { params }).pipe(
+            map(body => fromBackendPage(body, product => this.mapProduct(product)))
         );
     }
 
@@ -142,24 +151,25 @@ export class ProductService {
     }
 
     /**
-     * Catálogo público: productos con al menos una variante activa, con los
-     * que tienen stock primero. No requiere sesión.
+     * Una página del catálogo público: productos con al menos una variante activa, con los que tienen stock primero.
+     * El servidor filtra y ordena antes de paginar. No requiere sesión.
      */
-    getCatalogProducts(filters?: {
-        name?: string;
-        supplierId?: string;
-        categoryId?: string;
-        brandId?: string;
-    }) {
-        let params = new HttpParams();
+    getCatalogProducts(query: ProductQuery = {}, request: Partial<PageRequest> = {}): Observable<Page<Product>> {
+        return this.listProducts(this.catalogUrl, query, request);
+    }
 
-        if (filters?.name) params = params.set('name', filters.name);
-        if (filters?.supplierId) params = params.set('supplierId', filters.supplierId);
-        if (filters?.categoryId) params = params.set('categoryId', filters.categoryId);
-        if (filters?.brandId) params = params.set('brandId', filters.brandId);
+    /** Solo estos productos del catálogo (imagen y datos de filtro de las ofertas), en tandas del máximo del servidor. */
+    getCatalogProductsByIds(ids: readonly string[]): Observable<Product[]> {
+        if (ids.length === 0) {
+            return of([]);
+        }
 
-        return this.http.get<any[]>(this.catalogUrl, { params }).pipe(
-            map(products => products.map(product => this.mapProduct(product)))
-        );
+        const batches: Observable<Page<Product>>[] = [];
+
+        for (let start = 0; start < ids.length; start += MAX_PAGE_SIZE) {
+            batches.push(this.getCatalogProducts({ ids: ids.slice(start, start + MAX_PAGE_SIZE) }, { page: 0, size: MAX_PAGE_SIZE }));
+        }
+
+        return forkJoin(batches).pipe(map(pages => pages.flatMap(page => page.items)));
     }
 }

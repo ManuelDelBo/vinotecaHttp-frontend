@@ -6,6 +6,7 @@ import { User } from '../../../models/user';
 import { UserService } from '../../../services/user.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { UserRoleList } from './user-role-list';
+import { paginate } from '../../../shared/pagination/page-utils';
 
 const admin: User = {
   id: 'user-1',
@@ -29,8 +30,8 @@ describe('UserRoleList', () => {
 
   beforeEach(async () => {
     userService = {
-      getUsers: vi.fn().mockReturnValue(of([admin])),
-      getInactiveUsers: vi.fn().mockReturnValue(of([])),
+      getUsers: vi.fn().mockReturnValue(of(paginate([admin]))),
+      getInactiveUsers: vi.fn().mockReturnValue(of(paginate([]))),
       deleteUser: vi.fn().mockReturnValue(of(void 0)),
       purgeUser: vi.fn().mockReturnValue(of({ outcome: 'DELETED', message: 'La cuenta se eliminó definitivamente y su correo quedó disponible.' }))
     };
@@ -63,6 +64,36 @@ describe('UserRoleList', () => {
     expect(userService.deleteUser).toHaveBeenCalledWith('user-1');
     // Vuelve a cargar la lista para reflejar la baja.
     expect(userService.getUsers).toHaveBeenCalledTimes(2);
+  });
+
+  // ---------- paginación ----------
+
+  it('asks the backend for its role, page by page', () => {
+    expect(userService.getUsers).toHaveBeenCalledWith('ROLE_ADMIN', { page: 0, size: 20 });
+
+    component.goToPage(1);
+    expect(userService.getUsers).toHaveBeenLastCalledWith('ROLE_ADMIN', { page: 1, size: 20 });
+
+    component.changeSize(50);
+    expect(userService.getUsers).toHaveBeenLastCalledWith('ROLE_ADMIN', { page: 0, size: 50 });
+  });
+
+  it('goes back to the first page when switching to the disabled users', () => {
+    component.page.set(3);
+
+    component.toggleInactive();
+
+    expect(userService.getInactiveUsers).toHaveBeenLastCalledWith('ROLE_ADMIN', { page: 0, size: 20 });
+  });
+
+  it('steps back when the page it was on no longer exists', () => {
+    userService.getUsers.mockImplementation((_role: string, request: { page: number; size: number }) =>
+      of(request.page > 0 ? { items: [], page: request.page, size: 20, totalElements: 20, totalPages: 1 } : paginate([admin])));
+
+    component.goToPage(1);
+
+    expect(component.page()).toBe(0);
+    expect(component.users()).toEqual([admin]);
   });
 
   // ---------- USR-04 ----------
@@ -145,8 +176,8 @@ describe('UserRoleList (permanent deletion of disabled customers)', () => {
 
   const create = async () => {
     userService = {
-      getUsers: vi.fn().mockReturnValue(of([])),
-      getInactiveUsers: vi.fn().mockReturnValue(of([disabledCustomer])),
+      getUsers: vi.fn().mockReturnValue(of(paginate([]))),
+      getInactiveUsers: vi.fn().mockReturnValue(of(paginate([disabledCustomer]))),
       purgeUser: vi.fn().mockReturnValue(of({ outcome: 'DELETED', message: 'La cuenta se eliminó definitivamente y su correo quedó disponible.' })),
       activateUser: vi.fn().mockReturnValue(of(void 0))
     };
@@ -272,7 +303,7 @@ describe('UserRoleList (verification status of customers)', () => {
       imports: [UserRoleList],
       providers: [
         provideRouter([]),
-        { provide: UserService, useValue: { getUsers: () => of(users), getInactiveUsers: () => of([]) } },
+        { provide: UserService, useValue: { getUsers: () => of(paginate(users)), getInactiveUsers: () => of(paginate([])) } },
         { provide: ModalService, useValue: { confirm: vi.fn() } },
         { provide: ActivatedRoute, useValue: { snapshot: { data: { role } } } }
       ]

@@ -40,9 +40,9 @@ export class Home implements OnInit {
 
         // Catalogo publico: sin productos sin variantes activas y con los
         // que tienen stock primero.
-        this.productService.getCatalogProducts().subscribe({
-            next: products => {
-                this.featuredProducts = products
+        this.productService.getCatalogProducts({}, { page: 0, size: 4 }).subscribe({
+            next: page => {
+                this.featuredProducts = page.items
                     .filter(product => product.active)
                     .slice(0, 4)
                     .map(product => ({

@@ -9,6 +9,7 @@ import { ProductVariantService } from '../../../services/product-variant.service
 import { ProductService } from '../../../services/product.service';
 import { DraftScope, DraftVariant, draftProblems, draftScopesProblem, draftVariantProblem } from './draft-rules';
 import { ScopeDraft } from './scope-draft.component';
+import { pageOf } from '../../../testing/page-fixtures';
 
 const found = (overrides: Partial<ProductVariant> = {}): ProductVariant =>
     ({ id: 'v1', attribute: '750 ml', price: 10000, stock: 3, active: true, wholesalePrice: null, wholesaleMinQty: null, productId: 'p1', productName: 'Malbec', ...overrides });
@@ -73,7 +74,7 @@ describe('ScopeDraft', () => {
             imports: [ScopeDraft],
             providers: [
                 { provide: ProductVariantService, useValue: variantsApi },
-                { provide: ProductService, useValue: { getProducts: vi.fn().mockReturnValue(of([])) } },
+                { provide: ProductService, useValue: { getProducts: vi.fn().mockReturnValue(of(pageOf([]))) } },
                 { provide: CategoryService, useValue: { getCategories: vi.fn().mockReturnValue(of([{ id: 'c1', name: 'Tintos', active: true }])) } },
                 { provide: BrandService, useValue: { getBrands: vi.fn().mockReturnValue(of([{ id: 'b1', name: 'Trapiche', active: true }])) } }
             ]

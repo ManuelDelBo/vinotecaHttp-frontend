@@ -50,6 +50,7 @@ describe('ProductForm (alta atómica, INT-03)', () => {
 
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(ProductForm);
     component = fixture.componentInstance;
@@ -81,7 +82,7 @@ describe('ProductForm (alta atómica, INT-03)', () => {
     });
     // Ya no se crean las variantes de a una desde el navegador.
     expect(variantService.createVariant).not.toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/management/products']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/management/products');
   });
 
   it('leaves the form ready to retry when the backend rejects the creation', () => {

@@ -3,6 +3,9 @@
 
     <p class="pg-summary" aria-live="polite">
         Mostrando <strong>{{ from() }}–{{ to() }}</strong> de <strong>{{ totalElements() }}</strong> {{ label() }}
+        @if (showPages()) {
+        <span class="pg-position">· Página {{ page() + 1 }} de {{ totalPages() }}</span>
+        }
     </p>
 
     @if (showPages()) {
@@ -10,7 +13,7 @@
         <li>
             <button type="button" class="pg-btn pg-step" [disabled]="!hasPrevious() || busy()" aria-label="Página anterior"
                 (click)="previous()">
-                <span aria-hidden="true">‹</span>
+                <span aria-hidden="true">←</span> Anterior
             </button>
         </li>
 
@@ -31,7 +34,7 @@
         <li>
             <button type="button" class="pg-btn pg-step" [disabled]="!hasNext() || busy()" aria-label="Página siguiente"
                 (click)="next()">
-                <span aria-hidden="true">›</span>
+                Siguiente <span aria-hidden="true">→</span>
             </button>
         </li>
     </ul>

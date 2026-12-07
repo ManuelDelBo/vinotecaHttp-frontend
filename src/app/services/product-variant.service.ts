@@ -1,10 +1,39 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { map } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { ProductVariant, ProductVariantRequest } from '../models/product-variant';
 import { StockMovementRequest } from '../models/stock-movement';
 import { API_URL } from '../config/api';
+import { Page, PageRequest } from '../models/page';
+import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
+
+export interface StockQuery {
+    search?: string;
+    /** Parte del ID de la variante. */
+    id?: string;
+    categoryId?: string;
+    brandId?: string;
+    supplierId?: string;
+    sort?: 'asc' | 'desc';
+}
+
+export interface StockRow {
+    variant: ProductVariant;
+    productName: string;
+    categoryId: string;
+    categoryName: string;
+    brandId: string;
+    brandName: string;
+    supplierId: string;
+    supplierName: string;
+}
+
+export interface StockPage extends Page<StockRow> {
+    /** Variantes activas y cuántas tienen stock bajo, sin contar los filtros. */
+    totalVariants: number;
+    lowStockCount: number;
+}
 
 @Service()
 export class ProductVariantService {
@@ -53,6 +82,34 @@ export class ProductVariantService {
 
         return this.http.get<any[]>(`${this.url}/search`, { params }).pipe(
             map(variants => variants.map(variant => this.mapVariant(variant)))
+        );
+    }
+
+    /** Una página de la pantalla de stock, filtrada y ordenada por el servidor. */
+    getStock(query: StockQuery, request: Partial<PageRequest> = {}): Observable<StockPage> {
+        let params = new HttpParams({ fromObject: pageParams(request) });
+
+        for (const [key, value] of Object.entries(query)) {
+            if (value) {
+                params = params.set(key, value);
+            }
+        }
+
+        return this.http.get<any>(`${this.url}/stock`, { params }).pipe(
+            map(body => ({
+                ...fromBackendPage(body as BackendPage<any>, row => ({
+                    variant: this.mapVariant(row.variant),
+                    productName: row.variant.productName,
+                    categoryId: row.categoryId,
+                    categoryName: row.categoryName,
+                    brandId: row.brandId,
+                    brandName: row.brandName,
+                    supplierId: row.supplierId,
+                    supplierName: row.supplierName
+                })),
+                totalVariants: body.totalVariants ?? 0,
+                lowStockCount: body.lowStockCount ?? 0
+            }))
         );
     }
 

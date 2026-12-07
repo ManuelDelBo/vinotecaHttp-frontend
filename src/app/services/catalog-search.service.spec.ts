@@ -6,6 +6,7 @@ import { Product } from '../models/product';
 import { CatalogSearchService, buildCatalogQueryParams, normalizeSearchText } from './catalog-search.service';
 import { CatalogService } from './catalog.service';
 import { ProductService } from './product.service';
+import { pageOf } from '../testing/page-fixtures';
 
 const product = (id: string, name: string): Product => ({
     id, name, description: null, active: true, supplierId: 's', supplierName: 'Bodega', categoryId: 'c', categoryName: 'Tintos',
@@ -45,7 +46,7 @@ describe('CatalogSearchService', () => {
     let getBrands: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
-        getCatalogProducts = vi.fn().mockReturnValue(of([product('p1', 'Angélica Zapata Malbec Alta'), product('p2', 'DV Catena Malbec')]));
+        getCatalogProducts = vi.fn().mockReturnValue(of(pageOf([product('p1', 'Angélica Zapata Malbec Alta'), product('p2', 'DV Catena Malbec')])));
         getCategories = vi.fn().mockReturnValue(of(categories));
         getBrands = vi.fn().mockReturnValue(of(brands));
 
@@ -62,13 +63,13 @@ describe('CatalogSearchService', () => {
         it('asks the public catalog with the name and the same filters, trimmed', () => {
             service.searchProducts(' malbec ', { categoryId: 'c1', brandId: '', supplierId: 's1' }).subscribe();
 
-            expect(getCatalogProducts).toHaveBeenCalledWith({ name: 'malbec', categoryId: 'c1', brandId: undefined, supplierId: 's1' });
+            expect(getCatalogProducts).toHaveBeenCalledWith({ name: 'malbec', categoryId: 'c1', brandId: '', supplierId: 's1' }, {});
         });
 
         it('with no text it asks without a name filter', () => {
             service.searchProducts('   ').subscribe();
 
-            expect(getCatalogProducts).toHaveBeenCalledWith(expect.objectContaining({ name: undefined }));
+            expect(getCatalogProducts).toHaveBeenCalledWith(expect.objectContaining({ name: undefined }), {});
         });
     });
 
@@ -101,7 +102,7 @@ describe('CatalogSearchService', () => {
         });
 
         it('limits each group and reports how many products there were in total', () => {
-            getCatalogProducts.mockReturnValue(of(Array.from({ length: 12 }, (_, index) => product(`p${index}`, `Malbec ${index}`))));
+            getCatalogProducts.mockReturnValue(of(pageOf(Array.from({ length: 12 }, (_, index) => product(`p${index}`, `Malbec ${index}`)), { page: 0, size: 5 })));
 
             const result = run('malbec');
 
