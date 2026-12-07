@@ -307,6 +307,10 @@
 
                 <p class="address-location">{{ address.city }} · CP {{ address.zipCode }}</p>
 
+                @if (!isDeliverable(address)) {
+                <p class="address-pending">Falta confirmar la ubicación: editala para poder usarla en envíos.</p>
+                }
+
                 <div class="address-actions">
                     <button type="button" class="btn-secondary" (click)="startEdit(address)">
                         Editar

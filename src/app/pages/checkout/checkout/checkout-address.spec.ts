@@ -1,3 +1,6 @@
+import { confirmLocationIn } from '../../../testing/location-fixtures';
+import { By } from '@angular/platform-browser';
+import { AddressForm } from '../../../shared/address-form/address-form';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -21,11 +24,13 @@ const cart: CartModel = {
 
 const home: Address = {
   externalId: 'addr-1', userExternalId: 'user-1', street: 'Av. Siempre Viva', streetNumber: '742',
-  city: 'Buenos Aires', zipCode: '1000', floor: null, apartmentNumber: null
+  city: 'Buenos Aires', zipCode: '1000', floor: null, apartmentNumber: null,
+  countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmedAt: '2026-12-01T10:00:00'
 };
 const work: Address = {
   externalId: 'addr-2', userExternalId: 'user-1', street: 'Belgrano', streetNumber: '100',
-  city: 'Rosario', zipCode: '2000', floor: '2', apartmentNumber: 'A'
+  city: 'Rosario', zipCode: '2000', floor: '2', apartmentNumber: 'A',
+  countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmedAt: '2026-12-01T10:00:00'
 };
 
 describe('Checkout: new address popup', () => {
@@ -41,7 +46,7 @@ describe('Checkout: new address popup', () => {
     addressService = {
       getAddressesByUser: vi.fn().mockReturnValue(of(addresses)),
       createAddress: vi.fn().mockImplementation((request: any) =>
-        of({ ...request, externalId: 'addr-new', userExternalId: 'user-1' }))
+        of({ ...request, externalId: 'addr-new', userExternalId: 'user-1', locationConfirmedAt: '2026-12-07T10:00:00' }))
     };
 
     await TestBed.configureTestingModule({
@@ -86,6 +91,8 @@ describe('Checkout: new address popup', () => {
     type('zipCode', 'X5000');
   };
   const submit = async () => {
+    confirmLocationIn(fixture.debugElement);
+    fixture.detectChanges();
     dialog()!.querySelector('form')!.dispatchEvent(new Event('submit'));
     await settle();
   };
@@ -134,7 +141,8 @@ describe('Checkout: new address popup', () => {
       await submit();
 
       expect(addressService.createAddress).toHaveBeenCalledWith({
-        street: 'San Lorenzo', streetNumber: '55', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null
+        street: 'San Lorenzo', streetNumber: '55', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null,
+        countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmed: true
       });
       expect(dialog()).toBeNull();
       expect(addressOptionTexts().length).toBe(3);
@@ -143,6 +151,24 @@ describe('Checkout: new address popup', () => {
       expect(element.querySelector('.address-option.selected')?.textContent).toContain('San Lorenzo 55');
       // El radio del domicilio nuevo (el ultimo de la lista) es el que queda marcado.
       expect(radios().map(radio => radio.checked)).toEqual([false, false, true]);
+    });
+
+    it('offers the map in the popup and saves the confirmed point, selecting the new address', async () => {
+      addButton()!.click();
+      await settle();
+      fillRequired();
+      expect(dialog()!.querySelector('app-location-picker')).not.toBeNull();
+
+      const form = fixture.debugElement.query(By.directive(AddressForm)).componentInstance as AddressForm;
+      form.choosePoint({ latitude: -31.42, longitude: -64.18 });
+      await settle();
+      (dialog()!.querySelector('.location-btn.confirm') as HTMLButtonElement).click();
+      await submit();
+
+      expect(addressService.createAddress).toHaveBeenCalledWith(
+        expect.objectContaining({ latitude: -31.42, longitude: -64.18, locationConfirmed: true }));
+      expect(selectedAddressId()).toBe('addr-new');
+      expect(orderService.checkout).not.toHaveBeenCalled();
     });
 
     it('keeps everything already completed in the checkout (delivery type, cart, selection) when adding an address', async () => {
@@ -215,7 +241,7 @@ describe('Checkout: new address popup', () => {
 
       expect(addressService.createAddress).not.toHaveBeenCalled();
       expect(dialog()).not.toBeNull();
-      expect(dialog()!.querySelector('.alert-error')?.textContent).toContain('Completá calle, número, ciudad y código postal.');
+      expect(dialog()!.querySelector('.alert-error')?.textContent).toContain('Completá calle, altura, ciudad y código postal.');
       expect(dialog()!.querySelectorAll('.field-error').length).toBe(4);
     });
 
@@ -290,6 +316,30 @@ describe('Checkout: new address popup', () => {
 
       expect(component.showAddressError).toBe(true);
       expect(orderService.checkout).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with an address saved before the location was required', () => {
+    const old: Address = {
+      externalId: 'addr-old', userExternalId: 'user-1', street: 'Calle Vieja', streetNumber: '1',
+      city: 'Rosario', zipCode: '2000', floor: null, apartmentNumber: null
+    };
+
+    it('cannot be chosen and points to the profile; the first valid one is selected', async () => {
+      await configure([old, home]);
+
+      expect(radios().length).toBe(1);
+      expect(selectedAddressId()).toBe('addr-1');
+      const unavailable = element.querySelector('.address-option.unavailable')!;
+      expect(unavailable.textContent).toContain('Falta confirmar su ubicación');
+      expect(unavailable.querySelector('a')!.getAttribute('href')).toBe('/profile');
+    });
+
+    it('when it is the only one, or is from another country, nothing is selected', async () => {
+      await configure([old, { ...home, countryCode: 'BO' }]);
+
+      expect(radios().length).toBe(0);
+      expect(selectedAddressId()).toBeFalsy();
     });
   });
 });

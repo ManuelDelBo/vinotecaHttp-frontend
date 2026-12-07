@@ -9,7 +9,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
-import { Address } from '../../models/address';
+import { Address, isDeliverable } from '../../models/address';
 import { Role, User } from '../../models/user';
 import { apiErrorMessage } from '../../shared/validation/api-error';
 import {
@@ -42,6 +42,8 @@ import { AddressForm } from '../../shared/address-form/address-form';
     templateUrl: './profile.html',
 })
 export class Profile implements OnInit {
+
+  readonly isDeliverable = isDeliverable;
 
     user = signal<User | null>(null);
     addresses = signal<Address[]>([]);

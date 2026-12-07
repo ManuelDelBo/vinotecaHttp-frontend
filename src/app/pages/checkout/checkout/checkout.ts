@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { Address } from '../../../models/address';
+import { Address, isDeliverable } from '../../../models/address';
 import { Cart as CartModel, CartItem } from '../../../models/cart';
 import { CheckoutRequest, DeliveryType } from '../../../models/order';
 import { AddressService } from '../../../services/address.service';
@@ -56,8 +56,8 @@ export class Checkout implements OnInit {
 
   ngOnInit(): void {
     this.form.get('deliveryType')?.valueChanges.subscribe(() => {
-      if (this.isDelivery && !this.form.value.addressId && this.addresses.length > 0) {
-        this.form.patchValue({ addressId: this.addresses[0].externalId });
+      if (this.isDelivery && !this.form.value.addressId) {
+        this.selectFirstDeliverable();
       }
 
       this.cdr.markForCheck();
@@ -125,8 +125,8 @@ export class Checkout implements OnInit {
             this.addresses = addresses;
             this.loadingAddresses = false;
 
-            if (this.isDelivery && !this.form.value.addressId && addresses.length > 0) {
-              this.form.patchValue({ addressId: addresses[0].externalId });
+            if (this.isDelivery && !this.form.value.addressId) {
+              this.selectFirstDeliverable();
             }
 
             this.cdr.markForCheck();
@@ -144,6 +144,16 @@ export class Checkout implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  readonly isDeliverable = isDeliverable;
+
+  private selectFirstDeliverable(): void {
+    const address = this.addresses.find(isDeliverable);
+
+    if (address) {
+      this.form.patchValue({ addressId: address.externalId });
+    }
   }
 
   openAddressDialog(): void {
