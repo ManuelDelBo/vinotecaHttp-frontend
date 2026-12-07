@@ -126,6 +126,10 @@
     gap: 6px 12px;
 }
 
+.abroad {
+    color: #c05c65;
+}
+
 .location-link {
     padding: 0;
     border: 0;

@@ -5,7 +5,7 @@ export interface GeocodingFailure {
   message: string;
 }
 
-const MANUAL = 'Podés completar la dirección a mano y marcar el punto en el mapa.';
+const MANUAL = 'Podés agregar la dirección manualmente y marcar el punto en el mapa.';
 
 /** Traduce un error del backend de geocodificación. "Sin resultados" no pasa por acá: es una respuesta correcta. */
 export function describeFailure(error: any): GeocodingFailure {

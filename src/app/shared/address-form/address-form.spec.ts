@@ -1,3 +1,4 @@
+import { confirmLocationIn } from '../../testing/location-fixtures';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -54,6 +55,8 @@ describe('AddressForm', () => {
     input(id).dispatchEvent(new Event('input', { bubbles: true }));
   };
   const submit = () => {
+    confirmLocationIn(fixture.debugElement);
+    fixture.detectChanges();
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   };
@@ -80,7 +83,8 @@ describe('AddressForm', () => {
       submit();
 
       expect(service.createAddress).toHaveBeenCalledWith({
-        street: 'Belgrano', streetNumber: '742', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null
+        street: 'Belgrano', streetNumber: '742', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null,
+        countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmed: true
       });
       expect(service.updateAddress).not.toHaveBeenCalled();
       expect(eventsOf('saved')).toEqual([expect.objectContaining({ externalId: 'new', city: 'Córdoba' })]);
@@ -131,7 +135,8 @@ describe('AddressForm', () => {
       submit();
 
       expect(service.updateAddress).toHaveBeenCalledWith('addr-1', {
-        street: 'Av. San Martín', streetNumber: '1234', city: 'Santa Fe', zipCode: '2000', floor: '3', apartmentNumber: 'B'
+        street: 'Av. San Martín', streetNumber: '1234', city: 'Santa Fe', zipCode: '2000', floor: '3', apartmentNumber: 'B',
+        countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmed: true
       });
       expect(service.createAddress).not.toHaveBeenCalled();
       expect(eventsOf('saved')).toHaveLength(1);

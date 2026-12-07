@@ -439,3 +439,9 @@ button.btn-secondary {
 .summary-row.discounts strong {
   color: var(--wine-primary, #6b2d4a);
 }
+
+.address-option.unavailable {
+    cursor: default;
+    border-style: dashed;
+    color: var(--wine-muted);
+}

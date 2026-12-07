@@ -20,7 +20,7 @@ const PIN = `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
   template: `
     <div #canvas class="map-canvas" role="application" aria-label="Mapa para marcar la ubicación"></div>
     @if (failed()) {
-    <p class="map-error" role="alert">No se pudo cargar el mapa. Podés guardar la dirección sin ubicación.</p>
+    <p class="map-error" role="alert">No se pudo cargar el mapa. Sin él no se puede confirmar la ubicación: revisá tu conexión y volvé a abrir el formulario.</p>
     }`,
   styles: `
     :host { display: block; position: relative; isolation: isolate; }
@@ -46,6 +46,7 @@ export class LocationMap implements AfterViewInit, OnDestroy {
   private leaflet: Leaflet | null = null;
   private observer: ResizeObserver | null = null;
   private destroyed = false;
+  private tilesLoaded = false;
 
   constructor() {
     effect(() => {
@@ -79,8 +80,12 @@ export class LocationMap implements AfterViewInit, OnDestroy {
     this.map = map;
 
     leaflet.tileLayer(TILE_URL, { maxZoom: 19, attribution: OSM_ATTRIBUTION })
-      .on('tileerror', () => this.failed.set(true))
-      .on('tileload', () => this.failed.set(false))
+      // Solo cuenta como caído si no cargó ninguna imagen: un recuadro suelto que falla no impide ubicarse.
+      .on('tileerror', () => this.failed.set(!this.tilesLoaded))
+      .on('tileload', () => {
+        this.tilesLoaded = true;
+        this.failed.set(false);
+      })
       .addTo(map);
 
     map.on('click', (event: LeafletMouseEvent) => this.pick(event.latlng.wrap()));

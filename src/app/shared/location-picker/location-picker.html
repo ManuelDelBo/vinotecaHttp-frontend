@@ -2,9 +2,9 @@
     <div class="search">
         <label for="location-search">Buscar dirección</label>
         <input id="location-search" type="search" autocomplete="off" maxlength="200"
-            placeholder="Ej.: Colón 1000, Mar del Plata" [value]="query()" [disabled]="disabled()"
+            placeholder="Ej.: Colón 1000" [value]="query()" [disabled]="disabled()"
             (input)="onInput($any($event.target).value)" (keydown)="onKey($event)" />
-        <small class="note">Opcional: te ayuda a completar los datos. Lo que escribas acá se envía al servicio de mapas.</small>
+        <small class="note">Escribí la calle y la altura (para otra ciudad, agregala después de una coma). Lo que escribas se envía al servicio de mapas.</small>
     </div>
 
     @switch (search().kind) {
@@ -12,8 +12,8 @@
     <p class="state loading" role="status">Buscando direcciones...</p>
     }
     @case ('empty') {
-    <p class="state empty" role="status">No encontramos resultados. Probá con la calle y la altura (ej.: «Colón 1000») o, si es otra localidad, agregala después de una coma. También podés completar
-        los datos a mano y marcar el punto en el mapa.</p>
+    <p class="state empty" role="status">No encontramos resultados. Probá con la calle y la altura (ej.: «Colón 1000») o
+        agregá la dirección manualmente y marcá el punto en el mapa.</p>
     }
     @case ('error') {
     <div class="state error" role="alert" [attr.data-error]="$any(search()).type">
@@ -51,10 +51,10 @@
     </div>
     }
 
-    <ng-content />
+    <ng-content select="[before-map]" />
 
-    <h3 class="map-title">Ubicación en el mapa <span class="optional">(opcional)</span></h3>
-    <app-location-map [point]="point()" [disabled]="disabled()" (picked)="onMapPick($event)" />
+    <h3 class="map-title">Ubicación en el mapa <span class="optional">(obligatoria)</span></h3>
+    <app-location-map #map [point]="point()" [disabled]="disabled()" (picked)="onMapPick($event)" />
     <p class="note">Tocá el mapa o arrastrá el marcador para ajustar el punto.</p>
 
     @switch (reverse().kind) {
@@ -64,8 +64,12 @@
     @case ('found') {
     <div class="state found">
         <span>En ese punto: <strong>{{ label($any(reverse()).result) }}</strong></span>
+        @if (isAbroad($any(reverse()).result)) {
+        <span class="abroad">Ese punto está fuera de Argentina y no hacemos envíos ahí: marcá otro.</span>
+        } @else {
         <button type="button" class="location-link use-address" (click)="useReverse($any(reverse()).result)"
             [disabled]="disabled()">Usar estos datos</button>
+        }
     </div>
     }
     @case ('empty') {
@@ -75,6 +79,8 @@
     <p class="state error" role="alert" [attr.data-error]="$any(reverse()).type">{{ $any(reverse()).message }}</p>
     }
     }
+
+    <ng-content />
 
     <div class="confirmation" [attr.data-status]="status()">
         <p class="status" role="status">
@@ -87,20 +93,25 @@
             }
             @case ('stale') {
             @if (fromServer()) {
-            Cambiaste la dirección: si no confirmás de nuevo el punto, al guardar se quitará la ubicación.
+            Cambiaste la dirección: confirmá de nuevo el punto para poder guardar.
             } @else {
             Cambiaste la dirección después de confirmar: confirmá de nuevo el punto.
             }
             }
             @default {
-            Sin ubicación. La dirección se puede guardar igual.
+            Falta la ubicación: tocá el mapa donde está tu domicilio y confirmala.
             }
             }
         </p>
 
+        @if ((status() === 'pending' || status() === 'stale') && missing().length) {
+        <p class="status missing">Para confirmar, completá: {{ missing().join(', ') }}.</p>
+        }
+
         <div class="actions">
             @if (status() === 'pending' || status() === 'stale') {
-            <button type="button" class="location-btn confirm" (click)="confirmed.emit()" [disabled]="disabled()">
+            <button type="button" class="location-btn confirm" (click)="confirmed.emit()"
+                [disabled]="disabled() || missing().length > 0 || map.failed()">
                 Confirmar ubicación
             </button>
             }

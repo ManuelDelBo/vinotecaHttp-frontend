@@ -27,8 +27,8 @@ type ReverseState =
   | ({ kind: 'error' } & GeocodingFailure);
 
 /**
- * Selector de ubicación: buscador con sugerencias, mapa y confirmación. Los campos del domicilio se proyectan entre
- * el buscador y el mapa, para que todo sea un solo recorrido. No decide qué se guarda: avisa lo que la
+ * Selector de ubicación: buscador con sugerencias, mapa y confirmación. Lo que pone el formulario se proyecta antes
+ * y después del mapa, para que todo sea un solo recorrido. No decide qué se guarda: avisa lo que la
  * persona hace y muestra el estado que le pasa el formulario.
  */
 @Component({
@@ -53,6 +53,8 @@ export class LocationPicker {
 
   /** Campos escritos por la persona que el último resultado elegido reemplazó. */
   readonly replaced = input<string[]>([]);
+  /** Datos obligatorios sin completar: mientras falten no se puede confirmar. */
+  readonly missing = input<string[]>([]);
 
   readonly pointChosen = output<GeoPoint>();
   readonly undoRequested = output<void>();
@@ -191,6 +193,10 @@ export class LocationPicker {
 
   isApproximate(result: GeocodingResult): boolean {
     return result.precision !== 'building' && result.precision !== 'amenity';
+  }
+
+  isAbroad(result: GeocodingResult): boolean {
+    return !!result.countryCode && result.countryCode !== 'AR';
   }
 
   private clearSearch(): void {

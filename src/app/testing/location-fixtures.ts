@@ -1,3 +1,4 @@
+import { AddressForm } from '../shared/address-form/address-form';
 import * as L from 'leaflet';
 import { DebugElement } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -39,3 +40,15 @@ export function dragMarker(map: LocationMap, latitude: number, longitude: number
     map.marker!.setLatLng([latitude, longitude]);
     map.marker!.fire('dragend');
 }
+
+/** La ubicación es obligatoria: confirma un punto en el formulario abierto, para pruebas que tratan de otra cosa. */
+export const confirmLocationIn = (root: DebugElement): void => {
+    const form = root.query(By.directive(AddressForm))?.componentInstance as AddressForm | undefined;
+
+    if (form && form.locationStatus !== 'confirmed') {
+        if (!form.location().point) {
+            form.choosePoint({ latitude: -38, longitude: -57.55 });
+        }
+        form.confirmLocation();
+    }
+};

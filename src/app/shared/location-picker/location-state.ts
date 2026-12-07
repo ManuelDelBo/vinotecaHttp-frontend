@@ -91,13 +91,6 @@ export function locationStatus(state: LocationState, current: string): LocationS
     return state.confirmedFor === current ? 'confirmed' : 'stale';
 }
 
-/** Hay un cambio de ubicación hecho por la persona que todavía no está confirmado: no se guarda sin resolverlo. */
-export function needsConfirmation(state: LocationState, current: string): boolean {
-    const status = locationStatus(state, current);
-
-    return status === 'pending' || (status === 'stale' && !state.fromServer);
-}
-
 /** Campos geográficos del pedido. Vacío = el backend conserva (o invalida, si cambió el domicilio) lo guardado. */
 export function locationPayload(state: LocationState, current: string): LocationPayload {
     if (!state.point) {

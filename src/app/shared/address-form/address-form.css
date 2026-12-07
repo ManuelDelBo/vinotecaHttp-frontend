@@ -60,6 +60,53 @@
     line-height: 1.4;
 }
 
+.field-note,
+.location-required {
+    color: var(--wine-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.location-required {
+    margin: 18px 0 0;
+    font-size: 13px;
+    text-align: right;
+}
+
+.field input[readonly] {
+    background: var(--wine-surface-alt);
+    color: var(--wine-muted);
+}
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 11px 14px;
+    border: 1px solid var(--wine-border);
+    border-radius: 11px;
+    background: var(--wine-surface);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.text-button {
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--wine-primary);
+    font-size: 13px;
+    text-align: left;
+    text-decoration: underline;
+}
+
+.manual-toggle {
+    align-self: flex-start;
+    padding: 4px 0;
+}
+
 .alert {
     margin: 0 0 20px;
     padding: 13px 17px;

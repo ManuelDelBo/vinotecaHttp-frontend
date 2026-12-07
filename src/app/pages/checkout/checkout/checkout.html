@@ -75,18 +75,31 @@
                     </div>
 
                     <div class="address-options" *ngIf="!loadingAddresses && addresses.length > 0">
-                        <label class="address-option" *ngFor="let address of addresses; trackBy: trackByAddress"
-                            [class.selected]="form.value.addressId === address.externalId">
-                            <input type="radio" formControlName="addressId" [value]="address.externalId" />
-                            <span class="address-body">
-                                <strong>{{ address.street }} {{ address.streetNumber }}</strong>
-                                <small *ngIf="address.floor || address.apartmentNumber">
-                                    <ng-container *ngIf="address.floor">Piso {{ address.floor }}</ng-container>
-                                    <ng-container *ngIf="address.apartmentNumber"> · Depto {{ address.apartmentNumber }}</ng-container>
-                                </small>
-                                <small>{{ address.city }} · CP {{ address.zipCode }}</small>
-                            </span>
-                        </label>
+                        <ng-container *ngFor="let address of addresses; trackBy: trackByAddress">
+                            <label class="address-option" *ngIf="isDeliverable(address)"
+                                [class.selected]="form.value.addressId === address.externalId">
+                                <input type="radio" formControlName="addressId" [value]="address.externalId" />
+                                <span class="address-body">
+                                    <strong>{{ address.street }} {{ address.streetNumber }}</strong>
+                                    <small *ngIf="address.floor || address.apartmentNumber">
+                                        <ng-container *ngIf="address.floor">Piso {{ address.floor }}</ng-container>
+                                        <ng-container *ngIf="address.apartmentNumber"> · Depto {{ address.apartmentNumber }}</ng-container>
+                                    </small>
+                                    <small>{{ address.city }} · CP {{ address.zipCode }}</small>
+                                </span>
+                            </label>
+
+                            <div class="address-option unavailable" *ngIf="!isDeliverable(address)">
+                                <span class="address-body">
+                                    <strong>{{ address.street }} {{ address.streetNumber }}</strong>
+                                    <small>{{ address.city }} · CP {{ address.zipCode }}</small>
+                                    <small>
+                                        Falta confirmar su ubicación en Argentina.
+                                        <a routerLink="/profile">Completala en Mi perfil</a> para usarla.
+                                    </small>
+                                </span>
+                            </div>
+                        </ng-container>
                     </div>
 
                     <button type="button" class="btn-secondary add-address" data-testid="add-address"

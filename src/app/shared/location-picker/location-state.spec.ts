@@ -1,5 +1,5 @@
 import {
-    choosePoint, confirmPoint, discardChange, initialLocation, locationPayload, locationStatus, needsConfirmation,
+    choosePoint, confirmPoint, discardChange, initialLocation, locationPayload, locationStatus,
     removePoint, signature, toPoint
 } from './location-state';
 
@@ -24,14 +24,12 @@ describe('location rules', () => {
 
         expect(locationStatus(state, current)).toBe('none');
         expect(locationPayload(state, current)).toEqual({});
-        expect(needsConfirmation(state, current)).toBe(false);
     });
 
-    it('a chosen point is pending: it is not sent and has to be resolved before saving', () => {
+    it('a chosen point is pending: it is not sent and is not enough to save', () => {
         const state = choosePoint(initialLocation(null), point);
 
         expect(locationStatus(state, current)).toBe('pending');
-        expect(needsConfirmation(state, current)).toBe(true);
         expect(locationPayload(state, current)).toEqual({});
     });
 
@@ -57,7 +55,6 @@ describe('location rules', () => {
         const state = initialLocation(saved);
 
         expect(locationStatus(state, changed)).toBe('stale');
-        expect(needsConfirmation(state, changed)).toBe(false);
         expect(locationPayload(state, changed)).toEqual({});
         expect(locationPayload(confirmPoint(state, changed), changed)).toEqual(
             { latitude: -38.0055, longitude: -57.5426, locationConfirmed: true });
@@ -67,7 +64,6 @@ describe('location rules', () => {
         const state = confirmPoint(choosePoint(initialLocation(saved), point), current);
 
         expect(locationStatus(state, changed)).toBe('stale');
-        expect(needsConfirmation(state, changed)).toBe(true);
         expect(locationPayload(state, changed)).toEqual({});
     });
 

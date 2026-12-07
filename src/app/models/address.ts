@@ -7,12 +7,18 @@ export interface Address {
     city: string;
     zipCode: string;
     userExternalId: string;
-    /** Datos geográficos opcionales (nulos en las direcciones sin ubicación). */
+    /** Nulos en las direcciones guardadas antes de que la ubicación fuera obligatoria. */
     province?: string | null;
     countryCode?: string | null;
     latitude?: number | null;
     longitude?: number | null;
     locationConfirmedAt?: string | null;
+}
+
+/** Solo se envía a direcciones de Argentina con la ubicación confirmada (el backend aplica la misma regla). */
+export function isDeliverable(address: Address): boolean {
+    return address.countryCode === 'AR' && address.latitude != null && address.longitude != null
+        && !!address.locationConfirmedAt;
 }
 
 export interface AddressRequest {
@@ -25,7 +31,7 @@ export interface AddressRequest {
     /** Ausente: el backend conserva lo guardado. Cadena vacía: lo borra. */
     province?: string;
     countryCode?: string;
-    /** Solo viajan juntos y con `locationConfirmed: true`; `false` sin coordenadas quita el punto. */
+    /** Viajan juntos y con `locationConfirmed: true`; ausentes, el backend conserva el punto guardado. */
     latitude?: number;
     longitude?: number;
     locationConfirmed?: boolean;

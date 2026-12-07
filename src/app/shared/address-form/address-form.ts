@@ -7,18 +7,19 @@ import { AddressService } from '../../services/address.service';
 import { LocationPicker } from '../location-picker/location-picker';
 import {
   choosePoint, confirmPoint, discardChange, GeoPoint, initialLocation, LocationState, locationPayload, locationStatus,
-  needsConfirmation, removePoint, signature
+  removePoint, signature
 } from '../location-picker/location-state';
 import { apiErrorMessage } from '../validation/api-error';
 import { notBlank } from '../validation/user-rules';
 
 /** Mensaje cuando faltan datos obligatorios (el mismo que muestra Mi perfil). */
 export const ADDRESS_INVALID_MESSAGE = 'Completá calle, altura, ciudad y código postal.';
-export const ADDRESS_UNCONFIRMED_MESSAGE = 'Tenés un punto del mapa sin confirmar. Confirmalo o quitalo antes de guardar.';
+export const ADDRESS_LOCATION_REQUIRED_MESSAGE = 'Para guardar, marcá tu domicilio en el mapa y confirmá la ubicación.';
 
-const COUNTRIES: [string, string][] = [
-  ['AR', 'Argentina'], ['BO', 'Bolivia'], ['BR', 'Brasil'], ['CL', 'Chile'], ['PY', 'Paraguay'], ['UY', 'Uruguay']
-];
+/** Solo hay envíos dentro de Argentina: el país no se elige. */
+const COUNTRY = 'AR';
+
+const REQUIRED = ['street', 'streetNumber', 'city', 'zipCode'];
 
 const FIELD_LABELS: Record<string, string> = {
   street: 'calle', streetNumber: 'altura', city: 'ciudad', zipCode: 'código postal', floor: 'piso',
@@ -61,11 +62,14 @@ export class AddressForm {
   readonly form = signal<FormGroup>(this.buildForm(null));
   readonly saving = signal(false);
   readonly error = signal('');
-  /** Punto del mapa: opcional y nunca confirmado sin la acción de la persona. */
+  /** Punto del mapa: obligatorio y nunca confirmado sin la acción de la persona. */
   readonly location = signal<LocationState>(initialLocation(null));
 
   /** Lo que había escrito antes de que un resultado del mapa lo reemplazara; permite deshacer. */
   private readonly replaced = signal<Record<string, string>>({});
+
+  /** Campos de la dirección a la vista: la alternativa a buscar. Al editar se muestran desde el principio. */
+  readonly manual = signal(false);
 
   constructor() {
     // Al cambiar el domicilio a editar (o pasar de editar a crear) el formulario se arma de nuevo.
@@ -77,6 +81,7 @@ export class AddressForm {
         this.location.set(initialLocation(address));
         this.error.set('');
         this.replaced.set({});
+        this.manual.set(address !== null);
       });
     });
   }
@@ -90,10 +95,36 @@ export class AddressForm {
     return this.form().dirty;
   }
 
-  get countries(): [string, string][] {
-    const current = this.address()?.countryCode || this.form().get('countryCode')?.value;
+  /** La dirección que se edita tenía otro país. */
+  get foreignCountry(): boolean {
+    const stored = this.address()?.countryCode;
 
-    return current && !COUNTRIES.some(([code]) => code === current) ? [...COUNTRIES, [current, current]] : COUNTRIES;
+    return !!stored && stored !== COUNTRY;
+  }
+
+  get locationRequiredMessage(): string {
+    return ADDRESS_LOCATION_REQUIRED_MESSAGE;
+  }
+
+  /** Datos obligatorios que todavía faltan: sin ellos no se puede confirmar la ubicación. */
+  get missingLabels(): string[] {
+    return REQUIRED.filter(field => this.form().get(field)!.invalid).map(field => FIELD_LABELS[field]);
+  }
+
+  /** Dirección completada hasta ahora, para verla con los campos plegados. */
+  get summary(): string {
+    const { street, streetNumber, city, province, zipCode } = this.form().getRawValue();
+    const line = [street, streetNumber].filter(Boolean).join(' ');
+
+    if (!line && !city) {
+      return '';
+    }
+
+    return [line, city, province, zipCode && `CP ${zipCode}`, 'Argentina'].filter(Boolean).join(', ');
+  }
+
+  toggleManual(): void {
+    this.manual.set(!this.manual());
   }
 
   get replacedLabels(): string[] {
@@ -111,9 +142,13 @@ export class AddressForm {
 
   /** Un resultado elegido completa lo que trae; lo demás queda como estaba. */
   fillFrom(result: GeocodingResult): void {
+    if (result.countryCode && result.countryCode !== COUNTRY) {
+      return;
+    }
+
     const values = {
       street: result.street, streetNumber: result.streetNumber, city: result.city, zipCode: result.zipCode,
-      province: result.province, countryCode: result.countryCode
+      province: result.province
     };
 
     const found = Object.entries(values).filter((entry): entry is [string, string] => !!entry[1]);
@@ -125,6 +160,11 @@ export class AddressForm {
       .map(([field]) => [field, current[field]])));
     this.form().patchValue(Object.fromEntries(found));
     this.form().markAsDirty();
+
+    // Un resultado incompleto no puede dejar campos obligatorios escondidos.
+    if (this.missingLabels.length) {
+      this.manual.set(true);
+    }
   }
 
   undoFill(): void {
@@ -135,7 +175,7 @@ export class AddressForm {
   confirmLocation(): void {
     this.location.set(confirmPoint(this.location(), this.signature()));
     this.form().markAsDirty();
-    if (this.error() === ADDRESS_UNCONFIRMED_MESSAGE) {
+    if (this.error() === ADDRESS_LOCATION_REQUIRED_MESSAGE) {
       this.error.set('');
     }
   }
@@ -163,12 +203,13 @@ export class AddressForm {
     this.form().markAllAsTouched();
 
     if (this.form().invalid) {
+      this.manual.set(true);
       this.fail(ADDRESS_INVALID_MESSAGE);
       return;
     }
 
-    if (needsConfirmation(this.location(), this.signature())) {
-      this.fail(ADDRESS_UNCONFIRMED_MESSAGE);
+    if (this.locationStatus !== 'confirmed') {
+      this.fail(ADDRESS_LOCATION_REQUIRED_MESSAGE);
       return;
     }
 
@@ -189,6 +230,7 @@ export class AddressForm {
       },
       error: error => {
         this.setSaving(false);
+        this.manual.set(true);
         this.fail(this.resolveError(error, 'No se pudo guardar la dirección.'));
       }
     });
@@ -217,7 +259,6 @@ export class AddressForm {
       city: [address?.city ?? '', notBlank],
       zipCode: [address?.zipCode ?? '', notBlank],
       province: [address?.province ?? ''],
-      countryCode: [address?.countryCode ?? ''],
       floor: [address?.floor ?? ''],
       apartmentNumber: [address?.apartmentNumber ?? ''],
     });
@@ -233,22 +274,21 @@ export class AddressForm {
       zipCode: raw.zipCode.trim(),
       floor: this.cleanOptional(raw.floor),
       apartmentNumber: this.cleanOptional(raw.apartmentNumber),
+      countryCode: COUNTRY,
     };
 
-    // Provincia y país solo viajan si cambiaron: así lo guardado no se pierde ni se pisa.
-    for (const field of ['province', 'countryCode'] as const) {
-      const value = (raw[field] ?? '').trim();
+    // La provincia solo viaja si cambió: así lo guardado no se pierde ni se pisa.
+    const province = (raw.province ?? '').trim();
 
-      if (value !== (stored?.[field] ?? '')) {
-        request[field] = value;
-      }
+    if (province !== (stored?.province ?? '')) {
+      request.province = province;
     }
 
     return { ...request, ...locationPayload(this.location(), this.signature()) };
   }
 
   private signature(): string {
-    return signature(this.form().getRawValue());
+    return signature({ ...this.form().getRawValue(), countryCode: COUNTRY });
   }
 
   private cleanOptional(value: unknown): string | null {

@@ -1,3 +1,4 @@
+import { confirmLocationIn } from '../../testing/location-fixtures';
 ﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { AddressForm } from '../../shared/address-form/address-form';
@@ -75,6 +76,8 @@ describe('Profile addresses', () => {
     fixture.detectChanges();
   };
   const submit = async () => {
+    confirmLocationIn(fixture.debugElement);
+    fixture.detectChanges();
     (element.querySelector('form.address-form, .address-form form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
   };
@@ -134,7 +137,8 @@ describe('Profile addresses', () => {
       await submit();
 
       expect(addressService.createAddress).toHaveBeenCalledWith({
-        street: 'Belgrano', streetNumber: '742', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null
+        street: 'Belgrano', streetNumber: '742', city: 'Córdoba', zipCode: 'X5000', floor: null, apartmentNumber: null,
+        countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmed: true
       });
       expect(element.querySelector('.alert-success')?.textContent).toContain('Dirección agregada correctamente.');
       expect(element.querySelector('.address-form')).toBeNull();
@@ -223,7 +227,8 @@ describe('Profile addresses', () => {
       await submit();
 
       expect(addressService.updateAddress).toHaveBeenCalledWith('addr-1', {
-        street: 'Av. San Martín', streetNumber: '1234', city: 'Santa Fe', zipCode: '2000', floor: '3', apartmentNumber: 'B'
+        street: 'Av. San Martín', streetNumber: '1234', city: 'Santa Fe', zipCode: '2000', floor: '3', apartmentNumber: 'B',
+        countryCode: 'AR', latitude: -38, longitude: -57.55, locationConfirmed: true
       });
       expect(addressService.createAddress).not.toHaveBeenCalled();
       expect(element.querySelector('.alert-success')?.textContent).toContain('Dirección actualizada correctamente.');
@@ -266,5 +271,14 @@ describe('Profile addresses', () => {
 
       expect(addressService.deleteAddress).toHaveBeenCalledWith('addr-1');
     });
+  });
+
+  it('marks the saved addresses that still need a confirmed location', async () => {
+    await configure([saved, { ...saved, externalId: 'addr-2', countryCode: 'AR', latitude: -38, longitude: -57.55,
+      locationConfirmedAt: '2026-12-01T10:00:00' }]);
+
+    const cards = Array.from(element.querySelectorAll('.address-card'));
+
+    expect(cards.map(card => !!card.querySelector('.address-pending'))).toEqual([true, false]);
   });
 });
