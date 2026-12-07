@@ -26,6 +26,7 @@ import {
   VARIANT_ATTRIBUTE_MAX_LENGTH,
   validateVariantInput
 } from '../../../shared/validation/variant-rules';
+import { ManagementListMemory } from '../../../shared/navigation/management-list-memory';
 
 interface VariantForm {
   id?: string;
@@ -45,6 +46,8 @@ interface VariantForm {
   styleUrl: './product-form.css'
 })
 export class ProductForm implements OnInit, OnDestroy {
+
+  private listMemory = inject(ManagementListMemory);
 
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -565,7 +568,7 @@ export class ProductForm implements OnInit, OnDestroy {
 
   private finishCreate(): void {
     this.saving = false;
-    this.router.navigate(['/management/products']);
+    this.router.navigateByUrl(this.listMemory.productsUrl);
   }
 
   /**
@@ -688,14 +691,14 @@ export class ProductForm implements OnInit, OnDestroy {
 
     if (requests.length === 0) {
       this.saving = false;
-      this.router.navigate(['/management/products']);
+      this.router.navigateByUrl(this.listMemory.productsUrl);
       return;
     }
 
     forkJoin(requests).subscribe({
       next: () => {
         this.saving = false;
-        this.router.navigate(['/management/products']);
+        this.router.navigateByUrl(this.listMemory.productsUrl);
       },
       error: () => {
         this.errorMessage = 'El producto se actualizó, pero ocurrió un error al guardar alguna variante.';
@@ -730,6 +733,6 @@ export class ProductForm implements OnInit, OnDestroy {
   }
 
   cancel(): void {
-    this.router.navigate(['/management/products']);
+    this.router.navigateByUrl(this.listMemory.productsUrl);
   }
 }

@@ -54,6 +54,8 @@ export class TargetPicker implements OnInit {
     readonly loading = signal(false);
     readonly error = signal('');
     readonly tooShort = signal(false);
+    /** Productos: cuántos coinciden en total (el servidor manda solo los que se muestran). */
+    private readonly found = signal(0);
 
     readonly isProduct = computed(() => this.type() === 'PRODUCT');
 
@@ -69,7 +71,7 @@ export class TargetPicker implements OnInit {
     readonly hidden = computed(() => {
         const options = this.options() ?? [];
         const text = normalize(this.query());
-        const total = this.isProduct() || !text ? options.length : options.filter(option => normalize(option.name).includes(text)).length;
+        const total = this.isProduct() ? this.found() : !text ? options.length : options.filter(option => normalize(option.name).includes(text)).length;
 
         return Math.max(0, total - SEARCH_RESULT_LIMIT);
     });
@@ -101,13 +103,14 @@ export class TargetPicker implements OnInit {
         this.loading.set(true);
         this.error.set('');
 
-        this.products.getProducts({ name: text }).subscribe({
-            next: found => {
+        this.products.getProducts({ name: text }, { page: 0, size: SEARCH_RESULT_LIMIT }).subscribe({
+            next: page => {
                 if (requestId !== this.requestId) {
                     return;
                 }
 
-                this.options.set(found.map(product => ({
+                this.found.set(page.totalElements);
+                this.options.set(page.items.map(product => ({
                     id: product.id,
                     name: product.name,
                     detail: [product.categoryName, product.brandName].filter(Boolean).join(' · ')

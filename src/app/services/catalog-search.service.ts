@@ -4,7 +4,8 @@ import { catchError, forkJoin, map, Observable, of, shareReplay } from 'rxjs';
 import { CatalogOption } from '../models/catalog';
 import { Product } from '../models/product';
 import { CatalogService } from './catalog.service';
-import { ProductService } from './product.service';
+import { ProductQuery, ProductService } from './product.service';
+import { Page, PageRequest } from '../models/page';
 
 /** Resultados de la búsqueda global, ya separados por tipo y en el orden en que se muestran. */
 export interface CatalogSearchResults {
@@ -87,17 +88,9 @@ export class CatalogSearchService {
 
     private options$: Observable<{ categories: CatalogOption[]; brands: CatalogOption[] }> | null = null;
 
-    /** Productos del catálogo público filtrados como los pide la página Productos (nombre y/o categoría, marca, proveedor). */
-    searchProducts(
-        term: string,
-        filters: { supplierId?: string; categoryId?: string; brandId?: string } = {}
-    ): Observable<Product[]> {
-        return this.products.getCatalogProducts({
-            name: term.trim() || undefined,
-            supplierId: filters.supplierId || undefined,
-            categoryId: filters.categoryId || undefined,
-            brandId: filters.brandId || undefined
-        });
+    /** Una página del catálogo público filtrada como la piden la página Productos y la lupa. */
+    searchProducts(term: string, query: ProductQuery = {}, request: Partial<PageRequest> = {}): Observable<Page<Product>> {
+        return this.products.getCatalogProducts({ ...query, name: term.trim() || undefined }, request);
     }
 
     /** Búsqueda global agrupada. Nunca falla: lo que no pudo responder queda vacío y, si fue todo, `failed`. */
@@ -110,17 +103,15 @@ export class CatalogSearchService {
 
         return forkJoin({
             options: this.loadOptions().pipe(catchError(() => of(null))),
-            products: this.searchProducts(term).pipe(catchError(() => of(null)))
+            products: this.searchProducts(term, {}, { page: 0, size: CatalogSearchService.GROUP_LIMIT }).pipe(catchError(() => of(null)))
         }).pipe(
             map(({ options, products }) => {
-                const found = products ?? [];
-
                 return {
                     term,
                     categories: options ? this.match(options.categories, term) : [],
-                    products: found.slice(0, CatalogSearchService.GROUP_LIMIT),
+                    products: products?.items ?? [],
                     brands: options ? this.match(options.brands, term) : [],
-                    totalProducts: found.length,
+                    totalProducts: products?.totalElements ?? 0,
                     failed: options === null && products === null
                 };
             })

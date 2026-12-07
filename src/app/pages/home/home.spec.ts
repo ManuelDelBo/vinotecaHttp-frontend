@@ -10,6 +10,7 @@ import { ProductService } from '../../services/product.service';
 import { Product } from '../../models/product';
 import { Home } from './home';
 import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions } from '../../testing/live-regions';
+import { pageOf } from '../../testing/page-fixtures';
 
 const makeProduct = (index: number, minPrice: number | null): Product => ({
   id: `prod-${index}`,
@@ -46,7 +47,7 @@ describe('Home featured products', () => {
   const configure = async (products: Product[], offers: { list?: PublicCampaign[]; load?: () => Observable<void> } = {}) => {
     campaigns.set(offers.list ?? []);
     loadOffers = vi.fn(offers.load ?? (() => of(undefined)));
-    getCatalog = vi.fn(() => of(products));
+    getCatalog = vi.fn(() => of(pageOf(products, { page: 0, size: 100 })));
     await TestBed.configureTestingModule({
       imports: [Home],
       providers: [
@@ -153,6 +154,7 @@ describe('Home featured products', () => {
 
       expect(loadOffers).toHaveBeenCalledTimes(1);
       expect(getCatalog).toHaveBeenCalledTimes(1);
+      expect(getCatalog).toHaveBeenCalledWith({}, { page: 0, size: 4 });
     });
 
     it('does not block the wines while the offers are still loading', async () => {

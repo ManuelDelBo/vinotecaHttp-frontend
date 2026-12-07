@@ -5,7 +5,6 @@ import { forkJoin } from 'rxjs';
 
 import { Brand } from '../../../models/brand';
 import { Category } from '../../../models/category';
-import { Product } from '../../../models/product';
 import { ProductVariant } from '../../../models/product-variant';
 import { StockMovement, StockMovementRequest, StockMovementType } from '../../../models/stock-movement';
 import { Supplier } from '../../../models/supplier';
@@ -13,29 +12,19 @@ import { Supplier } from '../../../models/supplier';
 import { AuthService } from '../../../services/auth.service';
 import { BrandService } from '../../../services/brand.service';
 import { CategoryService } from '../../../services/category.service';
-import { ProductService } from '../../../services/product.service';
-import { ProductVariantService } from '../../../services/product-variant.service';
+import { ProductVariantService, StockQuery, StockRow } from '../../../services/product-variant.service';
 import { StockMovementService } from '../../../services/stock-movement.service';
 import { SupplierService } from '../../../services/supplier.service';
 
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
+import { Paginator } from '../../../shared/paginator/paginator';
+import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 
 const LOW_STOCK_THRESHOLD = 10;
 const REASON_MIN_LENGTH = 10;
 const REASON_MAX_LENGTH = 500;
 
 type StockSortOrder = 'asc' | 'desc';
-
-interface StockRow {
-    variant: ProductVariant;
-    productName: string;
-    categoryId: string;
-    categoryName: string;
-    brandId: string;
-    brandName: string;
-    supplierId: string;
-    supplierName: string;
-}
 
 interface AdjustForm {
     desiredStock: number | null;
@@ -44,13 +33,12 @@ interface AdjustForm {
 
 @Component({
     selector: 'app-stock-movement-list',
-    imports: [CommonModule, FormsModule, ConfirmDialog],
+    imports: [CommonModule, FormsModule, ConfirmDialog, Paginator],
     templateUrl: './stock-movement-list.html',
     styleUrl: './stock-movement-list.css'
 })
 export class StockMovementList implements OnInit {
 
-    private productService = inject(ProductService);
     private variantService = inject(ProductVariantService);
     private stockMovementService = inject(StockMovementService);
     private categoryService = inject(CategoryService);
@@ -59,9 +47,16 @@ export class StockMovementList implements OnInit {
     private authService = inject(AuthService);
     private cdr = inject(ChangeDetectorRef);
 
-    private allRows: StockRow[] = [];
-
     rows: StockRow[] = [];
+    rowsPage = 0;
+    rowsSize = DEFAULT_PAGE_SIZE;
+    rowsTotal = 0;
+    rowsTotalPages = 0;
+    lowStockCount = 0;
+    private totalVariants = 0;
+    /** Los filtros aplicados: el texto escrito y no buscado todavía no cambia la página siguiente. */
+    private applied: StockQuery = { sort: 'asc' };
+    private rowsRequestId = 0;
     categories: Category[] = [];
     brands: Brand[] = [];
     suppliers: Supplier[] = [];
@@ -90,6 +85,11 @@ export class StockMovementList implements OnInit {
     movements: StockMovement[] = [];
     historyLoading = false;
     historyError = '';
+    historyPage = 0;
+    historySize = DEFAULT_PAGE_SIZE;
+    historyTotal = 0;
+    historyTotalPages = 0;
+    private historyRequestId = 0;
 
     ngOnInit(): void {
         this.loadData();
@@ -103,12 +103,8 @@ export class StockMovementList implements OnInit {
         return this.authService.hasPermission('STOCK_MOVEMENT_LIST_BY_VARIANT');
     }
 
-    get lowStockCount(): number {
-        return this.allRows.filter(row => this.isLowStock(row)).length;
-    }
-
     get hasVariants(): boolean {
-        return this.allRows.length > 0;
+        return this.totalVariants > 0;
     }
 
     get adjustDelta(): number | null {
@@ -141,112 +137,95 @@ export class StockMovementList implements OnInit {
         return `Diferencia: ${this.adjustDeltaLabel} unidad(es). Motivo: ${this.adjustForm.reason.trim()}`;
     }
 
+    /** Opciones de los filtros y la página actual de variantes. */
     loadData(): void {
-        this.loading = true;
         this.errorMessage = '';
         this.successMessage = '';
 
         forkJoin({
-            variants: this.variantService.searchVariants(),
-            products: this.productService.getProducts(),
             categories: this.categoryService.getCategories(),
             brands: this.brandService.getBrands(),
             suppliers: this.supplierService.getSuppliers()
         }).subscribe({
-            next: ({ variants, products, categories, brands, suppliers }) => {
-                const productsById = new Map(products.map(product => [product.id, product]));
-
-                this.allRows = variants.map(variant =>
-                    this.buildRow(variant, productsById.get(variant.productId))
-                );
-
+            next: ({ categories, brands, suppliers }) => {
                 this.categories = categories.filter(category => category.active);
                 this.brands = brands.filter(brand => brand.active);
                 this.suppliers = suppliers.filter(supplier => supplier.active);
-
-                this.loading = false;
-                this.applyFilters();
                 this.cdr.detectChanges();
             },
             error: error => {
+                console.error('Error loading stock filters:', error);
+                this.errorMessage = this.extractError(error, 'No se pudieron cargar los filtros.');
+                this.cdr.detectChanges();
+            }
+        });
+
+        this.loadRows();
+    }
+
+    applyFilters(): void {
+        this.applied = {
+            search: this.searchName.trim() || undefined,
+            id: this.searchUuid.trim() || undefined,
+            categoryId: this.selectedCategory || undefined,
+            brandId: this.selectedBrand || undefined,
+            supplierId: this.selectedSupplier || undefined,
+            sort: this.sortOrder
+        };
+        this.rowsPage = 0;
+        this.loadRows();
+    }
+
+    goToRowsPage(page: number): void {
+        this.rowsPage = page;
+        this.loadRows();
+    }
+
+    changeRowsSize(size: number): void {
+        this.rowsSize = size;
+        this.rowsPage = 0;
+        this.loadRows();
+    }
+
+    private loadRows(): void {
+        const requestId = ++this.rowsRequestId;
+
+        this.loading = true;
+
+        this.variantService.getStock(this.applied, { page: this.rowsPage, size: this.rowsSize }).subscribe({
+            next: result => {
+                if (requestId !== this.rowsRequestId) {
+                    return;
+                }
+
+                if (result.items.length === 0 && result.totalPages > 0 && this.rowsPage >= result.totalPages) {
+                    this.rowsPage = result.totalPages - 1;
+                    this.loadRows();
+                    return;
+                }
+
+                this.rows = result.items;
+                this.rowsTotal = result.totalElements;
+                this.rowsTotalPages = result.totalPages;
+                this.totalVariants = result.totalVariants;
+                this.lowStockCount = result.lowStockCount;
+                this.loading = false;
+                this.cdr.detectChanges();
+            },
+            error: error => {
+                if (requestId !== this.rowsRequestId) {
+                    return;
+                }
+
                 console.error('Error loading stock:', error);
                 this.errorMessage = this.extractError(error, 'No se pudo cargar el stock de las variantes.');
+                this.rows = [];
+                this.rowsTotal = 0;
+                this.rowsTotalPages = 0;
                 this.loading = false;
                 this.cdr.detectChanges();
             }
         });
-    }
-
-    private buildRow(variant: ProductVariant, product?: Product): StockRow {
-        return {
-            variant,
-            productName: variant.productName || product?.name || 'Producto sin nombre',
-            categoryId: product?.categoryId ?? '',
-            categoryName: product?.categoryName ?? '',
-            brandId: product?.brandId ?? '',
-            brandName: product?.brandName ?? '',
-            supplierId: product?.supplierId ?? '',
-            supplierName: product?.supplierName ?? ''
-        };
-    }
-
-    applyFilters(): void {
-        const name = this.searchName.trim().toLowerCase();
-        const uuid = this.searchUuid.trim().toLowerCase();
-        const direction = this.sortOrder === 'desc' ? -1 : 1;
-
-        const filtered = this.allRows.filter(row => {
-            if (name) {
-                const matchesName = row.productName.toLowerCase().includes(name)
-                    || row.variant.attribute.toLowerCase().includes(name);
-
-                if (!matchesName) {
-                    return false;
-                }
-            }
-
-            if (uuid && !row.variant.id.toLowerCase().includes(uuid)) {
-                return false;
-            }
-
-            if (this.selectedCategory && row.categoryId !== this.selectedCategory) {
-                return false;
-            }
-
-            if (this.selectedBrand && row.brandId !== this.selectedBrand) {
-                return false;
-            }
-
-            if (this.selectedSupplier && row.supplierId !== this.selectedSupplier) {
-                return false;
-            }
-
-            return true;
-        });
-
-        filtered.sort((a, b) => {
-            // Las variantes con stock bajo siempre van primero, sin importar el orden elegido.
-            const lowA = this.isLowStock(a) ? 0 : 1;
-            const lowB = this.isLowStock(b) ? 0 : 1;
-
-            if (lowA !== lowB) {
-                return lowA - lowB;
-            }
-
-            const stockDiff = (a.variant.stock - b.variant.stock) * direction;
-
-            if (stockDiff !== 0) {
-                return stockDiff;
-            }
-
-            const nameDiff = a.productName.localeCompare(b.productName);
-
-            return nameDiff !== 0
-                ? nameDiff
-                : a.variant.attribute.localeCompare(b.variant.attribute);
-        });
-
-        this.rows = filtered;
     }
 
     clearFilters(): void {
@@ -397,7 +376,7 @@ export class StockMovementList implements OnInit {
 
         this.variantService.adjustStock(request).subscribe({
             next: updatedVariant => {
-                const row = this.allRows.find(item => item.variant.id === updatedVariant.id);
+                const row = this.rows.find(item => item.variant.id === updatedVariant.id);
 
                 if (row) {
                     row.variant = updatedVariant;
@@ -410,7 +389,7 @@ export class StockMovementList implements OnInit {
                     ? `Stock de "${row.productName} · ${row.variant.attribute}" actualizado a ${updatedVariant.stock} unidad(es).`
                     : 'Stock actualizado correctamente.';
 
-                this.applyFilters();
+                this.loadRows();
                 this.cdr.detectChanges();
             },
             error: error => {
@@ -464,17 +443,53 @@ export class StockMovementList implements OnInit {
 
     openHistory(row: StockRow): void {
         this.historyTarget = row;
+        this.historyPage = 0;
+        this.historyTotal = 0;
+        this.historyTotalPages = 0;
+        this.loadHistory();
+    }
+
+    goToHistoryPage(page: number): void {
+        this.historyPage = page;
+        this.loadHistory();
+    }
+
+    changeHistorySize(size: number): void {
+        this.historySize = size;
+        this.historyPage = 0;
+        this.loadHistory();
+    }
+
+    private loadHistory(): void {
+        const target = this.historyTarget;
+
+        if (!target) {
+            return;
+        }
+
+        const requestId = ++this.historyRequestId;
+
         this.movements = [];
         this.historyError = '';
         this.historyLoading = true;
 
-        this.stockMovementService.getByVariant(row.variant.id).subscribe({
-            next: movements => {
-                this.movements = movements;
+        this.stockMovementService.getByVariant(target.variant.id, { page: this.historyPage, size: this.historySize }).subscribe({
+            next: result => {
+                if (requestId !== this.historyRequestId) {
+                    return;
+                }
+
+                this.movements = result.items;
+                this.historyTotal = result.totalElements;
+                this.historyTotalPages = result.totalPages;
                 this.historyLoading = false;
                 this.cdr.detectChanges();
             },
             error: error => {
+                if (requestId !== this.historyRequestId) {
+                    return;
+                }
+
                 console.error('Error loading stock movements:', error);
                 this.historyError = this.extractError(error, 'No se pudieron cargar los movimientos de la variante.');
                 this.historyLoading = false;
@@ -484,6 +499,7 @@ export class StockMovementList implements OnInit {
     }
 
     closeHistory(): void {
+        this.historyRequestId++;
         this.historyTarget = null;
         this.movements = [];
         this.historyError = '';
@@ -525,7 +541,7 @@ export class StockMovementList implements OnInit {
         this.variantService.getVariantById(target.variant.id).subscribe({
             next: variant => {
                 target.variant = variant;
-                this.applyFilters();
+                this.loadRows();
                 this.cdr.detectChanges();
             },
             error: () => {

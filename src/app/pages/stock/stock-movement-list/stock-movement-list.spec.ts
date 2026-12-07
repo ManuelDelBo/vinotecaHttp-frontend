@@ -5,11 +5,12 @@ import { ProductVariant } from '../../../models/product-variant';
 import { AuthService } from '../../../services/auth.service';
 import { BrandService } from '../../../services/brand.service';
 import { CategoryService } from '../../../services/category.service';
-import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { StockMovementService } from '../../../services/stock-movement.service';
 import { SupplierService } from '../../../services/supplier.service';
 import { StockMovementList } from './stock-movement-list';
+import { pageOf } from '../../../testing/page-fixtures';
+import { paginate } from '../../../shared/pagination/page-utils';
 
 const variant: ProductVariant = {
   id: 'variant-1',
@@ -23,18 +24,30 @@ const variant: ProductVariant = {
   productName: 'Malbec Reserva'
 };
 
+const stockPage = (variants: ProductVariant[], request: any = {}) => ({
+  ...pageOf(variants.map(item => ({
+    variant: item, productName: item.productName!, categoryId: 'c', categoryName: 'Tintos',
+    brandId: 'b', brandName: 'Marca', supplierId: 's', supplierName: 'Bodega'
+  })), request, 20),
+  totalVariants: variants.length,
+  lowStockCount: variants.filter(item => item.stock < 10).length
+});
+
 describe('StockMovementList', () => {
   let fixture: ComponentFixture<StockMovementList>;
   let component: StockMovementList;
   let variantService: {
-    searchVariants: ReturnType<typeof vi.fn>;
+    getStock: ReturnType<typeof vi.fn>;
     adjustStock: ReturnType<typeof vi.fn>;
     getVariantById: ReturnType<typeof vi.fn>;
   };
 
+  let movementService: { getByVariant: ReturnType<typeof vi.fn> };
+
   beforeEach(async () => {
+    movementService = { getByVariant: vi.fn().mockReturnValue(of(paginate([]))) };
     variantService = {
-      searchVariants: vi.fn().mockReturnValue(of([{ ...variant }])),
+      getStock: vi.fn().mockImplementation((_query: unknown, request: any) => of(stockPage([{ ...variant }], request))),
       adjustStock: vi.fn().mockReturnValue(of({ ...variant, stock: 7 })),
       getVariantById: vi.fn().mockReturnValue(of({ ...variant, stock: 8 }))
     };
@@ -43,11 +56,10 @@ describe('StockMovementList', () => {
       imports: [StockMovementList],
       providers: [
         { provide: ProductVariantService, useValue: variantService },
-        { provide: ProductService, useValue: { getProducts: () => of([]) } },
         { provide: CategoryService, useValue: { getCategories: () => of([]) } },
         { provide: BrandService, useValue: { getBrands: () => of([]) } },
         { provide: SupplierService, useValue: { getSuppliers: () => of([]) } },
-        { provide: StockMovementService, useValue: { getByVariant: () => of([]) } },
+        { provide: StockMovementService, useValue: movementService },
         { provide: AuthService, useValue: { hasPermission: () => true } }
       ]
     }).compileComponents();
@@ -105,6 +117,88 @@ describe('StockMovementList', () => {
     expect(component.movementSignedQuantity(movement('SALE', 3, -3))).toBe(-3);
     expect(component.movementSignedQuantity(movement('ADJUSTMENT', -2, -2))).toBe(-2);
     expect(component.movementSignedQuantity(movement('CANCELLATION', 3, 3))).toBe(3);
+  });
+
+  const many = Array.from({ length: 45 }, (_, i) => ({ ...variant, id: `v-${i}`, stock: i }));
+  const serveMany = () => {
+    variantService.getStock.mockImplementation((_query: unknown, request: any) => of(stockPage(many, request)));
+    component.loadData();
+  };
+
+  it('asks the server for each page and shows its totals', () => {
+    serveMany();
+    component.goToRowsPage(2);
+
+    expect(variantService.getStock).toHaveBeenLastCalledWith({ sort: 'asc' }, { page: 2, size: 20 });
+    expect(component.rows).toHaveLength(5);
+    expect(component.rowsTotal).toBe(45);
+    expect(component.rowsTotalPages).toBe(3);
+    expect(component.lowStockCount).toBe(10);
+
+    component.changeRowsSize(50);
+
+    expect(variantService.getStock).toHaveBeenLastCalledWith({ sort: 'asc' }, { page: 0, size: 50 });
+  });
+
+  it('sends every filter, goes back to the first page and keeps them across pages', () => {
+    serveMany();
+    component.goToRowsPage(2);
+    component.searchName = ' malbec ';
+    component.searchUuid = 'v-1';
+    component.selectedCategory = 'c';
+    component.selectedBrand = 'b';
+    component.selectedSupplier = 's';
+    component.sortOrder = 'desc';
+
+    component.applyFilters();
+
+    const query = { search: 'malbec', id: 'v-1', categoryId: 'c', brandId: 'b', supplierId: 's', sort: 'desc' };
+    expect(variantService.getStock).toHaveBeenLastCalledWith(query, { page: 0, size: 20 });
+
+    // Lo escrito sin buscar no cambia la página siguiente.
+    component.searchName = 'otro';
+    component.goToRowsPage(1);
+    expect(variantService.getStock).toHaveBeenLastCalledWith(query, { page: 1, size: 20 });
+
+    component.clearFilters();
+    expect(variantService.getStock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: undefined, categoryId: undefined, sort: 'asc' }), { page: 0, size: 20 });
+  });
+
+  it('stays on the same page after an adjustment', () => {
+    serveMany();
+    component.goToRowsPage(1);
+    component.adjustTarget = component.rows[0];
+    component.adjustForm = { desiredStock: 3, reason: 'Rotura en depósito' };
+
+    component.executeAdjustment();
+
+    expect(variantService.getStock).toHaveBeenLastCalledWith({ sort: 'asc' }, { page: 1, size: 20 });
+  });
+
+  it('moves to the last page when the requested one no longer exists, and shows the empty state', () => {
+    serveMany();
+    component.goToRowsPage(9);
+
+    expect(component.rowsPage).toBe(2);
+    expect(component.rows).toHaveLength(5);
+
+    variantService.getStock.mockImplementation(() => of(stockPage([])));
+    component.applyFilters();
+
+    expect(component.rows).toEqual([]);
+    expect(component.rowsTotal).toBe(0);
+  });
+
+  it('asks for the history one page at a time', () => {
+    component.openHistory(component.rows[0]);
+    expect(movementService.getByVariant).toHaveBeenLastCalledWith('variant-1', { page: 0, size: 20 });
+
+    component.goToHistoryPage(2);
+    expect(movementService.getByVariant).toHaveBeenLastCalledWith('variant-1', { page: 2, size: 20 });
+
+    component.changeHistorySize(10);
+    expect(movementService.getByVariant).toHaveBeenLastCalledWith('variant-1', { page: 0, size: 10 });
   });
 
   it('does not repeat the global permission notice inline on a 403', () => {

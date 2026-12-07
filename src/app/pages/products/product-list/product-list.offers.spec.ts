@@ -11,6 +11,7 @@ import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { ProductList } from './product-list';
+import { pageOf } from '../../../testing/page-fixtures';
 
 const product = (id: string, name: string, overrides: Partial<Product> = {}): Product => ({
     id, name, description: null, active: true, supplierId: 's', supplierName: 'Bodega', categoryId: 'c', categoryName: 'Tintos',
@@ -50,7 +51,7 @@ describe('ProductList: promociones en el catálogo', () => {
 
         catalogPromotions = signal(options.promotions ?? []);
         loadCatalogPromotions = vi.fn(options.load ?? (() => of(undefined)));
-        productService = { getCatalogProducts: vi.fn().mockReturnValue(of(products)), getProducts: vi.fn().mockReturnValue(of(products)) };
+        productService = { getCatalogProducts: vi.fn().mockReturnValue(of(pageOf(products, {}, 100))), getProducts: vi.fn().mockReturnValue(of(pageOf(products, {}, 100))) };
         router = { url: options.url ?? '/products', navigate: vi.fn().mockResolvedValue(true) };
 
         await TestBed.configureTestingModule({

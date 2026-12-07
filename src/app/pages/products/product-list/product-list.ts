@@ -2,12 +2,12 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subscription } from 'rxjs';
 
 import { Product } from '../../../models/product';
 import { CatalogOption } from '../../../models/catalog';
 
-import { ProductService } from '../../../services/product.service';
+import { CATALOG_PAGE_SIZE, ProductQuery, ProductService } from '../../../services/product.service';
 import { CatalogService } from '../../../services/catalog.service';
 import { CatalogSearchService, buildCatalogQueryParams } from '../../../services/catalog-search.service';
 import { OffersService } from '../../../services/offers.service';
@@ -19,12 +19,14 @@ import { OfferProduct, buildOfferProducts } from '../../../shared/offers/offer-p
 import { FilterGroup, FilterPanel } from '../../../shared/listing/filter-panel';
 import { ListingSort } from '../../../shared/listing/listing-sort';
 import { ProductCard } from '../../../shared/product-card/product-card';
-import { SortKey, parseSort, sortItems, sortToParams } from '../../../shared/listing/sort';
+import { SortKey, parseSort, sortToParams } from '../../../shared/listing/sort';
 import {
-    ListingFilters, clearListingFilters, emptyListingFilters, hasPriceRange, inSelection, listingFiltersToParams, parseListingFilters,
-    priceInRange
+    ListingFilters, clearListingFilters, emptyListingFilters, listingFiltersToParams, parseListingFilters,
+    
 } from '../../../shared/listing/listing-state';
 import { MoneyPipe } from '../../../shared/money/money';
+import { ManagementListMemory } from '../../../shared/navigation/management-list-memory';
+import { Paginator } from '../../../shared/paginator/paginator';
 
 /** Claves de los grupos del panel: son también los parámetros de la dirección que ya usaban la lupa y la gestión. */
 const FILTER_KEYS = ['categoryId', 'brandId', 'supplierId'] as const;
@@ -36,7 +38,7 @@ const ALL_KEYS = [...FILTER_KEYS, AVAILABILITY_KEY] as const;
 
 @Component({
     selector: 'app-product-list',
-    imports: [MoneyPipe, CommonModule, FormsModule, OfferBadge, OfferPricing, FilterPanel, ListingSort, ProductCard],
+    imports: [MoneyPipe, CommonModule, FormsModule, OfferBadge, OfferPricing, FilterPanel, ListingSort, ProductCard, Paginator],
     templateUrl: './product-list.html',
     styleUrl: './product-list.css'
 })
@@ -50,6 +52,7 @@ export class ProductList implements OnInit {
     private cdr = inject(ChangeDetectorRef);
     private modal = inject(ModalService);
     private offers = inject(OffersService);
+    private listMemory = inject(ManagementListMemory);
     /** La misma búsqueda que usa la lupa del header: una sola implementación para pedir productos por nombre y filtros. */
     private catalogSearch = inject(CatalogSearchService);
 
@@ -58,7 +61,10 @@ export class ProductList implements OnInit {
     brands: CatalogOption[] = [];
     suppliers: CatalogOption[] = [];
     currentPage = 1;
-    pageSize = 12;
+    pageSize = CATALOG_PAGE_SIZE;
+    readonly pageSizes = [CATALOG_PAGE_SIZE, 24, 48];
+    totalElements = 0;
+    totalPages = 0;
     /** En el catálogo público es un {@link SortKey} (`default` por omisión, y va en la dirección); la gestión sigue con su A-Z. */
     sortBy = 'name-asc';
 
@@ -91,13 +97,10 @@ export class ProductList implements OnInit {
     successMessage = '';
     /** Aviso cuando no se pudieron cargar las opciones de algún filtro. */
     filtersError = '';
-    /** Página pedida por la dirección (`page`, solo en el catálogo público): se aplica cuando llegan los productos. */
-    private pendingPage = 1;
-    /** Todo lo que devolvió el servidor para la búsqueda actual; `products` es lo que queda tras el filtro de este lado. */
-    private fetchedProducts: Product[] = [];
     private started = false;
-    /** Lo que se le pidió al servidor la última vez (nombre y filtros que él resuelve). */
+    /** Lo que se le pidió al servidor la última vez: si la dirección cambia y esto no, no hace falta otra consulta. */
     private lastLoadKey = '';
+    private request?: Subscription;
     /** Productos con promoción vigente (por id de producto). Vacío si no hay ofertas o no se pudieron cargar. */
     private offerByProduct = new Map<string, OfferProduct>();
 
@@ -135,30 +138,6 @@ export class ProductList implements OnInit {
         return parts.join(' · ');
     }
 
-    get sortedProducts(): Product[] {
-        const sorted = sortItems(this.products, this.sortBy as SortKey, product => product.name, product => product.minPrice);
-
-        // En el catálogo público, los productos con stock van siempre antes
-        // que los que no tienen, cualquiera sea el orden elegido. El orden
-        // elegido se respeta dentro de cada grupo (sort es estable).
-        return this.isManagement
-            ? sorted
-            : sorted.sort((a, b) => Number(b.available) - Number(a.available));
-    }
-
-    get totalPages(): number {
-        return Math.ceil(this.products.length / this.pageSize);
-    }
-
-    get paginatedProducts(): Product[] {
-        const start = (this.currentPage - 1) * this.pageSize;
-
-        return this.sortedProducts.slice(
-            start,
-            start + this.pageSize
-        );
-    }
-
     ngOnInit(): void {
         this.applyQueryParams(this.route.snapshot.queryParamMap);
 
@@ -169,12 +148,9 @@ export class ProductList implements OnInit {
             this.searchName = params.get('name') ?? '';
             this.applyQueryParams(params);
 
-            // Se vuelve a pedir solo si cambió algo que el servidor filtra (el nombre o un único valor elegido): un cambio que se
-            // resuelve de este lado (varias casillas, el rango de precios) no necesita otra consulta ni el aviso «Cargando».
+            // La dirección también la escribe esta pantalla: solo se pide si cambió lo que se le pide al servidor.
             if (!this.started || this.loadKey() !== this.lastLoadKey) {
                 this.loadProducts();
-            } else {
-                this.applyClientFilters();
             }
         });
     }
@@ -242,7 +218,7 @@ export class ProductList implements OnInit {
         this.cdr.markForCheck();
     }
 
-    /** @param keepMessages conserva el aviso de la acción recién hecha. */
+    /** Pide al servidor la página actual. @param keepMessages conserva el aviso de la acción recién hecha. */
     loadProducts(keepMessages = false): void {
         this.started = true;
         this.lastLoadKey = this.loadKey();
@@ -253,31 +229,40 @@ export class ProductList implements OnInit {
             this.successMessage = '';
         }
 
-        const filters = {
-            name: this.searchName.trim() || undefined,
-            // El servidor filtra por un solo valor; con varios se trae todo y se filtra acá (applyClientFilters).
-            categoryId: this.serverValue('categoryId'),
-            brandId: this.serverValue('brandId'),
-            supplierId: this.serverValue('supplierId')
-        };
+        const query = this.query();
+        const page = { page: this.currentPage - 1, size: this.pageSize };
 
         // El catálogo público oculta los productos sin variantes activas e
         // informa la disponibilidad; la gestión ve todos los productos.
         const request = !this.isManagement
-            ? this.catalogSearch.searchProducts(this.searchName, filters)
+            ? this.catalogSearch.searchProducts(this.searchName, query, page)
             : this.showingInactive
-                ? this.productService.getInactiveProducts(filters)
-                : this.productService.getProducts(filters);
+                ? this.productService.getInactiveProducts(query, page)
+                : this.productService.getProducts(query, page);
 
-        request.subscribe({
-            next: products => {
-                this.fetchedProducts = products;
-                this.applyClientFilters();
+        // Una respuesta vieja que llega tarde no debe pisar a la nueva.
+        this.request?.unsubscribe();
+        this.request = request.subscribe({
+            next: result => {
+                // La página pedida ya no existe (por ejemplo, se deshabilitó su último producto): se muestra la última.
+                if (result.items.length === 0 && result.totalPages > 0 && this.currentPage > result.totalPages) {
+                    this.currentPage = result.totalPages;
+                    this.updateQueryParams(this.currentPage);
+                    this.loadProducts(true);
+                    return;
+                }
+
+                this.products = result.items;
+                this.totalElements = result.totalElements;
+                this.totalPages = result.totalPages;
                 this.loading = false;
                 this.cdr.markForCheck();
             },
             error: error => {
                 console.error('Error loading products:', error);
+                this.products = [];
+                this.totalElements = 0;
+                this.totalPages = 0;
                 this.errorMessage = 'No se pudieron cargar los productos.';
                 this.loading = false;
                 this.cdr.markForCheck();
@@ -287,29 +272,24 @@ export class ProductList implements OnInit {
 
     search(): void {
         this.syncContextNames();
-        this.updateQueryParams();
-        this.loadProducts();
+        this.reloadFromFirstPage();
     }
 
     onFilterChange(): void {
         this.syncContextNames();
-        this.updateQueryParams();
-        this.loadProducts();
+        this.reloadFromFirstPage();
     }
 
-    /** Un cambio en el panel de filtros: se vuelve a pedir al servidor solo si cambió lo que él filtra. */
     onPanelFiltersChange(filters: ListingFilters): void {
-        const before = this.serverKey();
-
         this.filters = filters;
         this.syncContextNames();
-        this.updateQueryParams();
+        this.reloadFromFirstPage();
+    }
 
-        if (before !== this.serverKey()) {
-            this.loadProducts();
-        } else {
-            this.applyClientFilters();
-        }
+    private reloadFromFirstPage(): void {
+        this.currentPage = 1;
+        this.updateQueryParams();
+        this.loadProducts();
     }
 
     removeContextFilter(): void {
@@ -323,8 +303,7 @@ export class ProductList implements OnInit {
             maxPrice: this.filters.maxPrice
         };
         this.contextNames = { category: '', brand: '', supplier: '' };
-        this.updateQueryParams();
-        this.loadProducts();
+        this.reloadFromFirstPage();
     }
 
     changePage(page: number): void {
@@ -333,10 +312,8 @@ export class ProductList implements OnInit {
         }
 
         this.currentPage = page;
-
-        if (!this.isManagement) {
-            this.updateQueryParams(page);
-        }
+        this.updateQueryParams(page);
+        this.loadProducts();
 
         window.scrollTo({
             top: 0,
@@ -344,28 +321,31 @@ export class ProductList implements OnInit {
         });
     }
 
+    changeSize(size: number): void {
+        this.pageSize = size;
+        this.reloadFromFirstPage();
+    }
+
     changeSort(): void {
-        this.currentPage = 1;
+        this.reloadFromFirstPage();
     }
 
     /** El orden elegido en el catálogo público: vuelve a la primera página y queda en la dirección. */
     onSortChange(sort: SortKey): void {
         this.sortBy = sort;
-        this.currentPage = 1;
-        this.updateQueryParams();
+        this.reloadFromFirstPage();
     }
 
     toggleInactive(): void {
         this.showingInactive = !this.showingInactive;
-        this.loadProducts();
+        this.reloadFromFirstPage();
     }
 
     clearFilters(): void {
         this.searchName = '';
         this.filters = clearListingFilters(this.filters);
         this.contextNames = { category: '', brand: '', supplier: '' };
-        this.updateQueryParams();
-        this.loadProducts();
+        this.reloadFromFirstPage();
     }
 
     viewProduct(product: Product): void {
@@ -475,22 +455,28 @@ export class ProductList implements OnInit {
     private applyQueryParams(params: ParamMap): void {
         this.filters = parseListingFilters(name => params.get(name), ALL_KEYS);
 
-        if (!this.isManagement) {
-            this.sortBy = parseSort(params.get('sort'));
-            const page = Number(params.get('page'));
-            this.pendingPage = Number.isInteger(page) && page > 1 ? page : 1;
-        }
+        const sort = parseSort(params.get('sort'));
+        const page = Number(params.get('page'));
+        const size = Number(params.get('size'));
+
+        // La gestión no tiene «Predeterminado»: su orden de siempre es A-Z.
+        this.sortBy = this.isManagement && sort === 'default' ? 'name-asc' : sort;
+        this.currentPage = Number.isInteger(page) && page > 1 ? page : 1;
+        this.pageSize = this.pageSizes.includes(size) ? size : CATALOG_PAGE_SIZE;
+        this.showingInactive = this.isManagement && params.get('inactive') === 'true';
 
         this.contextNames = {
             category: params.get('categoryName') ?? '',
             brand: params.get('brandName') ?? '',
             supplier: params.get('supplierName') ?? ''
         };
+
+        if (this.isManagement) {
+            this.listMemory.rememberProducts(Object.fromEntries(params.keys.map(key => [key, params.get(key) ?? ''])));
+        }
     }
 
     private updateQueryParams(page = 1): void {
-        this.pendingPage = page;
-
         const selected = (key: FilterKey, name: string) => {
             const ids = this.filters.selections[key];
 
@@ -505,9 +491,15 @@ export class ProductList implements OnInit {
                 name: this.searchName
             }),
             ...Object.fromEntries(Object.entries(listingFiltersToParams(this.filters)).filter(([key]) => key.endsWith('Price') || key === AVAILABILITY_KEY)),
-            ...(this.isManagement ? {} : sortToParams(this.sortBy as SortKey)),
-            ...(!this.isManagement && page > 1 ? { page: String(page) } : {})
+            ...(this.isManagement && this.sortBy === 'name-asc' ? {} : sortToParams(this.sortBy as SortKey)),
+            ...(this.pageSize !== CATALOG_PAGE_SIZE ? { size: String(this.pageSize) } : {}),
+            ...(this.showingInactive ? { inactive: 'true' } : {}),
+            ...(page > 1 ? { page: String(page) } : {})
         };
+
+        if (this.isManagement) {
+            this.listMemory.rememberProducts(queryParams);
+        }
 
         this.router.navigate([], {
             relativeTo: this.route,
@@ -522,41 +514,25 @@ export class ProductList implements OnInit {
         this.filters = { ...this.filters, selections: { ...this.filters.selections, [key]: value ? [value] : [] } };
     }
 
-    /** El valor que se le manda al servidor para un grupo: solo si hay uno elegido (con varios filtra este lado). */
-    private serverValue(key: FilterKey): string | undefined {
-        const ids = this.filters.selections[key];
+    /** Lo que se le pide al servidor. El rango de precios y «solo con stock» son del catálogo público. */
+    private query(): ProductQuery {
+        const selected = (key: FilterKey) => this.filters.selections[key]?.length ? [...this.filters.selections[key]] : undefined;
+        const catalog = !this.isManagement;
 
-        return ids.length === 1 ? ids[0] : undefined;
+        return {
+            name: this.searchName.trim() || undefined,
+            categoryId: selected('categoryId'),
+            brandId: selected('brandId'),
+            supplierId: selected('supplierId'),
+            minPrice: catalog ? this.filters.minPrice ?? undefined : undefined,
+            maxPrice: catalog ? this.filters.maxPrice ?? undefined : undefined,
+            inStock: catalog && (this.filters.selections[AVAILABILITY_KEY] ?? []).includes(IN_STOCK) ? true : undefined,
+            order: this.sortBy === 'default' ? undefined : this.sortBy
+        };
     }
 
     private loadKey(): string {
-        return JSON.stringify([this.searchName.trim(), this.serverKey()]);
-    }
-
-    /** Lo que el servidor filtra por sí mismo: si cambia, hay que volver a pedir. */
-    private serverKey(): string {
-        return JSON.stringify(FILTER_KEYS.map(key => this.serverValue(key)));
-    }
-
-    /**
-     * Aplica sobre lo que trajo el servidor lo que él no filtra: varias categorías/marcas/proveedores y el rango de precios
-     * (sobre el precio «desde» que ya calculó el backend, `minPrice`, sin precios promocionales; sin precio no se puede ubicar en
-     * un rango y queda afuera) y «Solo productos con stock» (`available`). Son del catálogo público: la gestión no los tiene.
-     */
-    private applyClientFilters(): void {
-        const filters = this.filters;
-        const withRange = !this.isManagement && hasPriceRange(filters);
-        const stockOnly = !this.isManagement && (filters.selections[AVAILABILITY_KEY] ?? []).includes(IN_STOCK);
-
-        this.products = this.fetchedProducts.filter(product =>
-            inSelection(filters, 'categoryId', product.categoryId)
-            && inSelection(filters, 'brandId', product.brandId)
-            && inSelection(filters, 'supplierId', product.supplierId)
-            && (!withRange || priceInRange(product.minPrice, filters))
-            && (!stockOnly || product.available));
-        // La página de la dirección (si la hay y existe); si no, la primera.
-        this.currentPage = Math.min(Math.max(this.pendingPage, 1), Math.max(this.totalPages, 1));
-        this.cdr.markForCheck();
+        return JSON.stringify([this.showingInactive, this.query(), this.currentPage, this.pageSize]);
     }
 
     private buildFilterGroups(): FilterGroup[] {

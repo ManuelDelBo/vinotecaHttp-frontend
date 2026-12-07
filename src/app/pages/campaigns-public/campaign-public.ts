@@ -45,7 +45,8 @@ export class CampaignPublic implements OnInit {
 
     /** Productos del catálogo público por id: aportan la imagen y los datos de filtro (categoría, marca, proveedor, stock). */
     private readonly catalogProducts = signal<ReadonlyMap<string, Product>>(new Map());
-    private imagesLoaded = false;
+    /** Productos ya pedidos al catálogo, para no repetirlos. */
+    private readonly requestedIds = new Set<string>();
 
     /** Los vinos de la campaña, como tarjetas de catálogo (los mismos de la página de ofertas), con sus datos de filtro. */
     readonly products = computed<OfferProduct[]>(() => {
@@ -84,7 +85,7 @@ export class CampaignPublic implements OnInit {
 
                 this.campaign.set(campaign);
                 this.loading.set(false);
-                this.loadImages(campaign.promotions.length > 0);
+                this.loadImages(campaign);
             },
             error: error => {
                 if (requestId !== this.requestId) {
@@ -98,18 +99,20 @@ export class CampaignPublic implements OnInit {
         });
     }
 
-    /** Imágenes del catálogo público, una sola vez; si falla, las tarjetas muestran «Sin imagen» y nada más se rompe. */
-    private loadImages(needed: boolean): void {
-        if (!needed || this.imagesLoaded) {
+    /** Los datos de catálogo de los vinos de la campaña (y solo de esos); si falla, las tarjetas muestran «Sin imagen». */
+    private loadImages(campaign: PublicCampaign): void {
+        const ids = [...new Set(campaign.promotions.flatMap(promotion => promotion.variants.map(variant => variant.productId)))]
+            .filter(id => !this.requestedIds.has(id));
+
+        if (ids.length === 0) {
             return;
         }
 
-        this.catalog.getCatalogProducts().subscribe({
-            next: products => {
-                this.catalogProducts.set(new Map(products.map(product => [product.id, product])));
-                this.imagesLoaded = true;
-            },
-            error: () => undefined
+        ids.forEach(id => this.requestedIds.add(id));
+        this.catalog.getCatalogProductsByIds(ids).subscribe({
+            next: products => this.catalogProducts.update(current =>
+                new Map([...current, ...products.map(product => [product.id, product] as const)])),
+            error: () => ids.forEach(id => this.requestedIds.delete(id))
         });
     }
 }

@@ -29,6 +29,7 @@ import {
   validateVariantInput
 } from '../../../shared/validation/variant-rules';
 import { MoneyPipe } from '../../../shared/money/money';
+import { ManagementListMemory } from '../../../shared/navigation/management-list-memory';
 
 interface VariantEditForm {
   attribute: string;
@@ -68,6 +69,7 @@ export class ProductDetail implements OnInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
   private offers = inject(OffersService);
   private origins = inject(CatalogOriginService);
+  private listMemory = inject(ManagementListMemory);
 
   product: Product | null = null;
   activeVariants: ProductVariant[] = [];
@@ -218,7 +220,7 @@ export class ProductDetail implements OnInit, OnDestroy {
     }
 
     return this.isStaff || this.isManagementRoute
-      ? '/management/products'
+      ? this.listMemory.productsUrl
       : '/products';
   }
 

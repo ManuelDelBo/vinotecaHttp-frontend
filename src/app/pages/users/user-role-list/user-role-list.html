@@ -97,6 +97,8 @@
                 </div>
             }
 
+        } @else if (loading()) {
+            <p id="cargando-usuarios" role="status">Cargando usuarios...</p>
         } @else {
             <p id="sin-usuarios">
                 {{ showingInactive()
@@ -106,6 +108,9 @@
         }
 
     </div>
+
+    <app-paginator [page]="page()" [size]="size()" [totalElements]="totalElements()" [totalPages]="totalPages()"
+        [busy]="loading()" label="usuarios" (pageChange)="goToPage($event)" (sizeChange)="changeSize($event)" />
 
     <a routerLink="/management/users" id="btn-volver">
         Volver
