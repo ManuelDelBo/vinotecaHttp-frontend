@@ -1,0 +1,39 @@
+<section aria-labelledby="summaryTitle">
+  <h2 id="summaryTitle" class="visually-hidden">Indicadores principales</h2>
+  <app-block-state [loading]="data.isLoading()" [failed]="data.status() === 'error'" (retry)="data.reload()" />
+
+  @if (data.hasValue()) {
+    @let period = data.value().period;
+    <p class="period-line">
+      Del {{ formatDate(period.from) }} al {{ formatDate(period.to) }}, comparado con el período del
+      {{ formatDate(period.comparisonFrom) }} al {{ formatDate(period.comparisonTo) }}.
+    </p>
+
+    <div class="kpis">
+      @for (kpi of kpis(); track kpi.label) {
+        <article class="card kpi">
+          <h3>{{ kpi.label }}</h3>
+          <p class="kpi-value">{{ kpi.value }}</p>
+          @if (kpi.change !== null) {
+            <p class="kpi-change" [class.up]="kpi.change > 0" [class.down]="kpi.change < 0">
+              {{ changeText(kpi.change) }} <span>(antes {{ kpi.previous }})</span>
+            </p>
+          } @else {
+            <p class="kpi-change"><span>Sin datos del período anterior para comparar</span></p>
+          }
+        </article>
+      }
+    </div>
+
+    <ul class="order-states" aria-label="Pedidos por estado">
+      @for (state of orderStates(); track state.label) {
+        <li><span>{{ state.label }}</span> <strong>{{ state.value }}</strong> <small>antes {{ state.previous }}</small></li>
+      }
+    </ul>
+
+    <app-date-note [quality]="data.value().dateQuality" />
+    @if (data.value().comparisonDateQuality.containsApproximateDates) {
+      <p class="date-note">El período de comparación también tiene fechas aproximadas.</p>
+    }
+  }
+</section>

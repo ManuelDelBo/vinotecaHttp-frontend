@@ -58,7 +58,7 @@ describe('management area (lazy loaded)', () => {
 
   /** Todas las rutas de gestión que existían antes de cargarlas bajo demanda, más las de campañas y promociones. */
   const EXPECTED_PATHS = [
-    '', 'products', 'products/new', 'products/:id', 'products/:id/edit',
+    '', 'panel', 'products', 'products/new', 'products/:id', 'products/:id/edit',
     'categories', 'categories/new', 'categories/:id/edit',
     'brands', 'brands/new', 'brands/:id/edit',
     'suppliers', 'suppliers/new', 'suppliers/:id/edit',

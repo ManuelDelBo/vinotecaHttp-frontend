@@ -1,0 +1,111 @@
+<section aria-labelledby="inventoryTitle">
+  <h2 id="inventoryTitle">Inventario</h2>
+
+  <div class="grid-2">
+    <article class="card">
+      <header class="card-head">
+        <h3>Stock bajo <span class="badge">Hoy</span></h3>
+        <a routerLink="/management/stock-movements">Ver stock</a>
+      </header>
+      <app-block-state [loading]="low.isLoading()" [failed]="low.status() === 'error'" (retry)="low.reload()" />
+      @if (low.hasValue()) {
+        @let result = low.value();
+        <p class="figure">{{ result.count }} <span>variantes con {{ result.lowStockThreshold }} unidades o menos</span></p>
+        @if (result.count === 0) {
+          <p class="empty">No hay variantes con stock bajo.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Producto</th><th scope="col">Variante</th><th scope="col" class="num">Stock</th></tr></thead>
+              <tbody>
+                @for (row of result.content; track row.variantId) {
+                  <tr><td>{{ row.productName }}</td><td>{{ row.attribute }}</td><td class="num">{{ row.stock }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (result.page.totalPages > 1) {
+            <nav class="pager" aria-label="Páginas de stock bajo">
+              <button type="button" class="dash-btn" [disabled]="lowPage() === 0" (click)="lowPage.set(lowPage() - 1)">Anterior</button>
+              <span>{{ lowPage() + 1 }} de {{ result.page.totalPages }}</span>
+              <button type="button" class="dash-btn" [disabled]="lowPage() + 1 >= result.page.totalPages" (click)="lowPage.set(lowPage() + 1)">Siguiente</button>
+            </nav>
+          }
+        }
+      }
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h3>Stock inmovilizado <span class="badge">Hoy</span></h3></header>
+      <app-block-state [loading]="idle.isLoading()" [failed]="idle.status() === 'error'" (retry)="idle.reload()" />
+      @if (idle.hasValue()) {
+        @let result = idle.value();
+        <p class="figure">{{ result.count }} <span>variantes sin ventas en {{ result.idleDays }} días</span></p>
+        <p class="figure">{{ result.units }} <span>unidades inmovilizadas</span></p>
+        @if (result.count === 0) {
+          <p class="empty">No hay stock inmovilizado.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Producto</th><th scope="col" class="num">Stock</th><th scope="col">Última venta</th></tr></thead>
+              <tbody>
+                @for (row of idleRows(); track row.variantId) {
+                  <tr>
+                    <td>{{ row.productName }} <small>{{ row.attribute }}</small>
+                      @if (!row.ageKnown) { <abbr title="Antigüedad desconocida">*</abbr> }
+                    </td>
+                    <td class="num">{{ row.stock }}</td>
+                    <td>
+                      @if (row.lastSaleDate) {
+                        {{ formatDate(row.lastSaleDate) }}
+                        @if (row.lastSaleDateApproximate) { <small class="muted-tag">fecha aproximada</small> }
+                      } @else { Sin ventas }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (unknownAge() > 0) {
+            <p class="hint">* Antigüedad desconocida: {{ unknownAge() }} de {{ result.count }} variantes no tienen fecha de alta.</p>
+          }
+          @if (idlePages() > 1) {
+            <nav class="pager" aria-label="Páginas de stock inmovilizado">
+              <button type="button" class="dash-btn" [disabled]="idlePage() === 0" (click)="idlePage.set(idlePage() - 1)">Anterior</button>
+              <span>{{ idlePage() + 1 }} de {{ idlePages() }}</span>
+              <button type="button" class="dash-btn" [disabled]="idlePage() + 1 >= idlePages()" (click)="idlePage.set(idlePage() + 1)">Siguiente</button>
+            </nav>
+          }
+        }
+      }
+    </article>
+  </div>
+
+  <article class="card">
+    <header class="card-head"><h3>Historial de inventario <small>unidades en variantes activas</small></h3></header>
+    <app-block-state [loading]="history.isLoading()" [failed]="history.status() === 'error'" (retry)="history.reload()" />
+    @if (history.hasValue()) {
+      @let result = history.value();
+      <p class="hint">Capturas: {{ result.coverage.capturedDays }} de {{ result.coverage.requestedDays }} días.</p>
+      @if (!result.coverage.complete) {
+        <p class="warning" role="note">{{ result.coverage.message }}</p>
+      }
+      @if (result.points.length === 0) {
+        <p class="empty">No hay capturas de inventario para mostrar en este período.</p>
+      } @else {
+        <app-chart [build]="chart()" label="Unidades en stock por día; los días sin captura quedan vacíos" />
+        <table class="visually-hidden">
+          <caption>Unidades en stock</caption>
+          <tbody>
+            @for (point of result.points; track point.date) {
+              <tr><th scope="row">{{ formatDate(point.date) }}</th><td>{{ point.activeUnits }}</td></tr>
+            }
+          </tbody>
+        </table>
+        @if (hasLateCaptures()) {
+          <p class="hint">Hay capturas tomadas después de la medianoche: reflejan el stock a la hora en que se hicieron.</p>
+        }
+      }
+    }
+  </article>
+</section>

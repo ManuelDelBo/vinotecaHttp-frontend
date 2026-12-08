@@ -25,6 +25,14 @@ export const MANAGEMENT_ROUTES: Routes = [
         loadComponent: () => import('./pages/management/management-home/management-home').then(module => module.ManagementHome)
     },
 
+    // Panel del empleado: estadísticas operativas (sin importes). El backend exige STATS_READ en cada pedido.
+    {
+        path: 'panel',
+        loadComponent: () => import('./pages/management/employee-dashboard/employee-dashboard').then(module => module.EmployeeDashboard),
+        canActivate: [permissionGuard],
+        data: { permissions: ['STATS_READ'], title: 'Panel del empleado' }
+    },
+
     // Products
     { path: 'products', component: ProductList },
     {
