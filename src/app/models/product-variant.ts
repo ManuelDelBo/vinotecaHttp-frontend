@@ -17,6 +17,8 @@ export interface ProductVariantRequest {
     wholesalePrice?: number | null;
     wholesaleMinQty?: number | null;
     productId: string;
+    /** Costo unitario inicial: solo en el alta y solo quien administra costos. Las variantes que se leen no lo traen. */
+    initialCost?: number;
 }
 
 export interface DisabledVariant {

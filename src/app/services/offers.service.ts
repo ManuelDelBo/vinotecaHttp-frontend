@@ -139,6 +139,12 @@ export class OffersService {
         return request;
     }
 
+    /** Algo cambió en las campañas o promociones: la próxima carga vuelve a consultar. */
+    invalidate(): void {
+        this.loadedAt = 0;
+        this.catalogLoadedAt = 0;
+    }
+
     /** Detalle de una campaña vigente con sus promociones. Responde 404 (error HTTP) si no existe o ya no está vigente. */
     getCampaign(slug: string): Observable<PublicCampaign> {
         return this.http.get<any>(`${this.url}/campaigns/${encodeURIComponent(slug)}`).pipe(map(campaign => this.toCampaign(campaign)));

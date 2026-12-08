@@ -119,7 +119,8 @@ export class OffersPublic implements OnInit {
     readonly brokenCovers = signal<ReadonlySet<string>>(new Set());
 
     private generation = 0;
-    private imagesLoaded = false;
+    /** Productos ya pedidos al catálogo, para no repetirlos. */
+    private readonly requestedIds = new Set<string>();
 
     ngOnInit(): void {
         this.offers.load().subscribe(() => this.afterLoad(false));
@@ -161,9 +162,10 @@ export class OffersPublic implements OnInit {
             }
         }
 
-        if (this.hasOffers() && (force || !this.imagesLoaded)) {
-            this.loadCatalogProducts();
+        if (force) {
+            this.requestedIds.clear();
         }
+        this.loadCatalogProducts();
     }
 
     private loadDetail(campaign: PublicCampaign, generation: number): void {
@@ -176,6 +178,7 @@ export class OffersPublic implements OnInit {
             next: detail => {
                 if (generation === this.generation) {
                     this.details.update(current => ({ ...current, [campaign.slug]: detail }));
+                    this.loadCatalogProducts();
                 }
             },
             error: () => {
@@ -186,14 +189,22 @@ export class OffersPublic implements OnInit {
         });
     }
 
-    /** El catálogo público, una vez: si falla, las tarjetas muestran «Sin imagen» y faltan los filtros que dependen de él. */
+    /**
+     * Los datos de catálogo de los vinos que están en oferta (y solo de esos), a medida que se conocen. Si falla, las
+     * tarjetas muestran «Sin imagen» y faltan los filtros que dependen de él.
+     */
     private loadCatalogProducts(): void {
-        this.catalog.getCatalogProducts().subscribe({
-            next: products => {
-                this.catalogProducts.set(new Map(products.map(product => [product.id, product])));
-                this.imagesLoaded = true;
-            },
-            error: () => undefined
+        const ids = this.products().map(product => product.productId).filter(id => !this.requestedIds.has(id));
+
+        if (ids.length === 0) {
+            return;
+        }
+
+        ids.forEach(id => this.requestedIds.add(id));
+        this.catalog.getCatalogProductsByIds(ids).subscribe({
+            next: products => this.catalogProducts.update(current =>
+                new Map([...current, ...products.map(product => [product.id, product] as const)])),
+            error: () => ids.forEach(id => this.requestedIds.delete(id))
         });
     }
 }

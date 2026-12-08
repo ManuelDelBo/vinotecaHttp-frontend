@@ -11,6 +11,7 @@ import { Category } from '../../../models/category';
 import { Brand } from '../../../models/brand';
 import { Supplier } from '../../../models/supplier';
 
+import { AuthService } from '../../../services/auth.service';
 import { ProductService } from '../../../services/product.service';
 import { ProductImageService } from '../../../services/product-image.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
@@ -26,6 +27,9 @@ import {
   VARIANT_ATTRIBUTE_MAX_LENGTH,
   validateVariantInput
 } from '../../../shared/validation/variant-rules';
+import { validateCost } from '../../../shared/validation/cost-rules';
+import { CostAccess, COSTS_PENDING_MESSAGE, costAccess } from '../../../shared/auth/cost-access';
+import { ManagementListMemory } from '../../../shared/navigation/management-list-memory';
 
 interface VariantForm {
   id?: string;
@@ -34,6 +38,8 @@ interface VariantForm {
   stock: number | null;
   wholesalePrice: number | null;
   wholesaleMinQty: number | null;
+  /** Solo variantes nuevas. */
+  initialCost?: number | null;
   active: boolean;
 }
 
@@ -46,6 +52,8 @@ interface VariantForm {
 })
 export class ProductForm implements OnInit, OnDestroy {
 
+  private listMemory = inject(ManagementListMemory);
+
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -57,6 +65,14 @@ export class ProductForm implements OnInit, OnDestroy {
   private supplierService = inject(SupplierService);
   private cdr = inject(ChangeDetectorRef);
   private modal = inject(ModalService);
+  private auth = inject(AuthService);
+
+  readonly costsPendingMessage = COSTS_PENDING_MESSAGE;
+
+  /** Administradores y empleados definen stock y costo de las variantes nuevas. */
+  get costs(): CostAccess {
+    return costAccess(this.auth);
+  }
 
   readonly maxImages = 5;
   readonly nameMaxLength = PRODUCT_NAME_MAX_LENGTH;
@@ -525,7 +541,8 @@ export class ProductForm implements OnInit, OnDestroy {
 
     for (const [index, variant] of activeVariants.entries()) {
       // Mismas reglas que ProductVariantRequestDTO en el backend.
-      const error = validateVariantInput(variant);
+      const error = validateVariantInput(variant)
+        || (!variant.id && this.costs === 'ready' ? validateCost(variant.initialCost) : '');
 
       if (error) {
         const label = variant.attribute.trim() || `Variante ${index + 1}`;
@@ -565,7 +582,7 @@ export class ProductForm implements OnInit, OnDestroy {
 
   private finishCreate(): void {
     this.saving = false;
-    this.router.navigate(['/management/products']);
+    this.router.navigateByUrl(this.listMemory.productsUrl);
   }
 
   /**
@@ -688,14 +705,14 @@ export class ProductForm implements OnInit, OnDestroy {
 
     if (requests.length === 0) {
       this.saving = false;
-      this.router.navigate(['/management/products']);
+      this.router.navigateByUrl(this.listMemory.productsUrl);
       return;
     }
 
     forkJoin(requests).subscribe({
       next: () => {
         this.saving = false;
-        this.router.navigate(['/management/products']);
+        this.router.navigateByUrl(this.listMemory.productsUrl);
       },
       error: () => {
         this.errorMessage = 'El producto se actualizó, pero ocurrió un error al guardar alguna variante.';
@@ -711,8 +728,13 @@ export class ProductForm implements OnInit, OnDestroy {
       price: variant.price!,
       stock: variant.stock!,
       wholesalePrice: variant.wholesalePrice,
-      wholesaleMinQty: variant.wholesaleMinQty
+      wholesaleMinQty: variant.wholesaleMinQty,
+      ...this.costOf(variant)
     };
+  }
+
+  private costOf(variant: VariantForm): { initialCost?: number } {
+    return !variant.id && this.costs === 'ready' ? { initialCost: Number(variant.initialCost) } : {};
   }
 
   private toVariantRequest(
@@ -725,11 +747,12 @@ export class ProductForm implements OnInit, OnDestroy {
       stock: variant.stock!,
       wholesalePrice: variant.wholesalePrice,
       wholesaleMinQty: variant.wholesaleMinQty,
+      ...this.costOf(variant),
       productId
     };
   }
 
   cancel(): void {
-    this.router.navigate(['/management/products']);
+    this.router.navigateByUrl(this.listMemory.productsUrl);
   }
 }

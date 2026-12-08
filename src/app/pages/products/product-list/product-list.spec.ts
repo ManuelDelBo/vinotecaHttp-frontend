@@ -10,7 +10,9 @@ import { ProductService } from '../../../services/product.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { Product } from '../../../models/product';
+import { pageOf } from '../../../testing/page-fixtures';
 import { ProductList } from './product-list';
+import { ManagementListMemory } from '../../../shared/navigation/management-list-memory';
 
 const makeProduct = (overrides: Partial<Product> = {}): Product => ({
   id: 'prod-1',
@@ -63,10 +65,12 @@ describe('ProductList', () => {
     products: Product[] = [makeProduct()],
     catalogSuppliers?: ReturnType<typeof vi.fn>
   ) => {
+    const listing = () => vi.fn().mockImplementation((_query: unknown, request: any) => of(pageOf(products, request)));
+
     productService = {
-      getProducts: vi.fn().mockReturnValue(of(products)),
-      getCatalogProducts: vi.fn().mockReturnValue(of(products)),
-      getInactiveProducts: vi.fn().mockReturnValue(of(products)),
+      getProducts: listing(),
+      getCatalogProducts: listing(),
+      getInactiveProducts: listing(),
       deleteProduct: vi.fn(),
       activateProduct: vi.fn().mockReturnValue(of(void 0))
     };
@@ -117,7 +121,7 @@ describe('ProductList', () => {
     await configure({ supplierId: 'sup-1', supplierName: 'Bodega Test' });
 
     expect(productService.getCatalogProducts).toHaveBeenCalledWith(
-      expect.objectContaining({ supplierId: 'sup-1' })
+      expect.objectContaining({ supplierId: ['sup-1'] }), { page: 0, size: 12 }
     );
     expect(component.hasEntityFilter).toBe(true);
     expect(component.contextLabel).toContain('Bodega Test');
@@ -131,7 +135,7 @@ describe('ProductList', () => {
     await configure({ categoryId: 'cat-1', brandId: 'brand-1' });
 
     expect(productService.getCatalogProducts).toHaveBeenCalledWith(
-      expect.objectContaining({ categoryId: 'cat-1', brandId: 'brand-1' })
+      expect.objectContaining({ categoryId: ['cat-1'], brandId: ['brand-1'] }), { page: 0, size: 12 }
     );
     expect(component.contextLabel).toContain('Categoría: Tintos');
     expect(component.contextLabel).toContain('Marca: Marca Test');
@@ -149,7 +153,7 @@ describe('ProductList', () => {
       expect.objectContaining({ queryParams: {} })
     );
     expect(productService.getCatalogProducts).toHaveBeenCalledWith(
-      expect.objectContaining({ supplierId: undefined })
+      expect.objectContaining({ supplierId: undefined }), { page: 0, size: 12 }
     );
   });
 
@@ -223,29 +227,11 @@ describe('ProductList', () => {
     expect(productService.getCatalogProducts).not.toHaveBeenCalled();
   });
 
-  it('should always list products with stock before those without, whatever the chosen order', async () => {
-    const outOfStock = { hasActiveVariants: true, available: false, availableStock: 0 };
+  it('shows the products in the order the server sends them', async () => {
+    await configure({}, [makeProduct({ id: 'b', name: 'Beta' }), makeProduct({ id: 'a', name: 'Alfa' })]);
 
-    await configure({}, [
-      makeProduct({ id: 'a', name: 'Alfa agotado', minPrice: 500, ...outOfStock }),
-      makeProduct({ id: 'b', name: 'Beta disponible', minPrice: 3000 }),
-      makeProduct({ id: 'c', name: 'Gama agotado', minPrice: 9000, ...outOfStock }),
-      makeProduct({ id: 'd', name: 'Delta disponible', minPrice: 1000 })
-    ]);
-
-    const order = () => component.sortedProducts.map(product => product.id);
-
-    component.sortBy = 'name-asc';
-    expect(order()).toEqual(['b', 'd', 'a', 'c']);
-
-    component.sortBy = 'name-desc';
-    expect(order()).toEqual(['d', 'b', 'c', 'a']);
-
-    component.sortBy = 'price-asc';
-    expect(order()).toEqual(['d', 'b', 'a', 'c']);
-
-    component.sortBy = 'price-desc';
-    expect(order()).toEqual(['b', 'd', 'c', 'a']);
+    expect(component.products.map(product => product.id)).toEqual(['b', 'a']);
+    expect(fixture.nativeElement.textContent).toContain('2 resultado(s)');
   });
 
   it('should show out-of-stock products with their price and a "Sin stock" label, not as disabled', async () => {
@@ -298,16 +284,14 @@ describe('ProductList', () => {
     expect(productService.activateProduct).toHaveBeenCalledWith('prod-1', false);
   });
 
-  it('should sort products by minimum price without breaking null prices', async () => {
-    await configure({}, [
-      makeProduct({ id: 'a', name: 'Caro', minPrice: 3000 }),
-      makeProduct({ id: 'b', name: 'Sin precio', minPrice: null, hasActiveVariants: false, available: false, availableStock: 0 }),
-      makeProduct({ id: 'c', name: 'Barato', minPrice: 1000 })
-    ]);
+  it('asks the server for the order chosen in management and goes back to the first page', async () => {
+    currentUrl = '/management/products';
+    await configure({ page: '2' }, Array.from({ length: 20 }, (_, index) => makeProduct({ id: `p${index}` })));
 
     component.sortBy = 'price-asc';
+    component.changeSort();
 
-    expect(component.sortedProducts.map(product => product.id)).toEqual(['c', 'a', 'b']);
+    expect(productService.getProducts).toHaveBeenLastCalledWith(expect.objectContaining({ order: 'price-asc' }), { page: 0, size: 12 });
   });
 
   describe('shared search implementation', () => {
@@ -319,10 +303,10 @@ describe('ProductList', () => {
 
       component.search();
 
-      expect(spy).toHaveBeenCalledWith('malbec', { name: 'malbec', categoryId: 'cat-1', brandId: 'brand-1', supplierId: 'sup-1' });
-      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith({
-        name: 'malbec', categoryId: 'cat-1', brandId: 'brand-1', supplierId: 'sup-1'
-      });
+      const query = { name: 'malbec', categoryId: ['cat-1'], brandId: ['brand-1'], supplierId: ['sup-1'] };
+
+      expect(spy).toHaveBeenCalledWith('malbec', expect.objectContaining(query), { page: 0, size: 12 });
+      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.objectContaining(query), { page: 0, size: 12 });
     });
 
     it('writes the filters in the address with the parameters shared with the global search', async () => {
@@ -344,7 +328,6 @@ describe('ProductList', () => {
       makeProduct({ id: 'c', name: 'Gama', categoryId: 'cat-3', categoryName: 'Rosados', brandId: 'brand-2', minPrice: 5000 }),
       makeProduct({ id: 'd', name: 'Delta', categoryId: 'cat-1', brandId: 'brand-2', minPrice: null, hasActiveVariants: false, available: false, availableStock: 0 })
     ];
-    const ids = () => component.products.map(product => product.id).sort();
     const filters = (selections: Record<string, string[]>, minPrice: number | null = null, maxPrice: number | null = null) => ({
       selections: { categoryId: [], brandId: [], supplierId: [], ...selections }, minPrice, maxPrice
     });
@@ -356,40 +339,25 @@ describe('ProductList', () => {
       expect(fixture.nativeElement.querySelector('.search-bar #searchName')).not.toBeNull();
     });
 
-    it('with a single choice asks the server, as before', async () => {
+    it('sends the choice to the server', async () => {
       await configure({}, products);
       productService.getCatalogProducts.mockClear();
 
       component.onPanelFiltersChange(filters({ categoryId: ['cat-1'] }));
 
-      expect(productService.getCatalogProducts).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'cat-1' }));
+      expect(productService.getCatalogProducts).toHaveBeenCalledWith(expect.objectContaining({ categoryId: ['cat-1'] }), { page: 0, size: 12 });
     });
 
-    it('combines several categories and brands on this side without asking the server again', async () => {
+    it('sends several categories, brands and the price range together', async () => {
       await configure({}, products);
 
-      component.onPanelFiltersChange(filters({ categoryId: ['cat-1', 'cat-2'] }));
-      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: undefined }));
-      expect(ids()).toEqual(['a', 'b', 'd']);
+      component.onPanelFiltersChange(filters({ categoryId: ['cat-1', 'cat-2'], brandId: ['brand-1', 'brand-2'] }, 2000, 5000));
 
-      productService.getCatalogProducts.mockClear();
-      component.onPanelFiltersChange(filters({ categoryId: ['cat-1', 'cat-2'], brandId: ['brand-1', 'brand-2'] }, 2000, null));
-
-      expect(productService.getCatalogProducts).not.toHaveBeenCalled();
-      expect(ids()).toEqual(['b']);
+      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.objectContaining({
+        categoryId: ['cat-1', 'cat-2'], brandId: ['brand-1', 'brand-2'], minPrice: 2000, maxPrice: 5000
+      }), { page: 0, size: 12 });
     });
 
-    it('filters by the price range on the "desde" price and leaves out the products with no price', async () => {
-      await configure({}, products);
-
-      component.onPanelFiltersChange(filters({}, 2000, 5000));
-
-      expect(ids()).toEqual(['b', 'c']);
-
-      component.onPanelFiltersChange(filters({}, null, 1000));
-
-      expect(ids()).toEqual(['a']);
-    });
 
     it('goes back to the first page and shows the number of results when filtering', async () => {
       await configure({}, products);
@@ -398,7 +366,7 @@ describe('ProductList', () => {
       component.onPanelFiltersChange(filters({ brandId: ['brand-2'] }));
 
       expect(component.currentPage).toBe(1);
-      expect(component.products).toHaveLength(2);
+      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.anything(), { page: 0, size: 12 });
     });
 
     describe('page in the address', () => {
@@ -408,6 +376,8 @@ describe('ProductList', () => {
         await configure({}, many);
 
         component.changePage(2);
+        expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.anything(), { page: 1, size: 12 });
+        expect(component.products[0].id).toBe('p12');
 
         expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: '2' } }));
 
@@ -420,7 +390,7 @@ describe('ProductList', () => {
         await configure({ page: '3' }, many);
 
         expect(component.currentPage).toBe(3);
-        expect(component.paginatedProducts[0].id).toBe('p24');
+        expect(component.products[0].id).toBe('p24');
       });
 
       it('falls back to the last page, or the first, when the page of the address does not exist or is not valid', async () => {
@@ -430,6 +400,45 @@ describe('ProductList', () => {
         TestBed.resetTestingModule();
         await configure({ page: 'abc' }, many);
         expect(component.currentPage).toBe(1);
+      });
+
+      it('changes the page size from the paginator, going back to the first page and keeping it in the address', async () => {
+        await configure({ page: '2' }, many);
+
+        const select = fixture.nativeElement.querySelector('app-paginator select') as HTMLSelectElement;
+        select.value = select.options[1].value;
+        select.dispatchEvent(new Event('change'));
+
+        expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.anything(), { page: 0, size: 24 });
+        expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { size: '24' } }));
+      });
+
+      it('keeps filters, order, page, size and the inactive view of the management address', async () => {
+        currentUrl = '/management/products';
+        await configure({ categoryId: 'cat-1', sort: 'name-desc', page: '2', size: '24', inactive: 'true' }, many);
+
+        expect(productService.getInactiveProducts).toHaveBeenLastCalledWith(
+          expect.objectContaining({ categoryId: ['cat-1'], order: 'name-desc' }), { page: 1, size: 24 });
+        expect(component.showingInactive).toBe(true);
+        expect(TestBed.inject(ManagementListMemory).productsUrl)
+          .toBe('/management/products?categoryId=cat-1&sort=name-desc&page=2&size=24&inactive=true');
+      });
+
+      it('goes back to the first page when switching between active and inactive products', async () => {
+        currentUrl = '/management/products';
+        await configure({ page: '2' }, many);
+
+        component.toggleInactive();
+
+        expect(productService.getInactiveProducts).toHaveBeenLastCalledWith(expect.anything(), { page: 0, size: 12 });
+      });
+
+      it('shows the empty state with no results', async () => {
+        await configure({}, []);
+
+        expect(component.totalElements).toBe(0);
+        expect(fixture.nativeElement.querySelector('app-product-card')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('0 resultado(s)');
       });
 
       it('goes back to the first page when something else changes the address', async () => {
@@ -456,7 +465,8 @@ describe('ProductList', () => {
 
       expect(component.filters.selections['categoryId']).toEqual(['cat-1', 'cat-2']);
       expect(component.filters.minPrice).toBe(2000);
-      expect(ids()).toEqual(['b']);
+      expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ categoryId: ['cat-1', 'cat-2'], minPrice: 2000 }), { page: 0, size: 12 });
     });
 
     it('names every chosen category in the banner', async () => {
@@ -493,8 +503,6 @@ describe('ProductList', () => {
         makeProduct({ id: 'c', name: 'Gama', minPrice: 2000, categoryId: 'cat-2' }),
         makeProduct({ id: 'd', name: 'Delta agotado', minPrice: 500, available: false, availableStock: 0, categoryId: 'cat-2' })
       ];
-      const ids = () => component.products.map(product => product.id).sort();
-      const order = () => component.sortedProducts.map(product => product.id);
       const withFilters = (selections: Record<string, string[]>, minPrice: number | null = null, maxPrice: number | null = null) => ({
         selections: { categoryId: [], brandId: [], supplierId: [], availability: [], ...selections }, minPrice, maxPrice
       });
@@ -508,33 +516,26 @@ describe('ProductList', () => {
         expect(group.options).toEqual([{ value: 'stock', label: 'Solo productos con stock' }]);
       });
 
-      it('keeps only the products with stock (using available) and shows them all otherwise', async () => {
+      it('asks the server for the products with stock only when the box is checked', async () => {
         await configure({}, stock);
-        expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+        expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.objectContaining({ inStock: undefined }), expect.anything());
 
         component.onPanelFiltersChange(withFilters({ availability: ['stock'] }));
 
-        expect(ids()).toEqual(['a', 'c']);
+        expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.objectContaining({ inStock: true }), expect.anything());
       });
 
-      it('combines the stock filter with the category and the price range, with no new request', async () => {
+      it('combines the stock filter with the category, the price range and the order', async () => {
         await configure({}, stock);
-        productService.getCatalogProducts.mockClear();
 
         component.onPanelFiltersChange(withFilters({ availability: ['stock'], categoryId: ['cat-1', 'cat-2'] }, 2500, null));
+        component.onSortChange('price-asc');
 
-        expect(productService.getCatalogProducts).not.toHaveBeenCalled();
-        expect(ids()).toEqual(['a']);
+        expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(expect.objectContaining({
+          inStock: true, categoryId: ['cat-1', 'cat-2'], minPrice: 2500, order: 'price-asc'
+        }), { page: 0, size: 12 });
       });
 
-      it('range of prices uses minPrice, ignoring promotions', async () => {
-        await configure({}, stock);
-        (component as any).offerByProduct = new Map([['a', { productId: 'a', badge: '50% OFF', variants: [{ finalTotal: 1 }] }]]);
-
-        component.onPanelFiltersChange(withFilters({}, 2500, 3500));
-
-        expect(ids()).toEqual(['a']);
-      });
 
       it('"Quitar filtro" keeps the stock filter', async () => {
         await configure({ categoryId: 'cat-1', availability: 'stock' }, stock);
@@ -559,7 +560,8 @@ describe('ProductList', () => {
 
         expect(component.filters.selections['availability']).toEqual(['stock']);
         expect(component.sortBy).toBe('price-desc');
-        expect(ids()).toEqual(['a', 'c']);
+        expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(
+          expect.objectContaining({ inStock: true, order: 'price-desc' }), { page: 0, size: 12 });
       });
 
       it('does not write the default order in the address', async () => {
@@ -587,41 +589,25 @@ describe('ProductList', () => {
         expect(fixture.nativeElement.querySelector('#sortBy')).toBeNull();
       });
 
-      it('sorts: default keeps the catalog order (stock first); then each criterion, going back to page 1', async () => {
+      it('asks for each order (none for the default), going back to page 1', async () => {
         await configure({}, stock);
         component.currentPage = 2;
 
-        component.onSortChange('default');
-        expect(order()).toEqual(['a', 'c', 'b', 'd']);
-        expect(component.currentPage).toBe(1);
+        for (const sort of ['price-asc', 'price-desc', 'name-asc', 'name-desc', 'default'] as const) {
+          component.onSortChange(sort);
 
-        component.onSortChange('price-asc');
-        expect(order()).toEqual(['c', 'a', 'd', 'b']);
-
-        component.onSortChange('price-desc');
-        expect(order()).toEqual(['a', 'c', 'b', 'd']);
-
-        component.onSortChange('name-asc');
-        expect(order()).toEqual(['a', 'c', 'b', 'd']);
-
-        component.onSortChange('name-desc');
-        expect(order()).toEqual(['c', 'a', 'd', 'b']);
+          expect(component.currentPage).toBe(1);
+          expect(productService.getCatalogProducts).toHaveBeenLastCalledWith(
+            expect.objectContaining({ order: sort === 'default' ? undefined : sort }), { page: 0, size: 12 });
+        }
       });
 
-      it('sorts the filtered list, not the whole catalog', async () => {
-        await configure({}, stock);
 
-        component.onPanelFiltersChange(withFilters({ categoryId: ['cat-2'] }));
-        component.onSortChange('price-asc');
-
-        expect(order()).toEqual(['c', 'd']);
-      });
-
-      it('management keeps its own order list and does not read the order from the address', async () => {
+      it('management keeps its own order list and reads the order from the address', async () => {
         currentUrl = '/management/products';
         await configure({ sort: 'price-desc' }, stock);
 
-        expect(component.sortBy).toBe('name-asc');
+        expect(component.sortBy).toBe('price-desc');
         expect(fixture.nativeElement.querySelector('#sortBy')).not.toBeNull();
         expect(fixture.nativeElement.querySelector('app-listing-sort')).toBeNull();
       });
@@ -631,7 +617,8 @@ describe('ProductList', () => {
       currentUrl = '/management/products';
       await configure({ minPrice: '2000' }, products);
 
-      expect(component.products).toHaveLength(4);
+      expect(productService.getProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ minPrice: undefined, inStock: undefined }), { page: 0, size: 12 });
     });
   });
 });

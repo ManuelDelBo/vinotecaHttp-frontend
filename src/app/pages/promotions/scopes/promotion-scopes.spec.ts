@@ -13,6 +13,7 @@ import { ModalService } from '../../../shared/modal/modal.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { httpError, promotionFixture } from '../../../testing/campaign-fixtures';
 import { PromotionScopes } from './promotion-scopes';
+import { pageOf } from '../../../testing/page-fixtures';
 
 const point = (overrides: Partial<Promotion['variants'][number]> = {}) =>
     ({ variantId: 'v1', productId: 'pr1', productName: 'Malbec', attribute: '750 ml', price: 10000, fixedPrice: null, participating: true, ...overrides });
@@ -50,7 +51,7 @@ describe('PromotionScopes', () => {
                 { provide: ToastService, useValue: toast },
                 { provide: AuthService, useValue: { hasPermission: (permission: string) => permissions.includes(permission) } },
                 { provide: ProductVariantService, useValue: { searchVariants: vi.fn().mockReturnValue(of([found()])) } },
-                { provide: ProductService, useValue: { getProducts: vi.fn().mockReturnValue(of([])) } },
+                { provide: ProductService, useValue: { getProducts: vi.fn().mockReturnValue(of(pageOf([]))) } },
                 { provide: CategoryService, useValue: { getCategories: vi.fn().mockReturnValue(of([{ id: 'c1', name: 'Tintos', active: true }, { id: 'c2', name: 'Blancos', active: true }])) } },
                 { provide: BrandService, useValue: { getBrands: vi.fn().mockReturnValue(of([{ id: 'b1', name: 'Trapiche', active: true }])) } }
             ]

@@ -7,6 +7,8 @@ import { CategoryService } from '../../../services/category.service';
 import { ProductService } from '../../../services/product.service';
 import { httpError } from '../../../testing/campaign-fixtures';
 import { TargetPicker } from './target-picker';
+import { pageOf } from '../../../testing/page-fixtures';
+import { Page } from '../../../models/page';
 
 const product = (id: string, name: string, categoryName = 'Tintos', brandName = 'Trapiche'): Product =>
     ({ id, name, categoryName, brandName } as Product);
@@ -59,7 +61,7 @@ describe('TargetPicker', () => {
         brands = { getBrands: vi.fn().mockReturnValue(of([
             { id: 'b1', name: 'Trapiche', active: true }, { id: 'b2', name: 'Salentein', active: true }
         ])) };
-        products = { getProducts: vi.fn().mockReturnValue(of([product('p1', 'Malbec Reserva'), product('p2', 'Malbec Joven', 'Tintos', 'Salentein')])) };
+        products = { getProducts: vi.fn().mockReturnValue(of(pageOf([product('p1', 'Malbec Reserva'), product('p2', 'Malbec Joven', 'Tintos', 'Salentein')]))) };
     });
 
     describe('categories and brands', () => {
@@ -164,7 +166,7 @@ describe('TargetPicker', () => {
             Array.from(root().querySelectorAll('button')).find(button => button.textContent?.includes('Buscar'))!.click();
             fixture.detectChanges();
 
-            expect(products.getProducts).toHaveBeenCalledWith({ name: 'Malbec' });
+            expect(products.getProducts).toHaveBeenCalledWith({ name: 'Malbec' }, { page: 0, size: expect.any(Number) });
             expect(rows()).toHaveLength(2);
             expect(rows()[0].textContent).toContain('Malbec Reserva');
             expect(rows()[0].textContent).toContain('Tintos · Trapiche');
@@ -194,7 +196,7 @@ describe('TargetPicker', () => {
         });
 
         it('says when no active product matches', async () => {
-            products.getProducts.mockReturnValue(of([]));
+            products.getProducts.mockReturnValue(of(pageOf([])));
             await create('PRODUCT');
             type('Zzz');
 
@@ -218,8 +220,8 @@ describe('TargetPicker', () => {
         });
 
         it('ignores an older answer that arrives after a newer one', async () => {
-            const old = new Subject<Product[]>();
-            const recent = new Subject<Product[]>();
+            const old = new Subject<Page<Product>>();
+            const recent = new Subject<Page<Product>>();
             products.getProducts.mockReturnValueOnce(old).mockReturnValueOnce(recent);
             await create('PRODUCT');
 
@@ -228,8 +230,8 @@ describe('TargetPicker', () => {
             type('Torrontés');
             component.search();
 
-            recent.next([product('new', 'Torrontés Nuevo')]);
-            old.next([product('old', 'Malbec Viejo')]);
+            recent.next(pageOf([product('new', 'Torrontés Nuevo')]));
+            old.next(pageOf([product('old', 'Malbec Viejo')]));
             fixture.detectChanges();
 
             expect(text()).toContain('Torrontés Nuevo');

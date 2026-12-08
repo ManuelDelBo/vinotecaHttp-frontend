@@ -15,7 +15,7 @@
 
     <div id="tarjetas">
 
-        @for (brand of brands(); track brand.id) {
+        @for (brand of activeView().items; track brand.id) {
 
         <div id="tarjeta">
 
@@ -45,6 +45,9 @@
 
     </div>
 
+    <app-paginator [page]="activeView().page" [size]="pageSize()" [totalElements]="activeView().totalElements"
+        [totalPages]="activeView().totalPages" label="marcas" (pageChange)="activePage.set($event)" (sizeChange)="changeSize($event)" />
+
     <button (click)="toggleInactiveBrands()">
         {{ mostrarInactivas() ? 'Ocultar marcas inactivas' : 'Ver marcas inactivas' }}
     </button>
@@ -53,7 +56,7 @@
     <h2>Marcas inactivas</h2>
 
     <div id="tarjetas">
-        @for (brand of inactiveBrands(); track brand.id) {
+        @for (brand of inactiveView().items; track brand.id) {
         <div id="tarjeta">
             <h3>{{ brand.name }}</h3>
 
@@ -63,6 +66,9 @@
         </div>
         }
     </div>
+
+    <app-paginator [page]="inactiveView().page" [size]="pageSize()" [totalElements]="inactiveView().totalElements"
+        [totalPages]="inactiveView().totalPages" label="marcas inactivas" (pageChange)="inactivePage.set($event)" (sizeChange)="changeSize($event)" />
     }
 
     @if (pendingDeletion(); as pending) {

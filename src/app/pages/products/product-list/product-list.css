@@ -761,92 +761,23 @@ button:focus-visible {
    PAGINACIÓN DE PRODUCTOS
    ========================================== */
 
-.pagination {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 18px;
-    margin-top: 45px;
-    padding: 24px 15px;
-    border-top: 1px solid var(--wine-border);
-}
 
-.pagination-btn {
-    min-width: 120px;
-    min-height: 44px;
-    padding: 11px 20px;
-    background: var(--wine-surface);
-    color: var(--wine-primary);
-    border: 1px solid var(--wine-border);
-    border-radius: 9px;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
 
-    transition:
-        background-color 0.25s ease,
-        color 0.25s ease,
-        border-color 0.25s ease,
-        transform 0.25s ease;
-}
 
-.pagination-btn:hover:not(:disabled) {
-    background: var(--wine-primary-fill);
-    color: #ffffff;
-    border-color: var(--wine-primary);
-    transform: translateY(-2px);
-}
 
-.pagination-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    transform: none;
-}
 
-.pagination-btn:focus-visible {
-    outline: 3px solid var(--wine-focus);
-    outline-offset: 3px;
-}
-
-.pagination-info {
-    color: var(--wine-text);
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-}
 
 /* Responsive */
 
 @media (max-width: 600px) {
-    .pagination {
-        gap: 12px;
-        margin-top: 30px;
-        padding: 20px 0;
-    }
 
-    .pagination-btn {
-        min-width: 100px;
-        padding: 10px 14px;
-        font-size: 12px;
-    }
 
-    .pagination-info {
-        font-size: 12px;
-    }
 }
 
 /* Accesibilidad */
 
 @media (prefers-reduced-motion: reduce) {
-    .pagination-btn {
-        transition: none;
-    }
 
-    .pagination-btn:hover:not(:disabled) {
-        transform: none;
-    }
 }
 
 /* ==========================================

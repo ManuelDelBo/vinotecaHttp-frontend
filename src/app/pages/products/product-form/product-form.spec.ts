@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
+import { AuthService } from '../../../services/auth.service';
 import { BrandService } from '../../../services/brand.service';
 import { CategoryService } from '../../../services/category.service';
 import { ProductImageService } from '../../../services/product-image.service';
@@ -19,6 +20,8 @@ describe('ProductForm (alta atómica, INT-03)', () => {
   let imageService: Record<string, ReturnType<typeof vi.fn>>;
   let modal: { warning: ReturnType<typeof vi.fn> };
   let router: Router;
+  let managesCosts: boolean;
+  let isAdmin: boolean;
 
   beforeEach(async () => {
     productService = {
@@ -32,6 +35,8 @@ describe('ProductForm (alta atómica, INT-03)', () => {
       getImages: vi.fn().mockReturnValue(of([]))
     };
     modal = { warning: vi.fn().mockResolvedValue(true) };
+    managesCosts = true;
+    isAdmin = true;
 
     await TestBed.configureTestingModule({
       imports: [ProductForm],
@@ -44,12 +49,14 @@ describe('ProductForm (alta atómica, INT-03)', () => {
         { provide: BrandService, useValue: { getBrands: () => of([]), getActiveBrands: () => of([]) } },
         { provide: SupplierService, useValue: { getSuppliers: () => of([]), getActiveSuppliers: () => of([]) } },
         { provide: ModalService, useValue: modal },
+        { provide: AuthService, useValue: { hasPermission: () => managesCosts, hasRole: () => isAdmin } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) } } }
       ]
     }).compileComponents();
 
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(ProductForm);
     component = fixture.componentInstance;
@@ -60,8 +67,8 @@ describe('ProductForm (alta atómica, INT-03)', () => {
     component.categoryId = 'c';
     component.brandId = 'b';
     component.variants = [
-      { attribute: '750 ml', price: 100, stock: 5, wholesalePrice: null, wholesaleMinQty: null, active: true },
-      { attribute: '1500 ml', price: 180, stock: 0, wholesalePrice: 150, wholesaleMinQty: 6, active: true }
+      { attribute: '750 ml', price: 100, stock: 5, wholesalePrice: null, wholesaleMinQty: null, initialCost: 65, active: true },
+      { attribute: '1500 ml', price: 180, stock: 0, wholesalePrice: 150, wholesaleMinQty: 6, initialCost: 117, active: true }
     ];
     component.existingImages = [{ id: 'i1', imagePath: 'x', url: 'x', principal: true }];
     component.existingPrincipalId = 'i1';
@@ -77,11 +84,41 @@ describe('ProductForm (alta atómica, INT-03)', () => {
     expect(product.name).toBe('Malbec');
     expect(variants.length).toBe(2);
     expect(variants[1]).toEqual({
-      attribute: '1500 ml', price: 180, stock: 0, wholesalePrice: 150, wholesaleMinQty: 6
+      attribute: '1500 ml', price: 180, stock: 0, wholesalePrice: 150, wholesaleMinQty: 6, initialCost: 117
     });
     // Ya no se crean las variantes de a una desde el navegador.
     expect(variantService.createVariant).not.toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/management/products']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/management/products');
+  });
+
+  it('requires the unit cost of each new variant', () => {
+    component.variants[1].initialCost = null;
+
+    component.saveProduct();
+
+    expect(component.errorMessage).toContain('1500 ml');
+    expect(component.errorMessage).toContain('costo unitario');
+    expect(productService.createProductWithVariants).not.toHaveBeenCalled();
+  });
+
+  it('keeps the initial stock for staff whose session has no cost permission yet', async () => {
+    managesCosts = false;
+    component.variants = [
+      { attribute: '750 ml', price: 100, stock: 7, wholesalePrice: null, wholesaleMinQty: null, active: true }
+    ];
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement.querySelector('#stock-0') as HTMLInputElement).readOnly).toBe(false);
+    expect((fixture.nativeElement.querySelector('#cost-0') as HTMLInputElement).disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('migración V11');
+
+    component.saveProduct();
+
+    const [, variants] = productService.createProductWithVariants.mock.calls[0];
+    expect(variants[0].stock).toBe(7);
+    expect(variants[0]).not.toHaveProperty('initialCost');
   });
 
   it('leaves the form ready to retry when the backend rejects the creation', () => {

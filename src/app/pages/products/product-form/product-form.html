@@ -159,6 +159,13 @@
                             </small>
                         </div>
 
+                        <div class="form-group" *ngIf="!variant.id">
+                            <label [for]="'cost-' + i">Costo unitario con IVA *</label>
+                            <input [id]="'cost-' + i" type="number" min="0.01" step="0.01" [(ngModel)]="variant.initialCost"
+                                [name]="'cost-' + i" placeholder="0.00" [disabled]="costs === 'pending'" />
+                            <small class="field-hint" *ngIf="costs === 'pending'">{{ costsPendingMessage }}</small>
+                        </div>
+
                         <div class="form-group">
                             <label [for]="'wholesale-price-' + i">
                                 Precio mayorista

@@ -25,6 +25,22 @@ export const MANAGEMENT_ROUTES: Routes = [
         loadComponent: () => import('./pages/management/management-home/management-home').then(module => module.ManagementHome)
     },
 
+    // Panel del empleado: estadísticas operativas (sin importes). El backend exige STATS_READ en cada pedido.
+    {
+        path: 'panel',
+        loadComponent: () => import('./pages/management/employee-dashboard/employee-dashboard').then(module => module.EmployeeDashboard),
+        canActivate: [permissionGuard],
+        data: { permissions: ['STATS_READ'], title: 'Panel del empleado' }
+    },
+
+    // Panel administrador: estadísticas financieras. El backend exige PROFITABILITY_READ en cada pedido.
+    {
+        path: 'finance-panel',
+        loadComponent: () => import('./pages/management/finance-dashboard/finance-dashboard').then(module => module.FinanceDashboard),
+        canActivate: [permissionGuard],
+        data: { permissions: ['PROFITABILITY_READ'], title: 'Panel administrador' }
+    },
+
     // Products
     { path: 'products', component: ProductList },
     {
@@ -83,6 +99,14 @@ export const MANAGEMENT_ROUTES: Routes = [
     {
         path: 'stock-movements',
         loadComponent: () => import('./pages/stock/stock-movement-list/stock-movement-list').then(module => module.StockMovementList)
+    },
+
+    // Ingreso de mercadería: administradores y empleados (el área ya exige uno de esos roles; el backend, STOCK_ENTRY).
+    {
+        path: 'stock-movements/receipt',
+        // La pantalla de stock con la ventana de ingreso abierta (?variantId= la deja elegida).
+        loadComponent: () => import('./pages/stock/stock-movement-list/stock-movement-list').then(module => module.StockMovementList),
+        data: { title: 'Ingreso de mercadería', receipt: true }
     },
 
     // Campañas y promociones (VHT-17). Cada ruta se habilita por permiso, no por rol: ADMIN y EMPLOYEE entran según

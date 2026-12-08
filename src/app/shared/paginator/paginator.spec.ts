@@ -43,6 +43,14 @@ describe('Paginator', () => {
         expect(root().querySelector('nav')?.getAttribute('aria-label')).toBe('Paginación de campañas');
     });
 
+    it('names the current page and the total, with the catalogue wording', async () => {
+        await configure({ page: 1, size: 20, totalElements: 45, totalPages: 3 });
+
+        expect(text()).toContain('Página 2 de 3');
+        expect(text()).toContain('Anterior');
+        expect(text()).toContain('Siguiente');
+    });
+
     it('shows the short last page correctly', async () => {
         await configure({ page: 2, size: 20, totalElements: 45, totalPages: 3 });
 

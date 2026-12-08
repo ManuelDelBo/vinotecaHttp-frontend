@@ -4,6 +4,8 @@ import { map } from 'rxjs';
 
 import { StockMovement } from '../models/stock-movement';
 import { API_URL } from '../config/api';
+import { PageRequest } from '../models/page';
+import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
 
 @Service()
 export class StockMovementService {
@@ -25,14 +27,10 @@ export class StockMovementService {
         };
     }
 
-    getByVariant(variantId: string) {
-        return this.http.get<any[]>(`${this.url}/variant/${variantId}`).pipe(
-            map(movements => movements
-                .map(movement => this.mapMovement(movement))
-                .sort((a, b) =>
-                    new Date(b.movementDate).getTime() - new Date(a.movementDate).getTime()
-                )
-            )
+    /** Una página del historial; el backend la ordena del movimiento más reciente al más antiguo. */
+    getByVariant(variantId: string, request: Partial<PageRequest> = {}) {
+        return this.http.get<BackendPage<any>>(`${this.url}/variant/${variantId}`, { params: pageParams(request) }).pipe(
+            map(body => fromBackendPage(body, movement => this.mapMovement(movement)))
         );
     }
 }

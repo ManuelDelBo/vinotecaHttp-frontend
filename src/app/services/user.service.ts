@@ -1,8 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { ChangePasswordRequest, User, UserProfileUpdate, UserPurgeResult, UserRequest, UserSummary, UserUpdateRequest } from '../models/user';
+import { ChangePasswordRequest, Role, User, UserProfileUpdate, UserPurgeResult, UserRequest, UserSummary, UserUpdateRequest } from '../models/user';
 import { API_URL } from '../config/api';
+import { Page, PageRequest } from '../models/page';
+import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
 
 @Service()
 export class UserService {
@@ -10,13 +12,8 @@ export class UserService {
     private http = inject(HttpClient);
     private url = `${API_URL}/api/users`;
 
-    getUsers(): Observable<User[]> {
-        return this.http.get<User[]>(this.url).pipe(
-            map(users => users.map(user => ({
-                ...user,
-                id: user.id ?? (user as any).externalId
-            })))
-        );
+    getUsers(role: Role, request: Partial<PageRequest> = {}): Observable<Page<User>> {
+        return this.listUsers(this.url, role, request);
     }
 
     /** Totales de la gestión de usuarios (calculados en el backend). */
@@ -24,12 +21,13 @@ export class UserService {
         return this.http.get<UserSummary>(`${this.url}/summary`);
     }
 
-    getInactiveUsers(): Observable<User[]> {
-        return this.http.get<User[]>(`${this.url}/inactive`).pipe(
-            map(users => users.map(user => ({
-                ...user,
-                id: user.id ?? (user as any).externalId
-            })))
+    getInactiveUsers(role: Role, request: Partial<PageRequest> = {}): Observable<Page<User>> {
+        return this.listUsers(`${this.url}/inactive`, role, request);
+    }
+
+    private listUsers(url: string, role: Role, request: Partial<PageRequest>): Observable<Page<User>> {
+        return this.http.get<BackendPage<any>>(url, { params: { role, ...pageParams(request) } }).pipe(
+            map(body => fromBackendPage(body, user => ({ ...user, id: user.id ?? user.externalId }) as User))
         );
     }
 

@@ -6,9 +6,11 @@ import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../models/
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { MoneyPipe } from '../../../shared/money/money';
+import { Paginator } from '../../../shared/paginator/paginator';
+import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 
 @Component({
-  imports: [MoneyPipe, CommonModule, RouterLink],
+  imports: [MoneyPipe, CommonModule, RouterLink, Paginator],
   selector: 'app-order-list',
   styleUrl: './order-list.css',
   templateUrl: './order-list.html',
@@ -22,6 +24,12 @@ export class OrderList implements OnInit {
   private cdr = inject(ChangeDetectorRef);
 
   orders: OrderSummary[] = [];
+  page = 0;
+  size = DEFAULT_PAGE_SIZE;
+  totalElements = 0;
+  totalPages = 0;
+  /** Descarta respuestas de un pedido anterior que lleguen tarde. */
+  private requestId = 0;
   loading = false;
   errorMessage = '';
 
@@ -59,6 +67,8 @@ export class OrderList implements OnInit {
     this.route.queryParamMap.subscribe(params => {
       this.userId = params.get('userId') ?? '';
       this.userName = params.get('userName') ?? '';
+      // Otro cliente (o ninguno): se vuelve a la primera página.
+      this.page = 0;
       this.loadOrders();
     });
   }
@@ -68,24 +78,47 @@ export class OrderList implements OnInit {
     this.errorMessage = '';
     this.cdr.markForCheck();
 
+    const requestId = ++this.requestId;
+    const request = { page: this.page, size: this.size };
     const operation = this.isStaff
       ? (this.userId
-        ? this.orderService.getOrdersByUser(this.userId)
-        : this.orderService.getAllOrders())
-      : this.orderService.getMyOrders();
+        ? this.orderService.getOrdersByUser(this.userId, request)
+        : this.orderService.getAllOrders(request))
+      : this.orderService.getMyOrders(request);
 
     operation.subscribe({
-      next: orders => {
-        this.orders = orders;
+      next: result => {
+        if (requestId !== this.requestId) {
+          return;
+        }
+
+        this.orders = result.items;
+        this.totalElements = result.totalElements;
+        this.totalPages = result.totalPages;
         this.loading = false;
         this.cdr.markForCheck();
       },
       error: error => {
+        if (requestId !== this.requestId) {
+          return;
+        }
+
         this.loading = false;
         this.errorMessage = this.resolveError(error, 'No se pudieron cargar los pedidos.');
         this.cdr.markForCheck();
       }
     });
+  }
+
+  goToPage(page: number): void {
+    this.page = page;
+    this.loadOrders();
+  }
+
+  changeSize(size: number): void {
+    this.size = size;
+    this.page = 0;
+    this.loadOrders();
   }
 
   removeUserFilter(): void {

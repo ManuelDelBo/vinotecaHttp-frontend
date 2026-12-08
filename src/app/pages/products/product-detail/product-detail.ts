@@ -29,6 +29,8 @@ import {
   validateVariantInput
 } from '../../../shared/validation/variant-rules';
 import { MoneyPipe } from '../../../shared/money/money';
+import { ManagementListMemory } from '../../../shared/navigation/management-list-memory';
+import { VariantCosts } from '../variant-costs/variant-costs';
 
 interface VariantEditForm {
   attribute: string;
@@ -47,7 +49,7 @@ type PendingConfirmation =
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [MoneyPipe, CommonModule, FormsModule, ConfirmDialog, RouterLink],
+  imports: [VariantCosts, MoneyPipe, CommonModule, FormsModule, ConfirmDialog, RouterLink],
   styleUrl: './product-detail.css',
   templateUrl: './product-detail.html',
 })
@@ -68,6 +70,7 @@ export class ProductDetail implements OnInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
   private offers = inject(OffersService);
   private origins = inject(CatalogOriginService);
+  private listMemory = inject(ManagementListMemory);
 
   product: Product | null = null;
   activeVariants: ProductVariant[] = [];
@@ -140,6 +143,11 @@ export class ProductDetail implements OnInit, OnDestroy {
   get isStaff(): boolean {
     return this.authService.hasRole('ROLE_ADMIN') ||
       this.authService.hasRole('ROLE_EMPLOYEE');
+  }
+
+  /** La vista interna es solo la de gestión; desde la tienda el personal ve lo mismo que un cliente. */
+  get isManagementView(): boolean {
+    return this.isStaff && this.isManagementRoute;
   }
 
   get isCustomer(): boolean {
@@ -217,8 +225,8 @@ export class ProductDetail implements OnInit, OnDestroy {
       return origin.url;
     }
 
-    return this.isStaff || this.isManagementRoute
-      ? '/management/products'
+    return this.isManagementRoute
+      ? this.listMemory.productsUrl
       : '/products';
   }
 
@@ -233,7 +241,7 @@ export class ProductDetail implements OnInit, OnDestroy {
       case 'catalog':
         return 'Volver al catálogo';
       default:
-        return this.isStaff || this.isManagementRoute ? 'Volver a gestión de productos' : 'Volver al catálogo';
+        return this.isManagementRoute ? 'Volver a gestión de productos' : 'Volver al catálogo';
     }
   }
 
@@ -259,7 +267,7 @@ export class ProductDetail implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       },
       error: error => {
-        if (error?.status === 404 && this.isStaff) {
+        if (error?.status === 404 && this.isManagementView) {
           this.loadInactiveProduct(id);
           return;
         }
@@ -276,7 +284,7 @@ export class ProductDetail implements OnInit, OnDestroy {
    * gestión ve los precios internos. Si falla, simplemente no hay etiquetas.
    */
   private loadOffers(): void {
-    if (this.isStaff) {
+    if (this.isManagementView) {
       return;
     }
 
@@ -327,11 +335,11 @@ export class ProductDetail implements OnInit, OnDestroy {
 
     // Visitantes y clientes leen las variantes del catálogo público. La
     // gestión usa los endpoints con permisos, que incluyen las inactivas.
-    const activeRequest = this.isStaff
+    const activeRequest = this.isManagementView
       ? this.variantService.getVariantsByProduct(productId)
       : this.catalogService.getProductVariants(productId);
 
-    if (this.isStaff) {
+    if (this.isManagementView) {
       forkJoin({
         active: activeRequest,
         inactive: this.variantService.getInactiveVariantsByProduct(productId)
@@ -546,6 +554,11 @@ export class ProductDetail implements OnInit, OnDestroy {
   }
 
   addToCart(): void {
+    // Gestión y cuentas sin permiso de compra: no hay carrito, aunque se invoque por fuera del botón.
+    if (!this.canBuy) {
+      return;
+    }
+
     this.cartError = '';
 
     const variant = this.selectedVariant;

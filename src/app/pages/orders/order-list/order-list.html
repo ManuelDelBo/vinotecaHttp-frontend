@@ -73,4 +73,7 @@
         </div>
     </ng-container>
 
+    <app-paginator *ngIf="!errorMessage" [page]="page" [size]="size" [totalElements]="totalElements" [totalPages]="totalPages"
+        [busy]="loading" label="pedidos" (pageChange)="goToPage($event)" (sizeChange)="changeSize($event)" />
+
 </div>

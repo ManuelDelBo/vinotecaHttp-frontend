@@ -39,7 +39,7 @@ describe('OffersPublic', () => {
     let fixture: ComponentFixture<OffersPublic>;
     let component: any;
     let http: HttpTestingController;
-    let catalog: { getCatalogProducts: ReturnType<typeof vi.fn> };
+    let catalog: { getCatalogProductsByIds: ReturnType<typeof vi.fn> };
 
     const root = (): HTMLElement => fixture.nativeElement;
     const text = (): string => (root().textContent ?? '').replace(/\s+/g, ' ');
@@ -84,7 +84,7 @@ describe('OffersPublic', () => {
 
     beforeEach(async () => {
         catalog = {
-            getCatalogProducts: vi.fn().mockReturnValue(of([
+            getCatalogProductsByIds: vi.fn().mockReturnValue(of([
                 { id: 'p1', name: 'Malbec Reserva', principalImagePath: 'http://localhost:8080/uploads/products/malbec.jpg' },
                 { id: 'p2', name: 'Torrontés', principalImagePath: null }
             ]))
@@ -371,7 +371,7 @@ describe('OffersPublic', () => {
         });
 
         it('still shows the wines without images when the catalog cannot be loaded', () => {
-            catalog.getCatalogProducts.mockReturnValue(throwError(() => ({ status: 500 })));
+            catalog.getCatalogProductsByIds.mockReturnValue(throwError(() => ({ status: 500 })));
             create();
             answer([campaign()], []);
 
@@ -384,7 +384,7 @@ describe('OffersPublic', () => {
             create();
             answer([campaign(), campaign({ id: 'c2', name: 'Navidad', slug: 'navidad' })], [promotion()]);
 
-            expect(catalog.getCatalogProducts).toHaveBeenCalledTimes(1);
+            expect(catalog.getCatalogProductsByIds).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -534,7 +534,7 @@ describe('OffersPublic', () => {
             create();
             answer([], []);
 
-            expect(catalog.getCatalogProducts).not.toHaveBeenCalled();
+            expect(catalog.getCatalogProductsByIds).not.toHaveBeenCalled();
         });
     });
 
@@ -629,7 +629,7 @@ describe('OffersPublic', () => {
         const syrah = promotion({ id: 'pr2', type: 'BUY_X_PAY_Y', detail: '2x1', variants: [variant({ variantId: 'v2', productId: 'p2', productName: 'Syrah', previewQuantity: 2, previewOriginalTotal: 20000, previewFinalTotal: 10000, previewDiscount: 10000 })] });
 
         beforeEach(() => {
-            catalog.getCatalogProducts.mockReturnValue(of([info('p1', 'c1', 'b1'), info('p2', 'c2', 'b2', false)]));
+            catalog.getCatalogProductsByIds.mockReturnValue(of([info('p1', 'c1', 'b1'), info('p2', 'c2', 'b2', false)]));
         });
 
         const open = (campaigns: unknown[], promotions: unknown[], details: Record<string, unknown> = {}) => {
@@ -813,7 +813,7 @@ describe('the public route /offers', () => {
             providers: [
                 provideRouter(routes),
                 { provide: OffersService, useValue: fakeOffers() },
-                { provide: ProductService, useValue: { getCatalogProducts: () => of([]) } }
+                { provide: ProductService, useValue: { getCatalogProductsByIds: () => of([]) } }
             ]
         });
 

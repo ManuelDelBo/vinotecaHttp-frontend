@@ -39,6 +39,27 @@ describe('BrandList', () => {
     await fixture.whenStable();
   });
 
+  it('shows the list one page at a time (first, last and after removals)', () => {
+    component.brands.set(Array.from({ length: 45 }, (_, i) => item(String(i))));
+    fixture.detectChanges();
+    const cards = () => fixture.nativeElement.querySelectorAll('#tarjeta').length;
+
+    expect(cards()).toBe(20);
+
+    component.activePage.set(2);
+    fixture.detectChanges();
+    expect(cards()).toBe(5);
+
+    // Si la última página queda vacía, se muestra la anterior.
+    component.brands.update((list: unknown[]) => list.slice(0, 40));
+    fixture.detectChanges();
+    expect(component.activeView().page).toBe(1);
+
+    component.changeSize(50);
+    fixture.detectChanges();
+    expect(cards()).toBe(40);
+  });
+
   it('loads the active items', () => {
     expect(component.brands().length).toBe(2);
   });

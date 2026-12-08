@@ -32,6 +32,20 @@ export class ManagementHome implements OnInit {
     loadOpciones(): void {
         const opcionesDisponibles: OpcionGestion[] = [
             {
+                nombre: 'Panel del empleado',
+                descripcion: 'Ventas, clientes e inventario de un vistazo',
+                icono: '📊',
+                ruta: '/management/panel',
+                permisos: ['STATS_READ']
+            },
+            {
+                nombre: 'Panel administrador',
+                descripcion: 'Facturación, rentabilidad e inventario valorizado',
+                icono: '💰',
+                ruta: '/management/finance-panel',
+                permisos: ['PROFITABILITY_READ']
+            },
+            {
                 nombre: 'Productos',
                 descripcion: 'Administrar productos y variantes',
                 icono: '📦',

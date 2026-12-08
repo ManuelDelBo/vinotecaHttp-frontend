@@ -5,7 +5,7 @@
             ← {{ backLabel }}
         </button>
 
-        <div class="header-actions" *ngIf="isStaff && product">
+        <div class="header-actions" *ngIf="isManagementView && product">
             <button type="button" class="btn-edit" *ngIf="product.active && canEditProduct" (click)="editProduct()">
                 Editar producto
             </button>
@@ -38,7 +38,7 @@
 
         <div class="inactive-notice" *ngIf="!product.active">
             <strong>Producto deshabilitado.</strong>
-            {{ isStaff
+            {{ isManagementView
                 ? 'No se puede vender mientras esté inactivo. Podés reactivarlo si sus datos asociados siguen activos.'
                 : 'Este producto no está disponible para la venta.' }}
         </div>
@@ -98,7 +98,7 @@
                         <strong>{{ product.supplierName || 'Sin proveedor' }}</strong>
                     </div>
 
-                    <div *ngIf="isStaff">
+                    <div *ngIf="isManagementView">
                         <span>ID del producto</span>
                         <strong class="mono">{{ product.id }}</strong>
                     </div>
@@ -109,11 +109,11 @@
 
         <!-- Vista comercial (cliente y visitante). El visitante ve variantes y
              precios; para comprar tiene que iniciar sesión. -->
-        <section class="buy-section" *ngIf="!isStaff">
+        <section class="buy-section" *ngIf="!isManagementView">
             <div class="section-heading">
                 <div>
-                    <span class="eyebrow">{{ canBuy ? 'COMPRA' : 'VARIANTES' }}</span>
-                    <h2>{{ canBuy ? 'Elegí tu variante' : 'Variantes y precios' }}</h2>
+                    <span class="eyebrow">{{ canBuy || isStaff ? 'COMPRA' : 'VARIANTES' }}</span>
+                    <h2>{{ canBuy || isStaff ? 'Elegí tu variante' : 'Variantes y precios' }}</h2>
                 </div>
             </div>
 
@@ -152,7 +152,7 @@
                 </button>
             </div>
 
-            <div class="purchase-panel" *ngIf="selectedVariant && canBuy">
+            <div class="purchase-panel" *ngIf="selectedVariant && (canBuy || isStaff)">
                 <div class="purchase-summary">
                     <h3>{{ selectedVariant.attribute }}</h3>
 
@@ -190,7 +190,11 @@
                     </p>
                 </div>
 
-                <div class="purchase-actions">
+                <p class="guest-note" role="note" data-testid="staff-cart-note" *ngIf="isStaff">
+                    Vista de gestión: la compra y el agregado al carrito no están disponibles desde este perfil.
+                </p>
+
+                <div class="purchase-actions" *ngIf="!isStaff">
                     <div class="quantity-field">
                         <label for="quantity">Cantidad</label>
                         <input id="quantity" type="number" [min]="minQuantity" step="1" [max]="selectedStock"
@@ -218,7 +222,7 @@
         </section>
 
         <!-- Vista de gestión (empleado / administrador) -->
-        <section class="management-section" *ngIf="isStaff">
+        <section class="management-section" *ngIf="isManagementView">
             <div class="section-heading">
                 <div>
                     <span class="eyebrow">VARIANTES</span>
@@ -248,7 +252,7 @@
                         </div>
 
                         <div class="variant-row-data">
-                            <div>
+                            <div class="sale-price">
                                 <span>Precio de venta</span>
                                 <strong>{{ variant.price | money }}</strong>
                             </div>
@@ -269,7 +273,7 @@
                                 </strong>
                             </div>
 
-                            <div>
+                            <div class="current-stock">
                                 <span>Stock actual</span>
                                 <strong [class.no-stock]="variant.stock <= 0">{{ variant.stock }}</strong>
                             </div>
@@ -279,6 +283,7 @@
                                 <strong class="mono">{{ variant.id }}</strong>
                             </div>
                         </div>
+                        <app-variant-costs [variantId]="variant.id" />
                     </div>
 
                     <div class="variant-row-actions">

@@ -410,7 +410,8 @@ export class PromotionForm implements OnInit {
                 this.saving.set(false);
                 this.toast.show({
                     variant: 'success',
-                    message: id ? `Promoción "${promotion.name}" actualizada.` : `Promoción "${promotion.name}" creada.`
+                    message: id ? `Promoción "${promotion.name}" actualizada.` : `Promoción "${promotion.name}" creada.`,
+                    ...(promotion.active ? {} : { detail: 'Está desactivada: no se muestra en la tienda hasta que la actives.' })
                 });
                 void this.router.navigateByUrl(this.afterSaveUrl(promotion));
             },

@@ -31,7 +31,7 @@ describe('CampaignPublic', () => {
     let fixture: ComponentFixture<CampaignPublic>;
     let component: any;
     let offers: { getCampaign: ReturnType<typeof vi.fn> };
-    let catalog: { getCatalogProducts: ReturnType<typeof vi.fn> };
+    let catalog: { getCatalogProductsByIds: ReturnType<typeof vi.fn> };
     let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
     const root = (): HTMLElement => fixture.nativeElement;
@@ -63,7 +63,7 @@ describe('CampaignPublic', () => {
     beforeEach(() => {
         offers = { getCampaign: vi.fn().mockReturnValue(of(campaign())) };
         catalog = {
-            getCatalogProducts: vi.fn().mockReturnValue(of([
+            getCatalogProductsByIds: vi.fn().mockReturnValue(of([
                 { id: 'p1', name: 'Malbec Reserva', principalImagePath: 'http://localhost:8080/uploads/products/malbec.jpg' },
                 { id: 'p2', name: 'Torrontés', principalImagePath: null }
             ]))
@@ -260,18 +260,18 @@ describe('CampaignPublic', () => {
         it('asks for the catalog images once, and only when there are wines to show', async () => {
             await create();
 
-            expect(catalog.getCatalogProducts).toHaveBeenCalledTimes(1);
+            expect(catalog.getCatalogProductsByIds).toHaveBeenCalledTimes(1);
 
             TestBed.resetTestingModule();
-            catalog.getCatalogProducts.mockClear();
+            catalog.getCatalogProductsByIds.mockClear();
             offers.getCampaign.mockReturnValue(of(campaign({ promotionCount: 0, promotions: [] })));
             await create();
 
-            expect(catalog.getCatalogProducts).not.toHaveBeenCalled();
+            expect(catalog.getCatalogProductsByIds).not.toHaveBeenCalled();
         });
 
         it('still shows the wines, with a placeholder, when the catalog images cannot be loaded', async () => {
-            catalog.getCatalogProducts.mockReturnValue(throwError(() => httpError(500, 'Falla')));
+            catalog.getCatalogProductsByIds.mockReturnValue(throwError(() => httpError(500, 'Falla')));
             await create();
 
             expect(cards()).toHaveLength(1);
@@ -305,7 +305,7 @@ describe('CampaignPublic', () => {
         };
 
         beforeEach(() => {
-            catalog.getCatalogProducts.mockReturnValue(of([product('p1', 'c1', 'b1'), product('p2', 'c1', 'b2'), product('p3', 'c2', 'b1', false), product('p9', 'c1', 'b1')]));
+            catalog.getCatalogProductsByIds.mockReturnValue(of([product('p1', 'c1', 'b1'), product('p2', 'c1', 'b2'), product('p3', 'c2', 'b1', false), product('p9', 'c1', 'b1')]));
             offers.getCampaign.mockReturnValue(of(campaign({ promotions: [
                 promotion({ id: 'a', variants: [variant({ variantId: 'v1', productId: 'p1', productName: 'Malbec', previewFinalTotal: 8000 })] }),
                 promotion({ id: 'b', type: 'BUY_X_PAY_Y', detail: '2x1', variants: [variant({ variantId: 'v2', productId: 'p2', productName: 'Syrah', previewQuantity: 2, previewOriginalTotal: 20000, previewFinalTotal: 10000, previewDiscount: 10000 })] }),
@@ -554,7 +554,7 @@ describe('the public route /campaigns/:slug', () => {
             providers: [
                 provideRouter(routes),
                 { provide: OffersService, useValue: offers },
-                { provide: ProductService, useValue: { getCatalogProducts: () => of([]) } },
+                { provide: ProductService, useValue: { getCatalogProductsByIds: () => of([]) } },
                 { provide: AuthService, useValue: { isLoggedIn: () => loggedIn, hasRole: () => false, hasPermission: () => false, loggedIn$: of(loggedIn) } }
             ]
         });

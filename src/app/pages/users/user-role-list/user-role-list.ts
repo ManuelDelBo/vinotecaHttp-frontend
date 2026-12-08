@@ -4,9 +4,11 @@ import { UserService } from '../../../services/user.service';
 import { User, Role } from '../../../models/user';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
+import { Paginator } from '../../../shared/paginator/paginator';
+import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 
 @Component({
-    imports: [RouterLink],
+    imports: [RouterLink, Paginator],
     selector: 'app-user-role-list',
     styleUrl: './user-role-list.css',
     templateUrl: './user-role-list.html',
@@ -18,6 +20,12 @@ export class UserRoleList implements OnInit {
     title = '';
     mensaje = signal('');
     showingInactive = signal(false);
+    loading = signal(false);
+    page = signal(0);
+    size = signal(DEFAULT_PAGE_SIZE);
+    totalElements = signal(0);
+    totalPages = signal(0);
+    private requestId = 0;
 
     private modal = inject(ModalService);
 
@@ -52,20 +60,54 @@ export class UserRoleList implements OnInit {
             this.mensaje.set('');
         }
 
+        const requestId = ++this.requestId;
+        const pageRequest = { page: this.page(), size: this.size() };
         const request = this.showingInactive()
-            ? this.userService.getInactiveUsers()
-            : this.userService.getUsers();
+            ? this.userService.getInactiveUsers(this.role, pageRequest)
+            : this.userService.getUsers(this.role, pageRequest);
 
+        this.loading.set(true);
         request.subscribe({
-            next: data => {
-                this.users.set(
-                    data.filter(user => user.roles.includes(this.role))
-                );
+            next: result => {
+                if (requestId !== this.requestId) {
+                    return;
+                }
+
+                // Al deshabilitar o reactivar el último de una página, se vuelve a la anterior.
+                if (result.items.length === 0 && result.totalPages > 0 && this.page() >= result.totalPages) {
+                    this.page.set(result.totalPages - 1);
+                    this.loadUsers(true);
+                    return;
+                }
+
+                this.users.set(result.items);
+                this.totalElements.set(result.totalElements);
+                this.totalPages.set(result.totalPages);
+                this.loading.set(false);
             },
             error: () => {
+                if (requestId !== this.requestId) {
+                    return;
+                }
+
+                this.users.set([]);
+                this.totalElements.set(0);
+                this.totalPages.set(0);
+                this.loading.set(false);
                 this.mensaje.set('No se pudieron cargar los usuarios.');
             }
         });
+    }
+
+    goToPage(page: number): void {
+        this.page.set(page);
+        this.loadUsers();
+    }
+
+    changeSize(size: number): void {
+        this.size.set(size);
+        this.page.set(0);
+        this.loadUsers();
     }
 
     /** Texto de la etiqueta de verificación (solo clientes). */
@@ -89,6 +131,10 @@ export class UserRoleList implements OnInit {
 
     toggleInactive(): void {
         this.showingInactive.update(value => !value);
+        this.page.set(0);
+        this.users.set([]);
+        this.totalElements.set(0);
+        this.totalPages.set(0);
         this.loadUsers();
     }
 

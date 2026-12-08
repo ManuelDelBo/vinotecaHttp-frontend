@@ -74,6 +74,7 @@ describe('ProductDetail: promociones y cotización', () => {
     promotions?: PublicPromotion[];
     quote?: (quantity: number) => Cart;
     roles?: string[];
+    url?: string;
     load?: () => Observable<void>;
   } = {}) => {
     const roles = config.roles ?? ['ROLE_CUSTOMER'];
@@ -84,7 +85,11 @@ describe('ProductDetail: promociones y cotización', () => {
 
     await TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'products/:id', component: ProductDetail }, { path: 'login', component: BlankPage }]),
+        provideRouter([
+          { path: 'products/:id', component: ProductDetail },
+          { path: 'management/products/:id', component: ProductDetail },
+          { path: 'login', component: BlankPage }
+        ]),
         { provide: ProductService, useValue: { getProductById: () => of(product), getInactiveProductById: () => of(product) } },
         {
           provide: ProductVariantService,
@@ -104,7 +109,7 @@ describe('ProductDetail: promociones y cotización', () => {
       ]
     }).compileComponents();
 
-    harness = await RouterTestingHarness.create('/products/prod-1');
+    harness = await RouterTestingHarness.create(config.url ?? '/products/prod-1');
     component = harness.routeDebugElement!.componentInstance as ProductDetail;
     element = harness.routeNativeElement as HTMLElement;
     harness.detectChanges();
@@ -353,7 +358,9 @@ describe('ProductDetail: promociones y cotización', () => {
 
   describe('staff', () => {
     it('sees the internal prices: no offers and no quote', async () => {
-      await configure({ roles: ['ROLE_ADMIN'], promotions: [promotion('variant-1', 'BUY_X_PAY_Y', '2x1')] });
+      await configure({
+        roles: ['ROLE_ADMIN'], url: '/management/products/prod-1', promotions: [promotion('variant-1', 'BUY_X_PAY_Y', '2x1')]
+      });
 
       expect(loadCatalogPromotions).not.toHaveBeenCalled();
       expect(previewGuest).not.toHaveBeenCalled();

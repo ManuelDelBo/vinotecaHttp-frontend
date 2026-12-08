@@ -1,0 +1,77 @@
+<section aria-labelledby="inventoryValueTitle">
+  <h2 id="inventoryValueTitle">Inventario valorizado</h2>
+
+  <article class="card">
+    <header class="card-head"><h3>Valor al costo <span class="badge">Hoy</span></h3></header>
+    <app-block-state [loading]="current.isLoading()" [failed]="current.status() === 'error'" (retry)="current.reload()" />
+    @if (current.hasValue()) {
+      <dl class="figures">
+        @for (card of cards(); track card.basis) {
+          <div>
+            @if (cards().length === 1 && card.basis === 'INFORMED') {
+              <dt>Variantes activas</dt>
+            } @else {
+              <dt><span class="swatch swatch-{{ card.basis }}" aria-hidden="true"></span>{{ labels[card.basis] }}</dt>
+            }
+            <dd>{{ card.data?.costValue ?? 0 | money }}</dd>
+            <dd class="sub">{{ count(card.data?.variants ?? 0, 'variante', 'variantes') }} · {{ count(card.data?.units ?? 0, 'unidad', 'unidades') }}</dd>
+          </div>
+        }
+      </dl>
+      @if (missing()?.variants) {
+        <p class="warning">{{ missing()!.variants }} variantes ({{ missing()!.units }} unidades) no tienen costo y no están valorizadas.</p>
+      }
+      <p class="hint">
+        Situación actual de las variantes activas, tomada el {{ formatDate(current.value().asOf.slice(0, 10)) }} a las
+        {{ current.value().asOf.slice(11, 16) }}. No depende del período.
+        @if (inactive()) { Quedan fuera las variantes inactivas ({{ inactive() }}). }
+        @if (estimated()) { Los valores estimados no son costos reales. }
+      </p>
+    }
+  </article>
+
+  <article class="card">
+    <header class="card-head"><h3>Evolución según las capturas diarias</h3></header>
+    <app-block-state [loading]="history.isLoading()" [failed]="history.status() === 'error'" (retry)="history.reload()" />
+    @if (history.hasValue()) {
+      @let coverage = history.value().coverage;
+      <p class="hint">
+        Capturas disponibles: {{ coverage.capturedDays }} de {{ coverage.requestedDays }} días del período
+        (faltan {{ coverage.missingDays }}).
+        @if (coverage.firstAvailableDate) { La primera es del {{ formatDate(coverage.firstAvailableDate) }}. }
+        El historial empieza con V12: no se reconstruye lo anterior ni se interpola.
+      </p>
+
+      @if (points().length === 0) {
+        <p class="empty">No hay capturas de inventario en este período.</p>
+      } @else {
+        @if (points().length === 1) {
+          <p class="warning">Hay una sola captura: todavía no se puede ver una evolución.</p>
+        }
+        <app-chart [build]="chart()" [height]="240" label="Valor del inventario al costo en cada captura" />
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Captura</th>
+                @for (basis of bases(); track basis) {
+                  <th scope="col" class="num">{{ plain() ? 'Valor al costo' : labels[basis] }}</th>
+                }
+                @if (unitsWithoutCost()) { <th scope="col" class="num">Unidades sin costo</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (point of points(); track point.date) {
+                <tr>
+                  <td>{{ formatDate(point.date) }} @if (point.late) { <small>captura tardía</small> }</td>
+                  @for (value of point.values; track $index) { <td class="num">{{ value | money }}</td> }
+                  @if (unitsWithoutCost()) { <td class="num">{{ point.unitsWithoutCost }}</td> }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </article>
+</section>

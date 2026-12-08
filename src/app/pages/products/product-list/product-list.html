@@ -130,7 +130,7 @@
         <h2>{{ showingInactive ? 'Productos deshabilitados' : 'Productos' }}</h2>
 
         <div class="list-controls">
-            <span>{{ products.length }} resultado(s)</span>
+            <span>{{ totalElements }} resultado(s)</span>
 
             <app-listing-sort *ngIf="!isManagement" [value]="$any(sortBy)" (sortChange)="onSortChange($event)" />
 
@@ -174,7 +174,7 @@
 
     <div class="products-grid" *ngIf="!loading && products.length > 0">
 
-        <ng-container *ngFor="let product of paginatedProducts">
+        <ng-container *ngFor="let product of products">
 
         <!-- Catálogo público: la tarjeta común de la tienda (la misma de Ofertas y de las campañas). Toda ella lleva al detalle. -->
         <app-product-card
@@ -314,34 +314,17 @@
 
     </div>
 
-            <!-- PAGINACIÓN -->
-
-        <nav
-            class="pagination"
-            *ngIf="!loading && totalPages > 1"
-            aria-label="Paginación de productos">
-
-            <button
-                type="button"
-                class="pagination-btn"
-                [disabled]="currentPage === 1"
-                (click)="changePage(currentPage - 1)">
-                ← Anterior
-            </button>
-
-            <span class="pagination-info">
-                Página {{ currentPage }} de {{ totalPages }}
-            </span>
-
-            <button
-                type="button"
-                class="pagination-btn"
-                [disabled]="currentPage === totalPages"
-                (click)="changePage(currentPage + 1)">
-                Siguiente →
-            </button>
-
-        </nav>
+        <app-paginator
+            *ngIf="!errorMessage || totalElements > 0"
+            [page]="currentPage - 1"
+            [size]="pageSize"
+            [sizeOptions]="pageSizes"
+            [totalElements]="totalElements"
+            [totalPages]="totalPages"
+            [busy]="loading"
+            label="productos"
+            (pageChange)="changePage($event + 1)"
+            (sizeChange)="changeSize($event)" />
 
     </div>
     </div>

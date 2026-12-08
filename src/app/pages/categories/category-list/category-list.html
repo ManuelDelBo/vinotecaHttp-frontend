@@ -15,7 +15,7 @@
 
     <div id="tarjetas">
 
-        @for (category of categories(); track category.id) {
+        @for (category of activeView().items; track category.id) {
 
         <div id="tarjeta">
 
@@ -45,6 +45,9 @@
 
     </div>
 
+    <app-paginator [page]="activeView().page" [size]="pageSize()" [totalElements]="activeView().totalElements"
+        [totalPages]="activeView().totalPages" label="categorías" (pageChange)="activePage.set($event)" (sizeChange)="changeSize($event)" />
+
     <button (click)="toggleInactiveCategories()">
         {{ mostrarInactivas() ? 'Ocultar categorías inactivas' : 'Ver categorías inactivas' }}
     </button>
@@ -55,7 +58,7 @@
 
     <div id="tarjetas">
 
-        @for (category of inactiveCategories(); track category.id) {
+        @for (category of inactiveView().items; track category.id) {
 
         <div id="tarjeta">
             <h3>{{ category.name }}</h3>
@@ -68,6 +71,9 @@
         }
 
     </div>
+
+    <app-paginator [page]="inactiveView().page" [size]="pageSize()" [totalElements]="inactiveView().totalElements"
+        [totalPages]="inactiveView().totalPages" label="categorías inactivas" (pageChange)="inactivePage.set($event)" (sizeChange)="changeSize($event)" />
     }
 
     @if (pendingDeletion(); as pending) {

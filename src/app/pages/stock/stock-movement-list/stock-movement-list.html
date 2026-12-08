@@ -8,6 +8,9 @@
         </div>
 
         <div class="header-actions">
+            <button class="btn-primary header-link" type="button" *ngIf="showReceiptLink" (click)="openReceipt()">
+                Ingreso de mercadería
+            </button>
             <button class="btn-secondary" type="button" (click)="loadData()" [disabled]="loading">
                 {{ loading ? 'Actualizando...' : 'Actualizar' }}
             </button>
@@ -93,11 +96,25 @@
         <div class="list-title">
             <h2>Variantes</h2>
             <span class="low-summary" *ngIf="lowStockCount > 0">
-                ⚠ {{ lowStockCount }} con stock bajo
+                ⚠ {{ lowStockCount }} con stock bajo en todo el inventario
             </span>
+
+            <span class="stock-minimum" data-testid="stock-minimum" *ngIf="lowStockThreshold !== null && !editingMinimum">
+                Stock mínimo: <strong>{{ lowStockThreshold }}</strong>
+                <button type="button" class="btn-clear" *ngIf="canEditMinimum" (click)="startMinimumEdit()">Cambiar</button>
+            </span>
+
+            <form class="stock-minimum" data-testid="stock-minimum-form" *ngIf="editingMinimum" (ngSubmit)="saveMinimum()">
+                <label for="stockMinimum">Stock mínimo</label>
+                <input id="stockMinimum" name="stockMinimum" type="number" min="0" max="100000" step="1"
+                    [(ngModel)]="minimumDraft">
+                <button type="submit" class="btn-primary" [disabled]="savingMinimum">Guardar</button>
+                <button type="button" class="btn-clear" (click)="editingMinimum = false">Cancelar</button>
+                <span class="stock-minimum-error" role="alert" *ngIf="minimumError">{{ minimumError }}</span>
+            </form>
         </div>
 
-        <span>{{ rows.length }} resultado(s)</span>
+        <span>{{ rowsTotal }} resultado(s)</span>
     </div>
 
     <div class="loading" *ngIf="loading">
@@ -181,11 +198,24 @@
                         </strong>
                     </div>
 
+                    <div *ngIf="averageCosts.has(row.variant.id)" data-testid="row-average-cost">
+                        <span>Costo promedio</span>
+                        <strong>{{ averageCosts.get(row.variant.id) === null ? 'Sin cargar' : (averageCosts.get(row.variant.id) | money) }}</strong>
+                    </div>
+
                 </div>
 
             </div>
 
             <div class="stock-actions">
+                <button
+                    class="btn-primary"
+                    type="button"
+                    *ngIf="showReceiptLink"
+                    (click)="openReceipt(row.variant.id)">
+                    Ingresar mercadería
+                </button>
+
                 <button
                     class="btn-adjust"
                     type="button"
@@ -206,6 +236,9 @@
         </article>
 
     </div>
+
+    <app-paginator [page]="rowsPage" [size]="rowsSize" [totalElements]="rowsTotal" [totalPages]="rowsTotalPages"
+        [busy]="loading" label="variantes" (pageChange)="goToRowsPage($event)" (sizeChange)="changeRowsSize($event)" />
 
     <!-- Modal para modificar únicamente el stock de una variante -->
     <div class="modal-backdrop" *ngIf="adjustTarget" (click)="closeAdjustModal()">
@@ -382,6 +415,12 @@
                 </article>
             </div>
 
+            @if (!historyError) {
+            <app-paginator [page]="historyPage" [size]="historySize" [totalElements]="historyTotal"
+                [totalPages]="historyTotalPages" [busy]="historyLoading" label="movimientos"
+                (pageChange)="goToHistoryPage($event)" (sizeChange)="changeHistorySize($event)" />
+            }
+
             <div class="modal-actions">
                 <button class="btn-cancel" type="button" (click)="closeHistory()">Cerrar</button>
             </div>
@@ -390,3 +429,9 @@
     </div>
 
 </div>
+
+<!-- Ventana de ingreso -->
+@if (receiptOpen) {
+<app-stock-receipt [preselectedVariantId]="receiptVariantId" (closed)="closeReceipt()"
+    (registered)="onReceiptRegistered($event)" />
+}
