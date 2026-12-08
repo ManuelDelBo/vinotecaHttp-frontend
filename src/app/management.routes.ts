@@ -85,6 +85,14 @@ export const MANAGEMENT_ROUTES: Routes = [
         loadComponent: () => import('./pages/stock/stock-movement-list/stock-movement-list').then(module => module.StockMovementList)
     },
 
+    // Ingreso de mercadería: administradores y empleados (el área ya exige uno de esos roles; el backend, STOCK_ENTRY).
+    {
+        path: 'stock-movements/receipt',
+        // La pantalla de stock con la ventana de ingreso abierta (?variantId= la deja elegida).
+        loadComponent: () => import('./pages/stock/stock-movement-list/stock-movement-list').then(module => module.StockMovementList),
+        data: { title: 'Ingreso de mercadería', receipt: true }
+    },
+
     // Campañas y promociones (VHT-17). Cada ruta se habilita por permiso, no por rol: ADMIN y EMPLOYEE entran según
     // los permisos de su token.
     {

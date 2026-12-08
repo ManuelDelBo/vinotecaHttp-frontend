@@ -1,3 +1,5 @@
+import { CostService } from '../../../services/cost.service';
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
@@ -33,6 +35,11 @@ const stockPage = (variants: ProductVariant[], request: any = {}) => ({
   lowStockCount: variants.filter(item => item.stock < 10).length
 });
 
+const costService = {
+    getVariantCosts: vi.fn(),
+    registerReceipt: vi.fn()
+};
+
 describe('StockMovementList', () => {
   let fixture: ComponentFixture<StockMovementList>;
   let component: StockMovementList;
@@ -45,6 +52,7 @@ describe('StockMovementList', () => {
   let movementService: { getByVariant: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
+    costService.getVariantCosts = vi.fn().mockReturnValue(of([]));
     movementService = { getByVariant: vi.fn().mockReturnValue(of(paginate([]))) };
     variantService = {
       getStock: vi.fn().mockImplementation((_query: unknown, request: any) => of(stockPage([{ ...variant }], request))),
@@ -55,11 +63,13 @@ describe('StockMovementList', () => {
     await TestBed.configureTestingModule({
       imports: [StockMovementList],
       providers: [
+        provideRouter([]),
         { provide: ProductVariantService, useValue: variantService },
         { provide: CategoryService, useValue: { getCategories: () => of([]) } },
         { provide: BrandService, useValue: { getBrands: () => of([]) } },
         { provide: SupplierService, useValue: { getSuppliers: () => of([]) } },
         { provide: StockMovementService, useValue: movementService },
+        { provide: CostService, useValue: costService },
         { provide: AuthService, useValue: { hasPermission: () => true } }
       ]
     }).compileComponents();
@@ -68,6 +78,19 @@ describe('StockMovementList', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
+  });
+
+  it('offers the merchandise entry only to the staff', () => {
+    const link = () => Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+            .find(button => button.textContent?.trim() === 'Ingreso de mercadería') ?? null;
+    expect(link()).not.toBeNull();
+
+    TestBed.inject(AuthService).hasPermission = () => false;
+    TestBed.inject(AuthService).hasRole = () => false;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    expect(link()).toBeNull();
   });
 
   /** Deja el ajuste listo para ejecutarse: de 10 unidades a 7. */
@@ -207,4 +230,31 @@ describe('StockMovementList', () => {
     expect(extractError({ status: 403 }, 'No se pudo cargar el stock.')).toBe('');
     expect(extractError({ status: 500 }, 'No se pudo cargar el stock.')).toBe('No se pudo cargar el stock.');
   });
+
+    it('opens the receipt with the variant of the card already chosen', () => {
+        const button = Array.from(fixture.nativeElement.querySelectorAll('.stock-actions button') as NodeListOf<HTMLButtonElement>)
+            .find(item => item.textContent?.trim() === 'Ingresar mercadería')!;
+
+        button.click();
+        fixture.detectChanges();
+
+        expect(component.receiptOpen).toBe(true);
+        expect(component.receiptVariantId).toBe(component.rows[0].variant.id);
+        expect(fixture.nativeElement.querySelector('app-stock-receipt')).not.toBeNull();
+    });
+
+    it('confirms the receipt and refreshes stock and average cost, without using the adjustment', () => {
+        const id = component.rows[0].variant.id;
+        costService.getVariantCosts.mockReturnValue(of([{ variantId: id, averageCost: 7250 }]));
+        component.openReceipt(id);
+
+        component.onReceiptRegistered('Ingreso registrado');
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+
+        expect(component.receiptOpen).toBe(false);
+        expect(fixture.nativeElement.textContent).toContain('Ingreso registrado');
+        expect(fixture.nativeElement.querySelector('[data-testid="row-average-cost"]').textContent).toContain('$7.250');
+        expect(variantService.adjustStock).not.toHaveBeenCalled();
+    });
 });

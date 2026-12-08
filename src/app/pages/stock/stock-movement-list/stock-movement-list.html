@@ -8,6 +8,9 @@
         </div>
 
         <div class="header-actions">
+            <button class="btn-primary header-link" type="button" *ngIf="showReceiptLink" (click)="openReceipt()">
+                Ingreso de mercadería
+            </button>
             <button class="btn-secondary" type="button" (click)="loadData()" [disabled]="loading">
                 {{ loading ? 'Actualizando...' : 'Actualizar' }}
             </button>
@@ -181,11 +184,24 @@
                         </strong>
                     </div>
 
+                    <div *ngIf="averageCosts.has(row.variant.id)" data-testid="row-average-cost">
+                        <span>Costo promedio</span>
+                        <strong>{{ averageCosts.get(row.variant.id) === null ? 'Sin cargar' : (averageCosts.get(row.variant.id) | money) }}</strong>
+                    </div>
+
                 </div>
 
             </div>
 
             <div class="stock-actions">
+                <button
+                    class="btn-primary"
+                    type="button"
+                    *ngIf="showReceiptLink"
+                    (click)="openReceipt(row.variant.id)">
+                    Ingresar mercadería
+                </button>
+
                 <button
                     class="btn-adjust"
                     type="button"
@@ -399,3 +415,9 @@
     </div>
 
 </div>
+
+<!-- Ventana de ingreso -->
+@if (receiptOpen) {
+<app-stock-receipt [preselectedVariantId]="receiptVariantId" (closed)="closeReceipt()"
+    (registered)="onReceiptRegistered($event)" />
+}

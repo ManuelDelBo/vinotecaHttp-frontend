@@ -1,0 +1,74 @@
+:host {
+    display: block;
+    margin-top: 1rem;
+}
+
+.summary {
+    padding-top: .75rem;
+    border-top: 1px solid var(--wine-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: center;
+}
+
+.summary span,
+.summary small {
+    display: block;
+    font-size: .8rem;
+    opacity: .75;
+}
+
+.average strong {
+    font-size: 1rem;
+}
+
+.summary [data-testid='initial-cost'] strong {
+    font-size: .85rem;
+    font-weight: 500;
+    opacity: .8;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+}
+
+.actions button {
+    padding: .5rem .9rem;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.table-wrap {
+    margin-top: .75rem;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .85rem;
+}
+
+th,
+td {
+    padding: .4rem .6rem;
+    border-bottom: 1px solid rgba(128, 128, 128, .25);
+    text-align: left;
+    white-space: nowrap;
+}
+
+tr.adjustment td {
+    font-style: italic;
+    opacity: .75;
+}
+
+.muted {
+    opacity: .75;
+}

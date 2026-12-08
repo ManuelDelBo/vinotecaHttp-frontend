@@ -62,7 +62,7 @@ describe('management area (lazy loaded)', () => {
     'categories', 'categories/new', 'categories/:id/edit',
     'brands', 'brands/new', 'brands/:id/edit',
     'suppliers', 'suppliers/new', 'suppliers/:id/edit',
-    'stock-movements',
+    'stock-movements', 'stock-movements/receipt',
     'campaigns', 'campaigns/new', 'campaigns/:id/edit', 'campaigns/:id',
     'promotions', 'promotions/new', 'promotions/:id', 'promotions/:id/edit',
     'users', 'users/admin', 'users/employee', 'users/customer', 'users/:role/new', 'users/:id/edit',
@@ -117,6 +117,10 @@ describe('management area (lazy loaded)', () => {
     'stock-movements', 'orders', 'orders/:id', ''
   ])('%s has no extra guard (management role only, as before)', path => {
     expect(child(path)?.canActivate ?? []).toHaveLength(0);
+  });
+
+  it.each(['stock-movements/receipt'])('%s is open to every member of the staff', path => {
+    expect(child(path)?.canActivate).toBeUndefined();
   });
 
   it('keeps the root of the area as the management home', () => {

@@ -1,0 +1,82 @@
+@if (access === 'pending') {
+<p class="muted">{{ pendingMessage }}</p>
+} @else if (access === 'ready') {
+@if (error()) {
+<p class="error" role="alert">{{ error() }}</p>
+}
+@if (cost(); as current) {
+<div class="summary">
+    <div class="average" data-testid="average-cost">
+        <span>Costo promedio actual</span>
+        <strong>{{ current.averageCost === null ? 'Sin cargar' : (current.averageCost | money) }}</strong>
+    </div>
+
+    <div data-testid="initial-cost">
+        <span>Costo inicial</span>
+        @if (current.initialCost === null) {
+        <strong>Sin costo inicial</strong>
+        } @else {
+        <strong>{{ current.initialCost | money }}</strong>
+        <small>{{ current.initialCostSource === 'ESTIMATED_INITIAL_COST' ? 'Estimado' : 'Informado' }}</small>
+        }
+    </div>
+
+    <div class="actions">
+        <button type="button" (click)="toggle()" [attr.aria-expanded]="open()">
+            {{ open() ? 'Ocultar historial' : 'Ver historial de ingresos' }}
+        </button>
+        <a routerLink="/management/stock-movements/receipt" [queryParams]="{ variantId: variantId() }">Registrar ingreso</a>
+    </div>
+</div>
+}
+
+@if (open() && history(); as data) {
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Cantidad</th>
+                <th>Costo unitario</th>
+                <th>Promedio resultante</th>
+                <th>Proveedor</th>
+                <th>Registrado por</th>
+                <th>Observación</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (entry of data.entries; track $index) {
+            <tr [class.adjustment]="entry.kind === 'ADJUSTMENT'">
+                <td>{{ (entry.receivedOn ?? entry.date) | date:'dd/MM/yyyy' }}</td>
+                <td>{{ kindLabels[entry.kind] }}</td>
+                <td>{{ entry.quantity > 0 ? '+' : '' }}{{ entry.quantity }}</td>
+                <td>{{ entry.unitCost === null ? '—' : (entry.unitCost | money) }}</td>
+                <td>{{ entry.averageCostAfter === null ? '—' : (entry.averageCostAfter | money) }}</td>
+                <td>{{ entry.supplierName ?? '—' }}</td>
+                <td>{{ entry.userName ?? '—' }}</td>
+                <td>{{ entry.note ?? '' }}</td>
+            </tr>
+            }
+            @if (data.cost.initialCost !== null) {
+            <tr>
+                <td>{{ data.cost.initializedAt | date:'dd/MM/yyyy' }}</td>
+                <td>Costo inicial {{ data.cost.initialCostSource === 'ESTIMATED_INITIAL_COST' ? 'estimado' : 'informado' }}</td>
+                <td>—</td>
+                <td>{{ data.cost.initialCost | money }}</td>
+                <td>—</td>
+                <td>—</td>
+                <td>{{ data.initialCostUserName ?? '—' }}</td>
+                <td></td>
+            </tr>
+            }
+            @if (!data.entries.length && data.cost.initialCost === null) {
+            <tr>
+                <td colspan="8">Todavía no hay ingresos registrados.</td>
+            </tr>
+            }
+        </tbody>
+    </table>
+</div>
+}
+}

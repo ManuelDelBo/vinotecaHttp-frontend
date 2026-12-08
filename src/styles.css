@@ -192,7 +192,8 @@ body {
 
 /* Contenido de las páginas */
 router-outlet + * {
-  animation: pageFadeIn 1.20s ease-out both;
+  /* backwards: al terminar no queda un transform que encierre las ventanas fijas debajo de la cabecera. */
+  animation: pageFadeIn 1.20s ease-out backwards;
 }
 
 /* Accesibilidad */
@@ -202,3 +203,7 @@ router-outlet + * {
   }
 }
 
+
+/* Jerarquía de las tarjetas de variantes en gestión: el precio de venta es el dato principal. */
+app-product-detail .variant-row .variant-row-data .sale-price strong { font-size: 28px; color: var(--wine-primary); }
+app-product-detail .variant-row .variant-row-data .current-stock strong { font-size: 18px; }
