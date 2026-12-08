@@ -25,7 +25,6 @@ import { CostService } from '../../../services/cost.service';
 import { MoneyPipe } from '../../../shared/money/money';
 import { StockReceipt } from '../stock-receipt/stock-receipt';
 
-const LOW_STOCK_THRESHOLD = 10;
 const REASON_MIN_LENGTH = 10;
 const REASON_MAX_LENGTH = 500;
 
@@ -108,6 +107,50 @@ export class StockMovementList implements OnInit {
     rowsTotal = 0;
     rowsTotalPages = 0;
     lowStockCount = 0;
+    /** Lo informa el backend con cada página (null: todavía no se cargó). */
+    lowStockThreshold: number | null = null;
+    editingMinimum = false;
+    minimumDraft: number | null = null;
+    savingMinimum = false;
+    minimumError = '';
+
+    /** Cambiar el stock mínimo es solo del administrador; el resto lo ve. */
+    get canEditMinimum(): boolean {
+        return this.authService.hasRole('ROLE_ADMIN');
+    }
+
+    startMinimumEdit(): void {
+        this.minimumDraft = this.lowStockThreshold;
+        this.minimumError = '';
+        this.successMessage = '';
+        this.editingMinimum = true;
+    }
+
+    saveMinimum(): void {
+        const value = this.minimumDraft;
+        if (!this.canEditMinimum || this.savingMinimum) {
+            return;
+        }
+        if (value === null || !Number.isInteger(value) || value < 0 || value > 100000) {
+            this.minimumError = 'Ingresá un número entero entre 0 y 100000.';
+            return;
+        }
+
+        this.savingMinimum = true;
+        this.variantService.updateStockMinimum(value).subscribe({
+            next: () => {
+                this.savingMinimum = false;
+                this.editingMinimum = false;
+                this.successMessage = `Stock mínimo actualizado a ${value}.`;
+                this.loadRows();
+            },
+            error: error => {
+                this.savingMinimum = false;
+                this.minimumError = this.extractError(error, 'No se pudo guardar el stock mínimo.');
+                this.cdr.detectChanges();
+            }
+        });
+    }
     private totalVariants = 0;
     /** Los filtros aplicados: el texto escrito y no buscado todavía no cambia la página siguiente. */
     private applied: StockQuery = { sort: 'asc' };
@@ -269,6 +312,7 @@ export class StockMovementList implements OnInit {
                 this.rowsTotalPages = result.totalPages;
                 this.totalVariants = result.totalVariants;
                 this.lowStockCount = result.lowStockCount;
+                this.lowStockThreshold = result.lowStockThreshold;
                 this.loading = false;
                 this.cdr.detectChanges();
             },
@@ -299,7 +343,8 @@ export class StockMovementList implements OnInit {
     }
 
     isLowStock(row: StockRow): boolean {
-        return row.variant.stock < LOW_STOCK_THRESHOLD;
+        // La misma regla con la que el servidor cuenta: así el contador y las etiquetas coinciden.
+        return this.lowStockThreshold !== null && row.variant.stock <= this.lowStockThreshold;
     }
 
     isOutOfStock(row: StockRow): boolean {

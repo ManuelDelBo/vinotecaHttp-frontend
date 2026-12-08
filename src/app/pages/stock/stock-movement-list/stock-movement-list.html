@@ -96,8 +96,22 @@
         <div class="list-title">
             <h2>Variantes</h2>
             <span class="low-summary" *ngIf="lowStockCount > 0">
-                ⚠ {{ lowStockCount }} con stock bajo
+                ⚠ {{ lowStockCount }} con stock bajo en todo el inventario
             </span>
+
+            <span class="stock-minimum" data-testid="stock-minimum" *ngIf="lowStockThreshold !== null && !editingMinimum">
+                Stock mínimo: <strong>{{ lowStockThreshold }}</strong>
+                <button type="button" class="btn-clear" *ngIf="canEditMinimum" (click)="startMinimumEdit()">Cambiar</button>
+            </span>
+
+            <form class="stock-minimum" data-testid="stock-minimum-form" *ngIf="editingMinimum" (ngSubmit)="saveMinimum()">
+                <label for="stockMinimum">Stock mínimo</label>
+                <input id="stockMinimum" name="stockMinimum" type="number" min="0" max="100000" step="1"
+                    [(ngModel)]="minimumDraft">
+                <button type="submit" class="btn-primary" [disabled]="savingMinimum">Guardar</button>
+                <button type="button" class="btn-clear" (click)="editingMinimum = false">Cancelar</button>
+                <span class="stock-minimum-error" role="alert" *ngIf="minimumError">{{ minimumError }}</span>
+            </form>
         </div>
 
         <span>{{ rowsTotal }} resultado(s)</span>

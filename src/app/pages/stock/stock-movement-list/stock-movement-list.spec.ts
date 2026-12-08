@@ -32,7 +32,8 @@ const stockPage = (variants: ProductVariant[], request: any = {}) => ({
     brandId: 'b', brandName: 'Marca', supplierId: 's', supplierName: 'Bodega'
   })), request, 20),
   totalVariants: variants.length,
-  lowStockCount: variants.filter(item => item.stock < 10).length
+  lowStockCount: variants.filter(item => item.stock <= 10).length,
+  lowStockThreshold: 10
 });
 
 const costService = {
@@ -47,6 +48,7 @@ describe('StockMovementList', () => {
     getStock: ReturnType<typeof vi.fn>;
     adjustStock: ReturnType<typeof vi.fn>;
     getVariantById: ReturnType<typeof vi.fn>;
+    updateStockMinimum: ReturnType<typeof vi.fn>;
   };
 
   let movementService: { getByVariant: ReturnType<typeof vi.fn> };
@@ -57,7 +59,8 @@ describe('StockMovementList', () => {
     variantService = {
       getStock: vi.fn().mockImplementation((_query: unknown, request: any) => of(stockPage([{ ...variant }], request))),
       adjustStock: vi.fn().mockReturnValue(of({ ...variant, stock: 7 })),
-      getVariantById: vi.fn().mockReturnValue(of({ ...variant, stock: 8 }))
+      getVariantById: vi.fn().mockReturnValue(of({ ...variant, stock: 8 })),
+      updateStockMinimum: vi.fn().mockReturnValue(of({ lowStockThreshold: 15 }))
     };
 
     await TestBed.configureTestingModule({
@@ -70,7 +73,7 @@ describe('StockMovementList', () => {
         { provide: SupplierService, useValue: { getSuppliers: () => of([]) } },
         { provide: StockMovementService, useValue: movementService },
         { provide: CostService, useValue: costService },
-        { provide: AuthService, useValue: { hasPermission: () => true } }
+        { provide: AuthService, useValue: { hasPermission: () => true, hasRole: () => true } }
       ]
     }).compileComponents();
 
@@ -156,7 +159,7 @@ describe('StockMovementList', () => {
     expect(component.rows).toHaveLength(5);
     expect(component.rowsTotal).toBe(45);
     expect(component.rowsTotalPages).toBe(3);
-    expect(component.lowStockCount).toBe(10);
+    expect(component.lowStockCount).toBe(11);
 
     component.changeRowsSize(50);
 
@@ -257,4 +260,68 @@ describe('StockMovementList', () => {
         expect(fixture.nativeElement.querySelector('[data-testid="row-average-cost"]').textContent).toContain('$7.250');
         expect(variantService.adjustStock).not.toHaveBeenCalled();
     });
+
+  const refresh = () => {
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+  };
+  const minimum = () => fixture.nativeElement.querySelector('[data-testid="stock-minimum"]') as HTMLElement | null;
+  const serve = (stocks: number[], lowStockThreshold: number) => {
+    const items = stocks.map((stock, i) => ({ ...variant, id: `v-${i}`, stock }));
+    variantService.getStock.mockImplementation((_query: unknown, request: any) => of({
+      ...stockPage(items, request),
+      lowStockCount: stocks.filter(s => s <= lowStockThreshold).length,
+      lowStockThreshold
+    }));
+    component.loadData();
+    refresh();
+  };
+  const lowCards = () => fixture.nativeElement.querySelectorAll('.badge.low').length;
+  const okCards = () => fixture.nativeElement.querySelectorAll('.badge.ok').length;
+
+  it.each([[10, 4], [6, 2], [0, 1]])('with minimum %s marks exactly the %s variants counted', (min, low) => {
+    serve([0, 6, 9, 10, 11], min);
+
+    expect(minimum()!.textContent).toContain(`Stock mínimo: ${min}`);
+    expect(minimum()!.querySelector('button')!.disabled).toBe(false);
+    expect(component.lowStockCount).toBe(low);
+    expect(lowCards()).toBe(low);
+    expect(okCards()).toBe(5 - low);
+  });
+
+  it('lets an administrator change the minimum and reloads the alerts', () => {
+    component.startMinimumEdit();
+    component.minimumDraft = 15;
+    const calls = variantService.getStock.mock.calls.length;
+
+    component.saveMinimum();
+
+    expect(variantService.updateStockMinimum).toHaveBeenCalledWith(15);
+    expect(variantService.getStock.mock.calls.length).toBe(calls + 1);
+    expect(component.successMessage).toContain('15');
+    expect(component.editingMinimum).toBe(false);
+  });
+
+  it.each([null, -1, 2.5])('rejects the invalid minimum %s without calling the backend', value => {
+    component.startMinimumEdit();
+    component.minimumDraft = value;
+
+    component.saveMinimum();
+
+    expect(variantService.updateStockMinimum).not.toHaveBeenCalled();
+    expect(component.minimumError).not.toBe('');
+  });
+
+  it('shows the minimum to an employee without letting them change it', () => {
+    TestBed.inject(AuthService).hasRole = () => false;
+    refresh();
+
+    expect(minimum()!.textContent).toContain('Stock mínimo: 10');
+    expect(minimum()!.querySelector('button')).toBeNull();
+
+    component.minimumDraft = 1;
+    component.saveMinimum();
+
+    expect(variantService.updateStockMinimum).not.toHaveBeenCalled();
+  });
 });

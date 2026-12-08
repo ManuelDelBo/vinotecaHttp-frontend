@@ -33,6 +33,8 @@ export interface StockPage extends Page<StockRow> {
     /** Variantes activas y cuántas tienen stock bajo, sin contar los filtros. */
     totalVariants: number;
     lowStockCount: number;
+    /** Stock mínimo general: con estas unidades o menos, el stock es bajo. */
+    lowStockThreshold: number;
 }
 
 @Service()
@@ -108,9 +110,15 @@ export class ProductVariantService {
                     supplierName: row.supplierName
                 })),
                 totalVariants: body.totalVariants ?? 0,
-                lowStockCount: body.lowStockCount ?? 0
+                lowStockCount: body.lowStockCount ?? 0,
+                lowStockThreshold: body.lowStockThreshold
             }))
         );
+    }
+
+    /** Cambia el stock mínimo general (solo administradores). */
+    updateStockMinimum(lowStockThreshold: number) {
+        return this.http.put<{ lowStockThreshold: number }>(`${API_URL}/api/stock-settings`, { lowStockThreshold });
     }
 
     adjustStock(request: StockMovementRequest) {

@@ -207,3 +207,25 @@ router-outlet + * {
 /* Jerarquía de las tarjetas de variantes en gestión: el precio de venta es el dato principal. */
 app-product-detail .variant-row .variant-row-data .sale-price strong { font-size: 28px; color: var(--wine-primary); }
 app-product-detail .variant-row .variant-row-data .current-stock strong { font-size: 18px; }
+
+/* Stock mínimo general (pantalla de stock); aquí por el presupuesto de estilos del componente. */
+.stock-page .stock-minimum {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.stock-page .stock-minimum input {
+    width: 90px;
+    padding: 7px 9px;
+}
+
+.stock-page .stock-minimum button {
+    padding: 6px 11px;
+}
+
+.stock-page .stock-minimum-error {
+    color: #b3261e;
+}
