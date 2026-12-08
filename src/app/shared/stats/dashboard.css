@@ -1,4 +1,4 @@
-/* Panel del empleado: paleta neutra con verdes suaves, propia del panel. Las variables se definen en la raíz del panel y
+/* Paneles de estadísticas: superficies neutras y verde solo como acento. Las variables se definen en la raíz del panel y
    las heredan sus secciones. */
 :host {
     display: block;
@@ -11,9 +11,14 @@
     --dash-line: #e3e7e3;
     --dash-text: #232826;
     --dash-muted: #5f6661;
-    --dash-green: #4d7c5f;
+    --dash-green: #47745a;
     --dash-green-soft: #e4efe7;
     --dash-amber: #8a6418;
+    --dash-red: #b3261e;
+    --dash-informed: #2f7d53;
+    --dash-estimated: #c07a12;
+    --dash-unverifiable: #3d6fb4;
+    --dash-missing: #a3aaa5;
     min-height: 80vh;
     padding: 32px max(16px, calc((100% - 1200px) / 2)) 64px;
     background: var(--dash-bg);
@@ -29,6 +34,29 @@
     --dash-green: #86b897;
     --dash-green-soft: #26362c;
     --dash-amber: #d9b365;
+    --dash-red: #f28b82;
+    --dash-informed: #4a9a6d;
+    --dash-estimated: #bd8322;
+    --dash-unverifiable: #5b8fd0;
+    --dash-missing: #6d756f;
+}
+
+/* Solo en modo oscuro y solo dentro del rango personalizado: el selector de fecha usa las variables de la tienda
+   (violetas); acá se reemplazan por las del panel. El calendario las hereda porque sigue siendo descendiente. */
+:host-context(html.dark) .range {
+    --wine-surface: var(--dash-surface);
+    --wine-surface-alt: var(--dash-green-soft);
+    --wine-border: var(--dash-line);
+    --wine-text: var(--dash-text);
+    --wine-muted: var(--dash-muted);
+    --wine-primary: var(--dash-green);
+    --wine-primary-hover: var(--dash-green);
+    --wine-primary-fill: #3a7253;
+    --wine-accent: var(--dash-green);
+    --wine-focus: var(--dash-green);
+    --wine-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+    --dp-shadow-color: rgba(0, 0, 0, .35);
+    --dp-backdrop: rgba(10, 12, 11, .6);
 }
 
 h1 { margin: 8px 0 4px; color: var(--dash-text); font-size: clamp(26px, 4vw, 34px); font-weight: 600; }
@@ -88,7 +116,7 @@ a { color: var(--dash-green); font-size: 13px; font-weight: 600; text-underline-
 .kpi-change.down { color: var(--dash-amber); }
 
 .order-states { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-.order-states li { padding: 8px 14px; border-radius: 10px; background: var(--dash-green-soft); font-size: 13px; }
+.order-states li { padding: 8px 14px; border: 1px solid var(--dash-line); border-radius: 10px; background: var(--dash-surface); font-size: 13px; }
 .order-states strong { margin: 0 6px; font-size: 16px; }
 .order-states small { color: var(--dash-muted); }
 
@@ -96,9 +124,10 @@ a { color: var(--dash-green); font-size: 13px; font-weight: 600; text-underline-
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-.figures { display: flex; gap: 32px; margin: 0 0 18px; }
+.figures { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 0 0 18px; }
 .figures dt { color: var(--dash-muted); font-size: 13px; }
 .figures dd { margin: 0; font-size: 28px; font-weight: 600; }
+.figures dd.sub { color: var(--dash-muted); font-size: 13px; font-weight: 400; }
 .figure { margin-bottom: 8px; font-size: 26px; font-weight: 600; }
 .figure span { margin-left: 6px; color: var(--dash-muted); font-size: 13px; font-weight: 400; }
 
@@ -110,7 +139,7 @@ th { color: var(--dash-muted); font-weight: 500; }
 td small { display: inline-block; margin-left: 6px; color: var(--dash-muted); }
 .muted-tag { font-style: italic; }
 
-.badge { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--dash-green-soft); font-size: 11px; font-weight: 600; }
+.badge { margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--dash-line); background: var(--dash-bg); font-size: 11px; font-weight: 600; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; font-size: 13px; }
 
 .empty, .state { padding: 22px 12px; color: var(--dash-muted); font-size: 13px; line-height: 1.6; text-align: center; }
@@ -126,14 +155,58 @@ td small { display: inline-block; margin-left: 6px; color: var(--dash-muted); }
     white-space: nowrap;
 }
 
+.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi-money { font-size: 26px; overflow-wrap: anywhere; }
+.basis-list { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.basis-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 13px; }
+.basis-list strong { font-size: 17px; text-align: right; }
+.basis-list .kpi-change, .basis-list .hint { grid-column: 1 / -1; margin: 0; }
+
+/* Signo de la ganancia; en cero queda el color del texto. */
+.gain { color: var(--dash-green); }
+.loss { color: var(--dash-red); }
+
+.swatch { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--dash-missing); }
+.swatch-INFORMED { background: var(--dash-informed); }
+.swatch-ESTIMATED { background: var(--dash-estimated); }
+.swatch-UNVERIFIABLE { background: var(--dash-unverifiable); }
+
+.search { display: flex; flex-wrap: wrap; gap: 8px; }
+.search input {
+    flex: 1 1 220px;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--dash-line);
+    border-radius: 8px;
+    background: var(--dash-surface);
+    color: var(--dash-text);
+    font: inherit;
+    font-size: 13px;
+}
+.search input:focus-visible { outline: 3px solid var(--dash-green); outline-offset: 2px; }
+.results { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.group-start > th, .group-start > td { border-top: 2px solid var(--dash-line); }
+tbody th { color: var(--dash-text); font-weight: 600; }
+tbody th small { display: block; color: var(--dash-muted); font-weight: 400; }
+
 @media (max-width: 1000px) {
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .kpis-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 520px) {
     .dashboard { padding-top: 22px; }
-    .kpis { grid-template-columns: minmax(0, 1fr); }
+    .kpis, .kpis-3 { grid-template-columns: minmax(0, 1fr); }
     .card { padding: 14px; }
     .order-states li { flex: 1 1 100%; }
+
+    /* Las tablas anchas se apilan: cada dato con su nombre, sin columnas escondidas. */
+    .stack, .stack tbody, .stack tr, .stack th, .stack td { display: block; }
+    .stack thead { display: none; }
+    .stack tr { padding: 8px 0; border-bottom: 1px solid var(--dash-line); }
+    .stack th, .stack td { padding: 3px 0; border: 0; }
+    .stack td { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+    .stack td::before { content: attr(data-label); color: var(--dash-muted); text-align: left; }
+    .stack .group-start > th, .stack .group-start > td { border-top: 0; }
 }

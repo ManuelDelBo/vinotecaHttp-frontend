@@ -1,3 +1,4 @@
+import { formatMoney } from '../money/money';
 import { ChartColors } from './chart';
 
 const base = (colors: ChartColors) => ({
@@ -79,3 +80,88 @@ export function line(name: string, labels: string[], values: (number | null)[]) 
     }]
   });
 }
+
+export type SeriesTone = 'informed' | 'estimated' | 'unverifiable' | 'missing';
+
+/** Importe abreviado para los ejes, con el signo antes del símbolo como en `formatMoney`. */
+export const compactMoney = (value: number) =>
+  `${value < 0 ? '-' : ''}$ ${Math.abs(value).toLocaleString('es-AR', { notation: 'compact', maximumFractionDigits: 1 })}`;
+
+const legend = (colors: ChartColors) => ({
+  top: 0,
+  left: 0,
+  itemWidth: 12,
+  itemHeight: 12,
+  textStyle: { color: colors.text, fontFamily: colors.font }
+});
+
+const moneyAxis = (colors: ChartColors) => ({
+  ...valueAxis(colors),
+  axisLabel: { color: colors.text, formatter: compactMoney, hideOverlap: true }
+});
+
+/** Importes apilados por origen del costo. `horizontal` para nombres largos. */
+export function stacked(
+  labels: string[],
+  series: { name: string; tone: SeriesTone; values: number[] }[],
+  horizontal = false
+) {
+  return (colors: ChartColors) => {
+    const categories = {
+      ...categoryAxis(colors, labels),
+      ...(horizontal && {
+        inverse: true,
+        axisLabel: { color: colors.text, fontFamily: colors.font, width: 120, overflow: 'truncate' }
+      })
+    };
+
+    return {
+      ...base(colors),
+      tooltip: { ...base(colors).tooltip, axisPointer: { type: 'shadow' }, valueFormatter: formatMoney },
+      legend: legend(colors),
+      grid: { left: 8, right: 16, top: 56, bottom: 4, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      xAxis: horizontal ? moneyAxis(colors) : categories,
+      yAxis: horizontal ? categories : moneyAxis(colors),
+      series: series.map(item => ({
+        name: item.name,
+        type: 'bar',
+        stack: 'total',
+        data: item.values,
+        barMaxWidth: horizontal ? 18 : 36,
+        // El borde del color de la superficie separa los tramos contiguos.
+        itemStyle: { color: colors[item.tone], borderColor: colors.surface, borderWidth: 1 }
+      }))
+    };
+  };
+}
+
+/** Costo promedio después de cada movimiento (escalones) y precio unitario de las compras, en la misma escala. */
+export function costTrend(labels: string[], average: number[], purchases: (number | null)[]) {
+  return (colors: ChartColors) => ({
+    ...base(colors),
+    tooltip: { ...base(colors).tooltip, valueFormatter: (value: number | null) => value == null ? '—' : formatMoney(value) },
+    legend: legend(colors),
+    grid: { left: 8, right: 16, top: 56, bottom: 4, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+    xAxis: categoryAxis(colors, labels),
+    yAxis: { ...moneyAxis(colors), minInterval: 0, scale: true },
+    series: [
+      {
+        name: 'Costo promedio',
+        type: 'line',
+        data: average,
+        symbolSize: 8,
+        lineStyle: { color: colors.main, width: 2 },
+        itemStyle: { color: colors.main }
+      },
+      {
+        name: 'Compra registrada (costo unitario)',
+        type: 'scatter',
+        symbol: 'diamond',
+        symbolSize: 13,
+        data: purchases,
+        itemStyle: { color: colors.text, borderColor: colors.surface, borderWidth: 2 }
+      }
+    ]
+  });
+}
+

@@ -3,9 +3,9 @@ import { rxResource } from '@angular/core/rxjs-interop';
 
 import { StatsQuery } from '../../../models/stats';
 import { StatsService } from '../../../services/stats.service';
-import { BlockState } from './block-state';
-import { formatDate } from './dashboard-format';
-import { DateNote } from './date-note';
+import { BlockState } from '../../../shared/stats/block-state';
+import { changeText, formatDate } from '../../../shared/stats/dashboard-format';
+import { DateNote } from '../../../shared/stats/date-note';
 
 interface Kpi {
   label: string;
@@ -17,7 +17,7 @@ interface Kpi {
 @Component({
   selector: 'app-summary-section',
   imports: [BlockState, DateNote],
-  styleUrl: './dashboard.css',
+  styleUrl: '../../../shared/stats/dashboard.css',
   templateUrl: './summary-section.html'
 })
 export class SummarySection {
@@ -27,6 +27,7 @@ export class SummarySection {
 
   readonly data = rxResource({ params: () => this.query(), stream: ({ params }) => this.stats.summary(params) });
   readonly formatDate = formatDate;
+  readonly changeText = changeText;
 
   readonly kpis = computed<Kpi[]>(() => {
     if (!this.data.hasValue()) {
@@ -57,10 +58,4 @@ export class SummarySection {
       { label: 'Cancelados', value: current.cancelled, previous: previous.cancelled }
     ];
   });
-
-  changeText(change: number): string {
-    const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '=';
-
-    return `${arrow} ${Math.abs(change).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %`;
-  }
 }

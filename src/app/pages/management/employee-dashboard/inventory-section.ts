@@ -6,15 +6,15 @@ import { StatsQuery } from '../../../models/stats';
 import { StatsService } from '../../../services/stats.service';
 import { Chart } from '../../../shared/chart/chart';
 import { line } from '../../../shared/chart/chart-options';
-import { BlockState } from './block-state';
-import { daysBetween, formatDate } from './dashboard-format';
+import { BlockState } from '../../../shared/stats/block-state';
+import { daysBetween, formatDate } from '../../../shared/stats/dashboard-format';
 
 const IDLE_PAGE = 8;
 
 @Component({
   selector: 'app-inventory-section',
   imports: [BlockState, Chart, RouterLink],
-  styleUrl: './dashboard.css',
+  styleUrl: '../../../shared/stats/dashboard.css',
   templateUrl: './inventory-section.html'
 })
 export class InventorySection {

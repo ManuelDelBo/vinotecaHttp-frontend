@@ -1,3 +1,4 @@
+import { compactMoney } from '../chart/chart-options';
 import { formatMoney, MoneyPipe } from './money';
 
 describe('formatMoney', () => {
@@ -18,6 +19,16 @@ describe('formatMoney', () => {
         expect(formatMoney(null)).toBe('$0');
         expect(formatMoney(undefined)).toBe('$0');
         expect(formatMoney(NaN)).toBe('$0');
+    });
+
+    it('pone el signo antes del símbolo en los negativos, también en los ejes de los gráficos', () => {
+        expect(formatMoney(-2200)).toBe('-$2.200');
+        expect(formatMoney(-4500.5)).toBe('-$4.500,50');
+        expect(formatMoney('-10')).toBe('-$10');
+        expect(formatMoney(-0)).toBe('$0');
+        expect(formatMoney(-0.001)).toBe('$0,00');
+        expect(compactMoney(-2200)).toMatch(/^-\$ 2,2/);
+        expect(compactMoney(500)).toBe('$ 500');
     });
 
     it('el pipe usa el mismo criterio', () => {

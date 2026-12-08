@@ -1,4 +1,4 @@
-import { Granularity, SalesPoint } from '../../../models/stats';
+import { Granularity, SalesPoint } from '../../models/stats';
 
 /** `2026-12-08` → `08/12/2026`, sin pasar por `Date` (evita corrimientos de zona horaria). */
 export function formatDate(iso: string): string {
@@ -25,4 +25,15 @@ export function daysBetween(from: string, to: string): string[] {
   }
 
   return days;
+}
+
+export function formatNumber(value: number): string {
+  return value.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+}
+
+/** Variación relativa (o en puntos, con otra unidad) con su flecha. */
+export function changeText(change: number, unit = '%'): string {
+  const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '=';
+
+  return `${arrow} ${formatNumber(Math.abs(change))} ${unit}`;
 }

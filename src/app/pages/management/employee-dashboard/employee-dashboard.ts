@@ -5,14 +5,14 @@ import { StatsQuery } from '../../../models/stats';
 import { ActivitySection } from './activity-section';
 import { CustomersSection } from './customers-section';
 import { InventorySection } from './inventory-section';
-import { PeriodFilter } from './period-filter';
+import { PeriodFilter } from '../../../shared/stats/period-filter';
 import { SummarySection } from './summary-section';
 
 /** Panel del empleado: estadísticas operativas. No muestra ni pide ningún dato financiero. */
 @Component({
   selector: 'app-employee-dashboard',
   imports: [RouterLink, PeriodFilter, SummarySection, ActivitySection, CustomersSection, InventorySection],
-  styleUrl: './dashboard.css',
+  styleUrl: '../../../shared/stats/dashboard.css',
   template: `
     <div class="dashboard">
       <a class="back" routerLink="/management">← Gestión interna</a>

@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-import { DateQuality } from '../../../models/stats';
+import { DateQuality } from '../../models/stats';
 
 /** Aviso de fechas de venta recuperadas: no son aprobaciones verificadas. */
 @Component({

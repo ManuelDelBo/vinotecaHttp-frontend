@@ -5,15 +5,15 @@ import { RankingBy, StatsQuery } from '../../../models/stats';
 import { StatsService } from '../../../services/stats.service';
 import { Chart } from '../../../shared/chart/chart';
 import { ranking } from '../../../shared/chart/chart-options';
-import { BlockState } from './block-state';
-import { DateNote } from './date-note';
+import { BlockState } from '../../../shared/stats/block-state';
+import { DateNote } from '../../../shared/stats/date-note';
 
 const MISSING: Record<RankingBy, string> = { PRODUCT: 'el producto', CATEGORY: 'la categoría', BRAND: 'la marca' };
 
 @Component({
   selector: 'app-ranking-card',
   imports: [BlockState, Chart, DateNote],
-  styleUrl: './dashboard.css',
+  styleUrl: '../../../shared/stats/dashboard.css',
   template: `
     <article class="card">
       <header class="card-head"><h3>{{ heading() }} <small>por unidades</small></h3></header>

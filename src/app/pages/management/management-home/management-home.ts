@@ -39,6 +39,13 @@ export class ManagementHome implements OnInit {
                 permisos: ['STATS_READ']
             },
             {
+                nombre: 'Panel administrador',
+                descripcion: 'Facturación, rentabilidad e inventario valorizado',
+                icono: '💰',
+                ruta: '/management/finance-panel',
+                permisos: ['PROFITABILITY_READ']
+            },
+            {
                 nombre: 'Productos',
                 descripcion: 'Administrar productos y variantes',
                 icono: '📦',

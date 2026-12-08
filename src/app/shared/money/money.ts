@@ -9,7 +9,11 @@ export function formatMoney(amount: number | string | null | undefined): string 
     const value = Number.isFinite(number) ? number : 0;
     const whole = Number.isInteger(value);
 
-    return `$${value.toLocaleString('es-AR', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
+    const digits = Math.abs(value).toLocaleString('es-AR', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+    // El signo va antes del símbolo («-$2.200»), salvo que al redondear quede en cero.
+    const sign = value < 0 && /[1-9]/.test(digits) ? '-' : '';
+
+    return `${sign}$${digits}`;
 }
 
 /** `{{ importe | money }}`: el mismo formato que `formatMoney`. */

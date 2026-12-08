@@ -3,14 +3,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 
 import { StatsQuery } from '../../../models/stats';
 import { StatsService } from '../../../services/stats.service';
-import { BlockState } from './block-state';
-import { DateNote } from './date-note';
+import { BlockState } from '../../../shared/stats/block-state';
+import { DateNote } from '../../../shared/stats/date-note';
 
 /** Solo nombre, apellido y cantidad de compras. */
 @Component({
   selector: 'app-customers-section',
   imports: [BlockState, DateNote],
-  styleUrl: './dashboard.css',
+  styleUrl: '../../../shared/stats/dashboard.css',
   template: `
     <section aria-labelledby="customersTitle">
       <h2 id="customersTitle">Clientes</h2>

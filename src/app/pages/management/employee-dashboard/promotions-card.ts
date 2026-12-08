@@ -3,13 +3,13 @@ import { rxResource } from '@angular/core/rxjs-interop';
 
 import { StatsQuery } from '../../../models/stats';
 import { StatsService } from '../../../services/stats.service';
-import { BlockState } from './block-state';
-import { DateNote } from './date-note';
+import { BlockState } from '../../../shared/stats/block-state';
+import { DateNote } from '../../../shared/stats/date-note';
 
 @Component({
   selector: 'app-promotions-card',
   imports: [BlockState, DateNote],
-  styleUrl: './dashboard.css',
+  styleUrl: '../../../shared/stats/dashboard.css',
   template: `
     <article class="card">
       <header class="card-head"><h3>Promociones utilizadas</h3></header>

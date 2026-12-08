@@ -1,9 +1,9 @@
 import { Component, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
-import { StatsPeriodType, StatsQuery } from '../../../models/stats';
-import { DatePicker } from '../../../shared/date-picker/date-picker';
-import { todayIso } from '../../../shared/validation/user-rules';
+import { StatsPeriodType, StatsQuery } from '../../models/stats';
+import { DatePicker } from '../date-picker/date-picker';
+import { todayIso } from '../validation/user-rules';
 
 export const PERIODS: { type: StatsPeriodType; label: string }[] = [
   { type: 'LAST_7_DAYS', label: 'Últimos 7 días' },

@@ -9,6 +9,11 @@ export interface ChartColors {
   text: string;
   line: string;
   surface: string;
+  /** Un color fijo por origen del costo. */
+  informed: string;
+  estimated: string;
+  unverifiable: string;
+  missing: string;
   /** Fuente real de la pantalla: ECharts la necesita para medir las etiquetas. */
   font: string;
 }
@@ -67,6 +72,10 @@ export class Chart {
       text: read('--dash-muted', '#5f6661'),
       line: read('--dash-line', '#e3e7e3'),
       surface: read('--dash-surface', '#ffffff'),
+      informed: read('--dash-informed', '#2f7d53'),
+      estimated: read('--dash-estimated', '#c07a12'),
+      unverifiable: read('--dash-unverifiable', '#3d6fb4'),
+      missing: read('--dash-missing', '#a3aaa5'),
       font: style.fontFamily || 'sans-serif'
     };
   }

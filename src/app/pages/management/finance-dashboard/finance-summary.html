@@ -1,0 +1,91 @@
+<section aria-labelledby="financeSummaryTitle">
+  <h2 id="financeSummaryTitle" class="visually-hidden">Indicadores financieros</h2>
+  <app-block-state [loading]="data.isLoading()" [failed]="data.status() === 'error'" (retry)="data.reload()" />
+
+  @if (data.hasValue()) {
+    @let result = data.value();
+    @let period = result.period;
+    <p class="period-line">
+      Del {{ formatDate(period.from) }} al {{ formatDate(period.to) }}, comparado con el período del
+      {{ formatDate(period.comparisonFrom) }} al {{ formatDate(period.comparisonTo) }}.
+      Ventas del período: {{ result.current.sales }} (antes {{ result.previous.sales }}).
+    </p>
+
+    <div class="kpis kpis-3">
+      @for (kpi of amounts(); track kpi.label) {
+        <article class="card kpi">
+          <h3>{{ kpi.label }}</h3>
+          <p class="kpi-value kpi-money">{{ kpi.value }}</p>
+          @if (kpi.change !== null) {
+            <p class="kpi-change" [class.up]="kpi.change > 0" [class.down]="kpi.change < 0">
+              {{ changeText(kpi.change) }} <span>(antes {{ kpi.before }})</span>
+            </p>
+          } @else {
+            <p class="kpi-change"><span>Sin comparación</span></p>
+          }
+        </article>
+      }
+
+      @for (kpi of byBasis(); track kpi.label) {
+        <article class="card kpi">
+          <h3>{{ kpi.label }}</h3>
+          @if (kpi.plain) {
+            @let row = kpi.rows[0];
+            <p class="kpi-value kpi-money {{ row.tone }}">{{ row.value }}</p>
+            @if (row.change !== null) {
+              <p class="kpi-change" [class.up]="row.change > 0" [class.down]="row.change < 0">
+                {{ changeText(row.change, row.unit) }} <span>(antes {{ row.before }})</span>
+              </p>
+            } @else {
+              <p class="kpi-change"><span>Sin comparación</span></p>
+            }
+          } @else if (kpi.rows.length === 0) {
+            <p class="hint">Sin ventas con costo en el período.</p>
+          } @else {
+            <ul class="basis-list">
+              @for (row of kpi.rows; track row.basis) {
+                <li>
+                  <span><span class="swatch swatch-{{ row.basis }}" aria-hidden="true"></span>{{ row.label }}</span>
+                  <strong class="{{ row.tone }}">{{ row.value }}</strong>
+                  @if (row.change !== null) {
+                    <p class="kpi-change">{{ changeText(row.change, row.unit) }} <span>(antes {{ row.before }})</span></p>
+                  } @else {
+                    <p class="kpi-change"><span>Sin comparación</span></p>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </article>
+      }
+    </div>
+
+    @if (missing(); as group) {
+      <p class="warning">
+        Sin costo: {{ group.netSales | money }} ({{ missingShare() }} de las ventas netas). No se calcula su costo,
+        ganancia ni margen.
+      </p>
+    }
+    @if (result.current.linesWithoutDiscountData > 0 || result.previous.linesWithoutDiscountData > 0) {
+      <p class="hint">
+        Líneas sin desglose de descuento: {{ result.current.linesWithoutDiscountData }} en este período y
+        {{ result.previous.linesWithoutDiscountData }} en el anterior. Los descuentos mostrados pueden estar incompletos.
+      </p>
+    }
+
+    <article class="card">
+      <header class="card-head"><h3>{{ mixedOrigins() ? 'Ventas netas según origen del costo' : 'Ventas netas por período' }}</h3></header>
+      @if (result.current.sales === 0 && result.previous.sales === 0) {
+        <p class="empty">No hay ventas en este período ni en el anterior.</p>
+      } @else {
+        <app-chart [build]="chart()" [height]="190" label="Ventas netas del período actual y del anterior" />
+        <p class="hint">@if (mixedOrigins()) { Cada tramo es un grupo aparte. } «Anterior» es el período de comparación.</p>
+      }
+    </article>
+
+    <app-date-note [quality]="result.dateQuality" />
+    @if (result.comparisonDateQuality.containsApproximateDates) {
+      <p class="date-note">El período de comparación también tiene fechas aproximadas.</p>
+    }
+  }
+</section>

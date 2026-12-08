@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
@@ -7,6 +7,7 @@ import {
   Customers, IdleStock, IdleStockPage, LowStock, Promotions, Ranking, RankingBy, SalesHistory, StatsQuery,
   StatsSummary, StockHistory
 } from '../models/stats';
+import { periodParams } from '../shared/stats/period-params';
 
 /** El servidor acepta hasta 100 filas por página. */
 const MAX_PAGE = 100;
@@ -69,16 +70,6 @@ export class StatsService {
   }
 
   private get<T>(path: string, query?: StatsQuery, extra: Record<string, string | number> = {}): Observable<T> {
-    let params = new HttpParams({ fromObject: extra });
-
-    if (query) {
-      params = params.set('period', query.period);
-
-      if (query.period === 'CUSTOM') {
-        params = params.set('from', query.from!).set('to', query.to!);
-      }
-    }
-
-    return this.http.get<T>(`${this.apiUrl}/${path}`, { params });
+    return this.http.get<T>(`${this.apiUrl}/${path}`, { params: periodParams(query, extra) });
   }
 }

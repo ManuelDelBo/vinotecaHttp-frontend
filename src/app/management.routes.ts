@@ -33,6 +33,14 @@ export const MANAGEMENT_ROUTES: Routes = [
         data: { permissions: ['STATS_READ'], title: 'Panel del empleado' }
     },
 
+    // Panel administrador: estadísticas financieras. El backend exige PROFITABILITY_READ en cada pedido.
+    {
+        path: 'finance-panel',
+        loadComponent: () => import('./pages/management/finance-dashboard/finance-dashboard').then(module => module.FinanceDashboard),
+        canActivate: [permissionGuard],
+        data: { permissions: ['PROFITABILITY_READ'], title: 'Panel administrador' }
+    },
+
     // Products
     { path: 'products', component: ProductList },
     {

@@ -5,9 +5,9 @@ import { Granularity, StatsQuery } from '../../../models/stats';
 import { StatsService } from '../../../services/stats.service';
 import { Chart } from '../../../shared/chart/chart';
 import { columns } from '../../../shared/chart/chart-options';
-import { BlockState } from './block-state';
-import { bucketLabel, formatDate } from './dashboard-format';
-import { DateNote } from './date-note';
+import { BlockState } from '../../../shared/stats/block-state';
+import { bucketLabel, formatDate } from '../../../shared/stats/dashboard-format';
+import { DateNote } from '../../../shared/stats/date-note';
 import { PromotionsCard } from './promotions-card';
 import { RankingCard } from './ranking-card';
 
@@ -16,7 +16,7 @@ const GRANULARITY: Record<Granularity, string> = { DAY: 'por día', WEEK: 'por s
 @Component({
   selector: 'app-activity-section',
   imports: [BlockState, Chart, DateNote, PromotionsCard, RankingCard],
-  styleUrl: './dashboard.css',
+  styleUrl: '../../../shared/stats/dashboard.css',
   templateUrl: './activity-section.html'
 })
 export class ActivitySection {
