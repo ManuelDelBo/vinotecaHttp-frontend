@@ -1,6 +1,7 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { Brand } from '../../../models/brand';
@@ -19,8 +20,11 @@ import { SupplierService } from '../../../services/supplier.service';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { Paginator } from '../../../shared/paginator/paginator';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page';
+import { costAccess } from '../../../shared/auth/cost-access';
+import { CostService } from '../../../services/cost.service';
+import { MoneyPipe } from '../../../shared/money/money';
+import { StockReceipt } from '../stock-receipt/stock-receipt';
 
-const LOW_STOCK_THRESHOLD = 10;
 const REASON_MIN_LENGTH = 10;
 const REASON_MAX_LENGTH = 500;
 
@@ -33,7 +37,7 @@ interface AdjustForm {
 
 @Component({
     selector: 'app-stock-movement-list',
-    imports: [CommonModule, FormsModule, ConfirmDialog, Paginator],
+    imports: [CommonModule, FormsModule, ConfirmDialog, Paginator, MoneyPipe, StockReceipt],
     templateUrl: './stock-movement-list.html',
     styleUrl: './stock-movement-list.css'
 })
@@ -47,12 +51,106 @@ export class StockMovementList implements OnInit {
     private authService = inject(AuthService);
     private cdr = inject(ChangeDetectorRef);
 
+    private costService = inject(CostService);
+    private route = inject(ActivatedRoute);
+    private location = inject(Location);
+
+    /** Ingreso de mercadería: administradores y empleados. */
+    get showReceiptLink(): boolean {
+        return costAccess(this.authService) !== 'none';
+    }
+
+    receiptOpen = false;
+    receiptVariantId: string | null = null;
+    /** Costo promedio por variante; solo se consulta con permiso de ver costos. */
+    averageCosts = new Map<string, number | null>();
+
+    openReceipt(variantId: string | null = null): void {
+        this.successMessage = '';
+        this.receiptVariantId = variantId;
+        this.receiptOpen = true;
+    }
+
+    closeReceipt(): void {
+        this.receiptOpen = false;
+        // Si se llegó por la dirección del ingreso, recargar la página no debe volver a abrirlo.
+        if (this.route.snapshot.data['receipt']) {
+            this.location.replaceState('/management/stock-movements');
+        }
+    }
+
+    onReceiptRegistered(message: string): void {
+        this.closeReceipt();
+        this.successMessage = message;
+        this.loadRows();
+        this.loadCosts();
+    }
+
+    private loadCosts(): void {
+        if (costAccess(this.authService) !== 'ready') {
+            return;
+        }
+
+        this.costService.getVariantCosts().subscribe({
+            next: rows => {
+                this.averageCosts = new Map(rows.map(row => [row.variantId, row.averageCost]));
+                this.cdr.detectChanges();
+            },
+            // Sin costos, las tarjetas siguen mostrando el stock.
+            error: () => this.averageCosts.clear()
+        });
+    }
+
     rows: StockRow[] = [];
     rowsPage = 0;
     rowsSize = DEFAULT_PAGE_SIZE;
     rowsTotal = 0;
     rowsTotalPages = 0;
     lowStockCount = 0;
+    /** Lo informa el backend con cada página (null: todavía no se cargó). */
+    lowStockThreshold: number | null = null;
+    editingMinimum = false;
+    minimumDraft: number | null = null;
+    savingMinimum = false;
+    minimumError = '';
+
+    /** Cambiar el stock mínimo es solo del administrador; el resto lo ve. */
+    get canEditMinimum(): boolean {
+        return this.authService.hasRole('ROLE_ADMIN');
+    }
+
+    startMinimumEdit(): void {
+        this.minimumDraft = this.lowStockThreshold;
+        this.minimumError = '';
+        this.successMessage = '';
+        this.editingMinimum = true;
+    }
+
+    saveMinimum(): void {
+        const value = this.minimumDraft;
+        if (!this.canEditMinimum || this.savingMinimum) {
+            return;
+        }
+        if (value === null || !Number.isInteger(value) || value < 0 || value > 100000) {
+            this.minimumError = 'Ingresá un número entero entre 0 y 100000.';
+            return;
+        }
+
+        this.savingMinimum = true;
+        this.variantService.updateStockMinimum(value).subscribe({
+            next: () => {
+                this.savingMinimum = false;
+                this.editingMinimum = false;
+                this.successMessage = `Stock mínimo actualizado a ${value}.`;
+                this.loadRows();
+            },
+            error: error => {
+                this.savingMinimum = false;
+                this.minimumError = this.extractError(error, 'No se pudo guardar el stock mínimo.');
+                this.cdr.detectChanges();
+            }
+        });
+    }
     private totalVariants = 0;
     /** Los filtros aplicados: el texto escrito y no buscado todavía no cambia la página siguiente. */
     private applied: StockQuery = { sort: 'asc' };
@@ -93,6 +191,10 @@ export class StockMovementList implements OnInit {
 
     ngOnInit(): void {
         this.loadData();
+
+        if (this.route.snapshot.data['receipt']) {
+            this.openReceipt(this.route.snapshot.queryParamMap.get('variantId'));
+        }
     }
 
     get canAdjustStock(): boolean {
@@ -161,6 +263,7 @@ export class StockMovementList implements OnInit {
         });
 
         this.loadRows();
+        this.loadCosts();
     }
 
     applyFilters(): void {
@@ -209,6 +312,7 @@ export class StockMovementList implements OnInit {
                 this.rowsTotalPages = result.totalPages;
                 this.totalVariants = result.totalVariants;
                 this.lowStockCount = result.lowStockCount;
+                this.lowStockThreshold = result.lowStockThreshold;
                 this.loading = false;
                 this.cdr.detectChanges();
             },
@@ -239,7 +343,8 @@ export class StockMovementList implements OnInit {
     }
 
     isLowStock(row: StockRow): boolean {
-        return row.variant.stock < LOW_STOCK_THRESHOLD;
+        // La misma regla con la que el servidor cuenta: así el contador y las etiquetas coinciden.
+        return this.lowStockThreshold !== null && row.variant.stock <= this.lowStockThreshold;
     }
 
     isOutOfStock(row: StockRow): boolean {

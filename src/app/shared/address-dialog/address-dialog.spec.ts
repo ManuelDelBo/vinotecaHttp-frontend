@@ -27,6 +27,8 @@ describe('AddressDialog', () => {
   let element: HTMLElement;
 
   beforeEach(async () => {
+    // El documento se comparte entre archivos de prueba: se parte sin el desplazamiento bloqueado por otro.
+    document.documentElement.style.overflow = '';
     await TestBed.configureTestingModule({
       imports: [Host],
       providers: [{

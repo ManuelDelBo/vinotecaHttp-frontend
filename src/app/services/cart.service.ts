@@ -168,6 +168,10 @@ export class CartService {
     }
 
     createOrUpdateCart(items: CartItemRequest[]): Observable<Cart> {
+        if (this.syncMode() === 'none') {
+            return throwError(() => new Error('Este perfil no puede usar el carrito.'));
+        }
+
         const request: CartRequest = { items };
 
         return this.http.post<any>(this.url, request).pipe(
@@ -181,6 +185,10 @@ export class CartService {
      * valida solo esa variante: el resto del carrito no influye.
      */
     addItem(productVariantId: string, quantity: number): Observable<Cart> {
+        if (this.syncMode() === 'none') {
+            return throwError(() => new Error('Este perfil no puede usar el carrito.'));
+        }
+
         if (this.isGuest()) {
             return this.guestAdd(productVariantId, quantity);
         }

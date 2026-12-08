@@ -1,0 +1,120 @@
+<div class="backdrop" (click)="close()">
+    <div #card class="card" role="dialog" aria-modal="true" aria-labelledby="receipt-title" tabindex="-1"
+        (click)="$event.stopPropagation()">
+
+        <div class="head">
+            <div>
+                <h2 id="receipt-title">Ingreso de mercadería</h2>
+                <p class="subtitle">Registrá una compra: suma stock y actualiza el costo promedio.</p>
+            </div>
+            <button type="button" class="close" aria-label="Cerrar" [disabled]="saving()" (click)="close()">×</button>
+        </div>
+
+        @if (unavailable) {
+        <p class="notice">{{ unavailableMessage }}</p>
+        } @else {
+        <form (ngSubmit)="submit()">
+            @if (selected(); as variant) {
+            <div class="selected" data-testid="selected-variant">
+                <div>
+                    <span>Producto seleccionado</span>
+                    <strong>{{ variant.productName }}</strong>
+                    <em>{{ variant.attribute }}</em>
+                </div>
+                <button type="button" class="link" [disabled]="saving()" (click)="changeVariant()">Cambiar</button>
+            </div>
+
+            <div class="current">
+                <div>
+                    <span>Stock actual</span>
+                    <strong>{{ variant.stock }}</strong>
+                </div>
+                <div>
+                    <span>Costo promedio actual</span>
+                    <strong>{{ variant.averageCost === null ? 'Desconocido' : (variant.averageCost | money) }}</strong>
+                </div>
+            </div>
+            } @else {
+            <div class="field">
+                <label for="receipt-search">Producto o presentación *</label>
+                <input id="receipt-search" name="search" type="text" autocomplete="off" role="combobox"
+                    aria-expanded="true" aria-controls="receipt-results"
+                    [attr.aria-activedescendant]="results().length ? 'receipt-option-' + highlighted : null"
+                    placeholder="Ej. Malbec 750ml" [ngModel]="search" (ngModelChange)="onSearch($event)"
+                    (keydown)="onSearchKey($event)">
+
+                @if (loading()) {
+                <p class="hint">Cargando variantes...</p>
+                } @else if (!results().length) {
+                <p class="hint" role="status" data-testid="no-results">No encontramos variantes activas con esa búsqueda.</p>
+                } @else {
+                <ul id="receipt-results" class="results" role="listbox">
+                    @for (row of results(); track row.variantId; let i = $index) {
+                    <li [id]="'receipt-option-' + i" role="option" [attr.aria-selected]="i === highlighted"
+                        [class.active]="i === highlighted" (click)="selectVariant(row.variantId)">
+                        <span><strong>{{ row.productName }}</strong> · {{ row.attribute }}</span>
+                        <small>Stock {{ row.stock }}</small>
+                    </li>
+                    }
+                </ul>
+                @if (matches().length > results().length) {
+                <p class="hint">Se muestran {{ results().length }} de {{ matches().length }}. Escribí más para acotar.</p>
+                }
+                }
+            </div>
+            }
+
+            <div class="grid">
+                <div class="field">
+                    <label for="receipt-quantity">Cantidad *</label>
+                    <input id="receipt-quantity" name="quantity" type="number" min="1" step="1" [(ngModel)]="quantity">
+                </div>
+                <div class="field">
+                    <label for="receipt-cost">Costo unitario con IVA *</label>
+                    <input id="receipt-cost" name="unitCost" type="number" min="0.01" step="0.01" [(ngModel)]="unitCost">
+                </div>
+                <div class="field">
+                    <label for="receipt-supplier">Proveedor</label>
+                    <select id="receipt-supplier" name="supplier" [(ngModel)]="supplierId">
+                        <option value="">Sin informar</option>
+                        @for (supplier of suppliers(); track supplier.id) {
+                        <option [value]="supplier.id">{{ supplier.name }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="receipt-date">Fecha de ingreso *</label>
+                    <input id="receipt-date" name="receivedOn" type="date" [max]="maxDate" [(ngModel)]="receivedOn">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="receipt-note">Observación</label>
+                <textarea id="receipt-note" name="note" rows="2" maxlength="500" [(ngModel)]="note"></textarea>
+            </div>
+
+            @if (previewAverage() !== null) {
+            <div class="preview">
+                <span>El costo promedio quedaría en</span>
+                <strong>{{ previewAverage() | money }}</strong>
+            </div>
+            }
+            @if (needsInitialCost()) {
+            <p class="error">
+                Esta variante tiene stock sin costo conocido y no se puede promediar la compra. Avisá al administrador.
+            </p>
+            }
+            @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+            }
+
+            <div class="actions">
+                <button type="button" class="btn secondary" [disabled]="saving()" (click)="close()">Cancelar</button>
+                <button type="submit" class="btn" [disabled]="saving() || needsInitialCost()">
+                    {{ saving() ? 'Registrando...' : 'Registrar ingreso' }}
+                </button>
+            </div>
+        </form>
+        }
+    </div>
+</div>

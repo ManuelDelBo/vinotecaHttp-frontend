@@ -1,0 +1,107 @@
+<section aria-labelledby="costTitle">
+  <h2 id="costTitle">Evolución de costos</h2>
+  <article class="card">
+    <header class="card-head"><h3>Elegí una variante</h3></header>
+    <form class="search" role="search" (submit)="find($event, term.value)">
+      <input #term type="search" aria-label="Buscar variante" placeholder="Nombre del producto" />
+      <button type="submit" class="dash-btn">Buscar</button>
+    </form>
+    <app-block-state [loading]="results.isLoading()" [failed]="results.status() === 'error'" (retry)="results.reload()" />
+    @if (results.hasValue()) {
+      @let page = results.value();
+      @if (page.items.length === 0) {
+        <p class="empty">No se encontraron variantes.</p>
+      } @else {
+        <ul class="results">
+          @for (row of page.items; track row.variant.id) {
+            <li>
+              <button type="button" class="chip" [attr.aria-pressed]="selected() === row.variant.id" (click)="selected.set(row.variant.id)">
+                {{ row.productName }} · {{ row.variant.attribute }}
+              </button>
+            </li>
+          }
+        </ul>
+        @if (page.totalPages > 1) {
+          <div class="pager">
+            <button type="button" class="dash-btn" [disabled]="search()!.page === 0" (click)="goTo(search()!.page - 1)">Anterior</button>
+            <span>Página {{ search()!.page + 1 }} de {{ page.totalPages }}</span>
+            <button type="button" class="dash-btn" [disabled]="search()!.page + 1 >= page.totalPages" (click)="goTo(search()!.page + 1)">Siguiente</button>
+          </div>
+        }
+      }
+    }
+  </article>
+
+  @if (selected()) {
+    <article class="card">
+      <app-block-state [loading]="data.isLoading()" [failed]="data.status() === 'error'" (retry)="data.reload()" />
+      @if (data.hasValue()) {
+        @let result = data.value();
+        <header class="card-head"><h3>{{ result.productName }} · {{ result.attribute }}</h3></header>
+        <dl class="figures">
+          <div>
+            <dt>Costo inicial</dt>
+            <dd>{{ result.initialCost === null ? '—' : (result.initialCost | money) }}</dd>
+            <dd class="sub">Origen: {{ result.initialCostSource ? sources[result.initialCostSource] : 'Sin costo' }}</dd>
+          </div>
+          <div>
+            <dt>Costo promedio actual <span class="badge">Hoy</span></dt>
+            <dd>{{ result.currentAverageCost === null ? '—' : (result.currentAverageCost | money) }}</dd>
+            <dd class="sub">Origen: {{ labels[result.currentCostBasis] }}</dd>
+          </div>
+          <div>
+            <dt>Compras del período (informadas)</dt>
+            <dd>{{ result.periodPurchases.purchases }}</dd>
+            <dd class="sub">
+              {{ result.periodPurchases.units }} unidades · {{ result.periodPurchases.amount | money }}
+              @if (result.periodPurchases.averageUnitCost !== null) {
+                · {{ result.periodPurchases.averageUnitCost | money }} por unidad
+              }
+            </dd>
+          </div>
+        </dl>
+
+        @if (result.periodPurchases.purchases === 0) {
+          <p class="warning">Esta variante no tiene compras registradas en este período.</p>
+        }
+        @if (result.points.length === 0) {
+          <p class="empty">{{ result.note ?? 'No hay movimientos con costo registrado en este período.' }}</p>
+        } @else {
+          @if (result.points.length === 1) {
+            <p class="warning">Hay un solo movimiento: todavía no se puede ver una evolución.</p>
+          }
+          <app-chart [build]="chart()" [height]="260" label="Costo promedio y compras registradas de la variante" />
+          <div class="table-wrap">
+            <table class="stack">
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th><th scope="col">Movimiento</th><th scope="col">Proveedor</th>
+                  <th scope="col" class="num">Cantidad</th><th scope="col" class="num">Costo unitario</th>
+                  <th scope="col" class="num">Promedio resultante</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (point of result.points; track $index) {
+                  <tr>
+                    <td data-label="Fecha">{{ formatDate(point.date.slice(0, 10)) }}</td>
+                    <td data-label="Movimiento">{{ point.purchase ? 'Compra (informada)' : types[point.type] }}</td>
+                    <td data-label="Proveedor">{{ point.supplierName ?? '—' }}</td>
+                    <td data-label="Cantidad" class="num">{{ point.quantity }}</td>
+                    <td data-label="Costo unitario" class="num">{{ point.unitCost === null ? '—' : (point.unitCost | money) }}</td>
+                    <td data-label="Promedio resultante" class="num">{{ point.averageCostAfter | money }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (result.currentCostBasis !== 'INFORMED') {
+          <p class="hint">
+            No se guarda el origen del costo en cada punto: el gráfico no indica si cada promedio histórico era informado o
+            estimado. Solo se conocen el origen del costo inicial, el del promedio actual y que las compras son informadas.
+          </p>
+        }
+      }
+    </article>
+  }
+</section>

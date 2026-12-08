@@ -8,6 +8,7 @@ import { Product } from '../../../models/product';
 import { ProductVariant } from '../../../models/product-variant';
 import { AuthService } from '../../../services/auth.service';
 import { CartService } from '../../../services/cart.service';
+import { CostService } from '../../../services/cost.service';
 import { OffersService } from '../../../services/offers.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { CatalogService } from '../../../services/catalog.service';
@@ -60,13 +61,17 @@ describe('ProductDetail', () => {
     createOrUpdateCart: ReturnType<typeof vi.fn>;
     previewGuest: ReturnType<typeof vi.fn>;
   };
+  let costService: { getVariantCost: ReturnType<typeof vi.fn> };
   let catalogService: { getProductVariants: ReturnType<typeof vi.fn> };
   let variantService: {
     getVariantsByProduct: ReturnType<typeof vi.fn>;
     getInactiveVariantsByProduct: ReturnType<typeof vi.fn>;
   };
 
-  const configure = async (roles: string[], permissions: string[]) => {
+  const configure = async (roles: string[], permissions: string[], url = '/products/prod-1') => {
+    costService = {
+      getVariantCost: vi.fn().mockReturnValue(of({ variantId: 'variant-1', averageCost: 975.5, initialCost: 900, initialCostSource: 'DECLARED' }))
+    };
     cartService = {
       addItem: vi.fn().mockReturnValue(of({ cartItems: [] })),
       getCartOrNull: vi.fn(),
@@ -83,6 +88,7 @@ describe('ProductDetail', () => {
       providers: [
         provideRouter([
           { path: 'products/:id', component: ProductDetail },
+          { path: 'management/products/:id', component: ProductDetail },
           { path: 'login', component: BlankPage }
         ]),
         {
@@ -92,6 +98,7 @@ describe('ProductDetail', () => {
         { provide: ProductVariantService, useValue: variantService },
         { provide: CatalogService, useValue: catalogService },
         { provide: CartService, useValue: cartService },
+        { provide: CostService, useValue: costService },
         { provide: OffersService, useValue: { catalogPromotions: signal([]), loadCatalogPromotions: () => of(undefined) } },
         {
           provide: AuthService,
@@ -104,7 +111,7 @@ describe('ProductDetail', () => {
       ]
     }).compileComponents();
 
-    harness = await RouterTestingHarness.create('/products/prod-1');
+    harness = await RouterTestingHarness.create(url);
     component = harness.routeDebugElement!.componentInstance as ProductDetail;
     element = harness.routeNativeElement as HTMLElement;
     harness.detectChanges();
@@ -112,7 +119,7 @@ describe('ProductDetail', () => {
 
   const asCustomer = () => configure(['ROLE_CUSTOMER'], ['CART_CREATE_OR_UPDATE']);
   const asVisitor = () => configure([], []);
-  const asStaff = () => configure(['ROLE_ADMIN'], ['PRODUCT_VARIANT_UPDATE']);
+  const asStaff = () => configure(['ROLE_ADMIN'], ['PRODUCT_VARIANT_UPDATE'], '/management/products/prod-1');
 
   describe('visitor (CAT-02)', () => {
     beforeEach(asVisitor);
@@ -261,6 +268,58 @@ describe('ProductDetail', () => {
       expect(variantService.getVariantsByProduct).toHaveBeenCalledWith('prod-1');
       expect(variantService.getInactiveVariantsByProduct).toHaveBeenCalledWith('prod-1');
       expect(catalogService.getProductVariants).not.toHaveBeenCalled();
+    });
+  });
+  describe.each(['ROLE_ADMIN', 'ROLE_EMPLOYEE'])('store view for %s', role => {
+    beforeEach(async () => {
+      await configure([role], ['CART_CREATE_OR_UPDATE', 'COST_READ', 'PRODUCT_UPDATE']);
+      component.selectVariant(variant);
+      harness.detectChanges();
+    });
+
+    it('shows the same commercial page as a customer, without internal data', () => {
+      expect(catalogService.getProductVariants).toHaveBeenCalledWith('prod-1');
+      expect(variantService.getInactiveVariantsByProduct).not.toHaveBeenCalled();
+      expect(element.querySelector('.buy-section')).not.toBeNull();
+      expect(element.querySelector('.management-section')).toBeNull();
+      expect(element.querySelector('.header-actions')).toBeNull();
+      expect(element.querySelector('app-variant-costs')).toBeNull();
+      expect(costService.getVariantCost).not.toHaveBeenCalled();
+    });
+
+    it('replaces the cart button with a notice and blocks the action', () => {
+      expect(element.querySelector('[data-testid="staff-cart-note"]')?.textContent).toContain('Vista de gestión');
+      expect(element.querySelector('.btn-add-cart')).toBeNull();
+
+      component.addToCart();
+
+      expect(cartService.addItem).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('costs in management', () => {
+    const open = (roles: string[], permissions: string[]) => configure(roles, permissions, '/management/products/prod-1');
+    const panel = () => element.querySelector('app-variant-costs')?.textContent?.replace(/\s+/g, ' ');
+
+    it.each(['ROLE_ADMIN', 'ROLE_EMPLOYEE'])('shows average and initial cost to %s', async role => {
+      await open([role], ['COST_READ']);
+
+      expect(panel()).toContain('Costo promedio actual$975,50');
+      expect(panel()).toContain('$900Informado');
+    });
+
+    it('explains what is missing while the session has no permission yet', async () => {
+      await open(['ROLE_EMPLOYEE'], []);
+
+      expect(panel()).toContain('V11');
+      expect(costService.getVariantCost).not.toHaveBeenCalled();
+    });
+
+    it('does not exist in the public product page', async () => {
+      await configure(['ROLE_ADMIN'], ['COST_READ']);
+
+      expect(panel()).toBeUndefined();
+      expect(costService.getVariantCost).not.toHaveBeenCalled();
     });
   });
 });

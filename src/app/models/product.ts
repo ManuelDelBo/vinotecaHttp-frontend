@@ -42,6 +42,8 @@ export interface NewVariantRequest {
     stock: number;
     wholesalePrice: number | null;
     wholesaleMinQty: number | null;
+    /** Solo lo envía quien administra costos. */
+    initialCost?: number;
 }
 
 export interface ProductDeleteResponse {

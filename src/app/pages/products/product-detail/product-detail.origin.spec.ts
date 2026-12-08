@@ -196,15 +196,15 @@ describe('ProductDetail: volver al listado de origen', () => {
     expect(router.url).toBe('/management/products');
   });
 
-  it('keeps the staff going back to the management when entering the public detail directly', async () => {
+  it('sends the staff back to the store catalog when entering the public detail directly', async () => {
     await configure(['ROLE_ADMIN']);
     await harness.navigateByUrl('/products/prod-1');
     harness.detectChanges();
 
-    expect(label()).toBe('← Volver a gestión de productos');
+    expect(label()).toBe('← Volver al catálogo');
 
     await clickBack();
 
-    expect(router.url).toBe('/management/products');
+    expect(router.url).toBe('/products');
   });
 });

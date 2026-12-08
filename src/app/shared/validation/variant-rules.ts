@@ -31,6 +31,7 @@ export const VARIANT_FIELD_LABELS: Record<string, string> = {
     stock: 'stock',
     wholesalePrice: 'precio mayorista',
     wholesaleMinQty: 'cantidad mínima mayorista',
+    initialCost: 'costo unitario',
     productId: 'producto'
 };
 
