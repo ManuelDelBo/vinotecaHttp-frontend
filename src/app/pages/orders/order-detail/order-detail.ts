@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { PromoNote } from '../../../shared/promo-note/promo-note';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   CANCELLATION_REASON_LABELS,
@@ -10,10 +10,12 @@ import {
   ORDER_STATUS_LABELS,
   DeliveryType,
   Order,
-  OrderStatus
+  OrderStatus,
+  formatDeliveryAddress
 } from '../../../models/order';
 import { OrderItem } from '../../../models/order-item';
 import {
+  AVAILABLE_PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   Payment,
@@ -23,11 +25,14 @@ import {
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
+import { TransferSettingsService } from '../../../services/transfer-settings.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { MoneyPipe } from '../../../shared/money/money';
+import { OrderSummaryPanel } from '../../../shared/order-summary/order-summary';
+import { PaymentReviewPanel } from '../../../shared/payment-review/payment-review';
 
 @Component({
-  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote],
+  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote, OrderSummaryPanel, PaymentReviewPanel],
   selector: 'app-order-detail',
   styleUrl: './order-detail.css',
   templateUrl: './order-detail.html',
@@ -36,8 +41,10 @@ export class OrderDetail implements OnInit {
 
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private orderService = inject(OrderService);
   private paymentService = inject(PaymentService);
+  private transferSettings = inject(TransferSettingsService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
   private modal = inject(ModalService);
@@ -62,13 +69,13 @@ export class OrderDetail implements OnInit {
   private orderId = '';
 
   paymentForm = this.fb.group({
-    paymentMethod: ['CREDIT_CARD' as PaymentMethod, Validators.required]
+    paymentMethod: ['TRANSFER' as PaymentMethod, Validators.required]
   });
 
-  paymentMethods = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map(value => ({
-    value,
-    label: PAYMENT_METHOD_LABELS[value]
-  }));
+  /** Falso mientras la vinoteca no haya cargado sus datos de cobro. */
+  transferAvailable = true;
+
+  paymentMethods = AVAILABLE_PAYMENT_METHODS.map(value => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
 
   ngOnInit(): void {
     this.orderId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -78,6 +85,40 @@ export class OrderDetail implements OnInit {
     this.userName = this.route.snapshot.queryParamMap.get('userName') ?? '';
 
     this.loadOrder();
+    this.checkTransferAvailability();
+
+    // Desde la campanita se puede pasar de un pedido a otro sin salir de la pantalla.
+    this.route.paramMap?.subscribe(params => {
+      const id = params.get('id') ?? '';
+      if (id && id !== this.orderId) {
+        this.orderId = id;
+        this.payment = null;
+        this.successMessage = '';
+        this.loadOrder();
+      }
+    });
+  }
+
+  get canReviewPayments(): boolean {
+    return this.isStaff && this.authService.hasPermission('PAYMENT_CONFIRM');
+  }
+
+  private checkTransferAvailability(): void {
+    if (!this.authService.hasPermission('PAYMENT_CREATE')) {
+      return;
+    }
+
+    // Si la consulta falla se deja la opción: el backend la rechaza igual si no corresponde.
+    this.transferSettings.isAvailable().subscribe({
+      next: available => {
+        this.transferAvailable = available;
+        if (!available) {
+          this.paymentMethods = this.paymentMethods.filter(method => method.value !== 'TRANSFER');
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => undefined
+    });
   }
 
   /** El pedido tiene desglose (posterior a la V6) y hubo descuentos: se muestran «Subtotal sin descuentos» y «Descuentos». */
@@ -101,13 +142,32 @@ export class OrderDetail implements OnInit {
 
   get canPay(): boolean {
     return this.order?.status === 'PENDING_PAYMENT'
-      && !this.payment
+      && this.payment?.status !== 'APPROVED'
       && this.authService.hasPermission('PAYMENT_CREATE');
   }
 
+  /** El cliente todavía tiene que pagar: se muestra la selección con el resumen a la derecha. */
+  get checkoutView(): boolean {
+    return !this.isStaff && this.canPay;
+  }
+
   get canCancel(): boolean {
+    // Con la transferencia avisada, el cliente tiene que comunicarse con la vinoteca y el personal cancela desde la
+    // revisión del pago, con motivo.
     return this.order?.status === 'PENDING_PAYMENT'
+      && !this.transferDeclared
       && this.authService.hasAnyPermission(['ORDER_CANCEL_OWN', 'ORDER_CANCEL_ANY']);
+  }
+
+  /** Hay una transferencia elegida y todavía sin confirmar. */
+  get hasPendingTransfer(): boolean {
+    return this.order?.status === 'PENDING_PAYMENT'
+      && this.payment?.paymentMethod === 'TRANSFER'
+      && this.payment.status === 'PENDING';
+  }
+
+  get transferDeclared(): boolean {
+    return this.hasPendingTransfer && !!this.payment?.transferDeclaredAt;
   }
 
   loadOrder(showLoading = true): void {
@@ -138,7 +198,8 @@ export class OrderDetail implements OnInit {
   }
 
   pay(): void {
-    if (!this.order || this.paying) {
+    // Mercado Pago todavía no está integrado: no se registra.
+    if (!this.order || this.paying || this.paymentForm.value.paymentMethod === 'MERCADO_PAGO') {
       return;
     }
 
@@ -160,9 +221,14 @@ export class OrderDetail implements OnInit {
       next: payment => {
         this.paying = false;
         this.payment = payment;
-        this.successMessage = payment.status === 'APPROVED'
-          ? 'El pago fue aprobado. Tu pedido quedó confirmado.'
-          : 'El pago fue rechazado y el pedido quedó cancelado.';
+
+        // Con transferencia, las instrucciones tienen su propia pantalla.
+        if (!this.isStaff && payment.paymentMethod === 'TRANSFER') {
+          this.router.navigate(['/orders', payment.orderId, 'transfer']);
+          return;
+        }
+
+        this.successMessage = 'Registramos tu forma de pago. El pedido sigue pendiente hasta que se confirme el pago.';
         this.loadOrder(false);
         this.cdr.markForCheck();
       },
@@ -182,7 +248,9 @@ export class OrderDetail implements OnInit {
     const confirmed = await this.modal.confirm({
       title: 'Cancelar pedido',
       message: '¿Querés cancelar este pedido?',
-      detail: 'Esta acción no se puede deshacer.',
+      detail: this.hasPendingTransfer
+        ? 'Si ya hiciste la transferencia, no canceles el pedido: escribinos. Esta acción no se puede deshacer.'
+        : 'Esta acción no se puede deshacer.',
       confirmLabel: 'Cancelar pedido',
       cancelLabel: 'Volver',
       variant: 'danger'
@@ -241,20 +309,7 @@ export class OrderDetail implements OnInit {
 
   /** Dirección de entrega guardada en el pedido, en una línea. */
   get deliveryAddressLine(): string {
-    const delivery = this.order?.delivery;
-
-    if (!delivery) {
-      return '';
-    }
-
-    const parts = [`${delivery.street} ${delivery.streetNumber}`.trim()];
-
-    if (delivery.floor) parts.push(`Piso ${delivery.floor}`);
-    if (delivery.apartmentNumber) parts.push(`Depto ${delivery.apartmentNumber}`);
-
-    parts.push(`${delivery.city} · CP ${delivery.zipCode}`);
-
-    return parts.join(', ');
+    return formatDeliveryAddress(this.order?.delivery);
   }
 
   orderNumber(id: string): string {

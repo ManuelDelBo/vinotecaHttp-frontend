@@ -5,11 +5,27 @@ export interface Payment {
     amount: number;
     status: PaymentStatus;
     createdAt: string;
+    /** El cliente avisó que transfirió; el pago sigue pendiente de aprobación. */
+    transferDeclaredAt?: string | null;
+    /** Motivo con el que el personal rechazó la transferencia. */
+    rejectionReason?: string | null;
 }
 
 export interface PaymentRequest {
     orderId: string;
     paymentMethod: PaymentMethod;
+}
+
+export interface TransferInstructions {
+    orderNumber: string;
+    amount: number;
+    holder: string;
+    bank: string;
+    cbu: string;
+    alias: string;
+    expiresAt: string;
+    whatsappUrl: string;
+    declaredAt?: string | null;
 }
 
 export type PaymentMethod =
@@ -37,3 +53,6 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
     APPROVED: 'Aprobado',
     REJECTED: 'Rechazado',
 };
+
+/** Los que se pueden elegir en una compra nueva. El resto queda solo para mostrar el historial. */
+export const AVAILABLE_PAYMENT_METHODS: PaymentMethod[] = ['TRANSFER', 'MERCADO_PAGO'];

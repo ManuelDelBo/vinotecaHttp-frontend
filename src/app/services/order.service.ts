@@ -149,7 +149,8 @@ export class OrderService {
         );
     }
 
-    cancelOrder(id: string): Observable<void> {
-        return this.http.post<void>(`${this.url}/${id}/cancel`, null);
+    /** `reason` solo lo usa el personal: queda en el historial de revisión del pago. */
+    cancelOrder(id: string, reason?: string): Observable<void> {
+        return this.http.post<void>(`${this.url}/${id}/cancel`, reason ? { reason } : null);
     }
 }

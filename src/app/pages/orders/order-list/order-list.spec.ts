@@ -19,7 +19,7 @@ const order: OrderSummary = {
 
 // Modifica el pedido de ejemplo para que tenga vencimiento (ORD-03).
 const orderServiceExpiry = () => {
-  order.expiresAt = '2026-01-10T13:00:00Z';
+  order.expiresAt = '2099-01-10T13:00:00Z';
 };
 
 describe('OrderList (customer filter)', () => {

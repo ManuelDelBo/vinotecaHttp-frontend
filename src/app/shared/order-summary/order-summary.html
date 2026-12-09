@@ -1,0 +1,40 @@
+<h2>Resumen de la compra</h2>
+
+<ul class="items">
+    @for (item of order.items; track item.id) {
+        <li>
+            <div class="info">
+                <strong>{{ item.productName || 'Producto' }}</strong>
+                <span>{{ item.quantity }} × {{ (item.originalUnitPrice ?? item.unitPrice) | money }}@if (item.variantAttribute) { · {{ item.variantAttribute }} }</span>
+                <app-promo-note [source]="item.priceSource" [name]="item.promotionName" [detail]="item.promotionDetail"
+                    [discountAmount]="item.discountAmount" />
+            </div>
+            <span class="amount">{{ item.subtotal | money }}</span>
+        </li>
+    }
+</ul>
+
+<dl class="totals">
+    @if (hasDiscounts) {
+        <div data-testid="summary-subtotal">
+            <dt>Subtotal sin descuentos</dt>
+            <dd>{{ order.itemsOriginalTotal | money }}</dd>
+        </div>
+        <div class="discount" data-testid="summary-discounts">
+            <dt>Descuentos</dt>
+            <dd>−{{ order.promotionsDiscountTotal | money }}</dd>
+        </div>
+    }
+    <div class="total">
+        <dt>Total</dt>
+        <dd>{{ order.total | money }}</dd>
+    </div>
+</dl>
+
+<div class="delivery">
+    <h3>{{ order.deliveryType === 'DELIVERY' ? 'Envío' : 'Retiro' }}</h3>
+    <p>{{ deliveryLabel }}</p>
+    @if (address) {
+        <p class="muted">{{ address }}</p>
+    }
+</div>

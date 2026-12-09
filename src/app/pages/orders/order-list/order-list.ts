@@ -3,6 +3,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../models/order';
+import { paymentDeadlineText } from '../../../models/order';
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { MoneyPipe } from '../../../shared/money/money';
@@ -16,6 +17,8 @@ import { DEFAULT_PAGE_SIZE } from '../../../models/page';
   templateUrl: './order-list.html',
 })
 export class OrderList implements OnInit {
+
+  readonly deadlineText = paymentDeadlineText;
 
   private orderService = inject(OrderService);
   private authService = inject(AuthService);

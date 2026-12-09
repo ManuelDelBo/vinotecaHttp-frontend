@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { Order } from '../../../models/order';
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
+import { TransferSettingsService } from '../../../services/transfer-settings.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { OrderDetail } from './order-detail';
@@ -47,7 +48,7 @@ describe('OrderDetail', () => {
   let fixture: ComponentFixture<OrderDetail>;
   let variantService: { getVariantById: ReturnType<typeof vi.fn> };
 
-  const configure = async (order: Order, roles: string[] = []) => {
+  const configure = async (order: Order, roles: string[] = [], transferAvailable = true) => {
     variantService = { getVariantById: vi.fn() };
 
     await TestBed.configureTestingModule({
@@ -65,6 +66,7 @@ describe('OrderDetail', () => {
         },
         { provide: OrderService, useValue: { getOrderById: () => of(order), getAdminOrderById: () => of(order), cancelOrder: vi.fn() } },
         { provide: PaymentService, useValue: { getByOrder: vi.fn(), pay: vi.fn() } },
+        { provide: TransferSettingsService, useValue: { isAvailable: () => of(transferAvailable) } },
         { provide: ProductVariantService, useValue: variantService },
         { provide: ModalService, useValue: { confirm: vi.fn() } },
         {
@@ -125,6 +127,7 @@ describe('OrderDetail', () => {
 
   const promoOrder: Order = {
     ...baseOrder,
+    status: 'PAID',
     total: 20000,
     itemsOriginalTotal: 30000,
     promotionsDiscountTotal: 10000,
@@ -179,7 +182,7 @@ describe('OrderDetail', () => {
   });
 
   it('a historical order (without breakdown) is shown exactly as before', async () => {
-    await configure(baseOrder);
+    await configure({ ...baseOrder, status: 'PAID' });
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('.items-head')?.textContent).toContain('Precio unitario');
@@ -194,6 +197,7 @@ describe('OrderDetail', () => {
   it('an order with breakdown but without discounts shows no discount rows', async () => {
     await configure({
       ...baseOrder,
+      status: 'PAID',
       itemsOriginalTotal: 3000,
       promotionsDiscountTotal: 0,
       items: [{ ...baseOrder.items[0], originalUnitPrice: 1500, originalTotal: 3000, discountAmount: 0, priceSource: 'RETAIL' }]
@@ -205,6 +209,68 @@ describe('OrderDetail', () => {
     expect(element.querySelector('.items-row .item-price')?.textContent).toContain('$1.500');
   });
 
+
+  const methods = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.method input')]
+    .map(input => input.dataset['method']);
+
+  const payment = (paymentMethod: string) =>
+    ({ id: 'p-1', orderId: baseOrder.id, paymentMethod, amount: 3000, status: 'PENDING', createdAt: baseOrder.createdAt });
+
+  const payService = () => TestBed.inject(PaymentService) as unknown as { pay: ReturnType<typeof vi.fn> };
+
+  it('shows the method options with the purchase summary on the side while the customer has to pay', async () => {
+    await configure(baseOrder);
+    const root = fixture.nativeElement as HTMLElement;
+
+    // Transferencia primero; Mercado Pago a la vista pero deshabilitado.
+    expect(methods()).toEqual(['TRANSFER', 'MERCADO_PAGO']);
+    expect(root.querySelector<HTMLInputElement>('[data-method="MERCADO_PAGO"]')!.disabled).toBe(true);
+    expect(root.querySelector('.method-logo')!.getAttribute('src')).toBe('mercado-pago.svg');
+    expect(root.querySelector('.method-logo')!.getAttribute('alt')).toBe('Mercado Pago');
+    expect(Array.from(root.querySelectorAll('.method.disabled li'), li => li.textContent!.trim())).toEqual([
+      'Tarjeta de crédito', 'Tarjeta de débito', 'Dinero disponible en tu cuenta de Mercado Pago'
+    ]);
+    expect(root.querySelector('.detail-layout.with-aside app-order-summary')?.textContent).toContain('Malbec Reserva');
+    expect(root.querySelector('.items-card')).toBeNull();
+    expect(root.querySelector('.whatsapp')).toBeNull();
+  });
+
+  it('takes the customer to the instructions screen after choosing transfer', async () => {
+    await configure(baseOrder);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    payService().pay.mockReturnValue(of(payment('TRANSFER')));
+
+    fixture.componentInstance.pay();
+
+    expect(payService().pay).toHaveBeenCalledWith({ orderId: baseOrder.id, paymentMethod: 'TRANSFER' });
+    expect(navigate).toHaveBeenCalledWith(['/orders', baseOrder.id, 'transfer']);
+  });
+
+  it('does not register Mercado Pago, which is not integrated yet', async () => {
+    await configure(baseOrder);
+
+    fixture.componentInstance.paymentForm.patchValue({ paymentMethod: 'MERCADO_PAGO' });
+    fixture.componentInstance.pay();
+
+    expect(payService().pay).not.toHaveBeenCalled();
+  });
+
+  it('does not let a customer change method after declaring the transfer', async () => {
+    await configure(baseOrder);
+    fixture.componentInstance.payment = { ...payment('TRANSFER'), transferDeclaredAt: '2026-01-10T12:30:00' } as never;
+    refresh(fixture);
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.payment-form')).toBeNull();
+    expect(text()).toContain('comunicate con la vinoteca');
+  });
+
+  it('cannot continue while the store has no account data', async () => {
+    await configure(baseOrder, [], false);
+
+    expect(methods()).toEqual(['MERCADO_PAGO']);
+    expect(text()).toContain('transferencia no está disponible');
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-continue')!.disabled).toBe(true);
+  });
 
   describe('accessible notices', () => {
     const root = () => fixture.nativeElement as HTMLElement;

@@ -62,7 +62,7 @@
                         {{ statusLabel(order.status) }}
                     </span>
                     <small class="order-expiry" *ngIf="order.status === 'PENDING_PAYMENT' && order.expiresAt">
-                        Pagala hasta el {{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+                        {{ deadlineText(order.expiresAt, 'Pagala hasta el', (order.expiresAt | date:'dd/MM/yyyy HH:mm') ?? '') }}
                     </small>
                 </div>
 

@@ -77,6 +77,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/orders/order-detail/order-detail').then(module => module.OrderDetail),
         canActivate: [customerGuard]
     },
+    {
+        path: 'orders/:id/transfer',
+        loadComponent: () => import('./pages/orders/transfer-payment/transfer-payment').then(module => module.TransferPayment),
+        canActivate: [customerGuard]
+    },
 
     // Internal management. Todo el área se carga bajo demanda (ver management.routes.ts): `canMatch` decide el acceso ANTES
     // de descargarla (quien no es de gestión no baja ninguna pantalla administrativa) y `canActivate` conserva la regla de siempre.
