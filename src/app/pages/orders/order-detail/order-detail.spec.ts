@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
+import { MERCADO_PAGO_CONFIG } from '../../../config/mercadopago';
 import { Order } from '../../../models/order';
 import { AuthService } from '../../../services/auth.service';
+import { MercadoPagoCheckoutService } from '../../../services/mercadopago-checkout';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
 import { TransferSettingsService } from '../../../services/transfer-settings.service';
@@ -48,7 +50,7 @@ describe('OrderDetail', () => {
   let fixture: ComponentFixture<OrderDetail>;
   let variantService: { getVariantById: ReturnType<typeof vi.fn> };
 
-  const configure = async (order: Order, roles: string[] = [], transferAvailable = true) => {
+  const configure = async (order: Order, roles: string[] = [], transferAvailable = true, mercadoPago = false) => {
     variantService = { getVariantById: vi.fn() };
 
     await TestBed.configureTestingModule({
@@ -69,6 +71,8 @@ describe('OrderDetail', () => {
         { provide: TransferSettingsService, useValue: { isAvailable: () => of(transferAvailable) } },
         { provide: ProductVariantService, useValue: variantService },
         { provide: ModalService, useValue: { confirm: vi.fn() } },
+        { provide: MERCADO_PAGO_CONFIG, useValue: { enabled: mercadoPago, mode: 'sandbox' } },
+        { provide: MercadoPagoCheckoutService, useValue: { start: vi.fn() } },
         {
           provide: AuthService,
           useValue: {
@@ -246,13 +250,83 @@ describe('OrderDetail', () => {
     expect(navigate).toHaveBeenCalledWith(['/orders', baseOrder.id, 'transfer']);
   });
 
-  it('does not register Mercado Pago, which is not integrated yet', async () => {
+  const mpStart = () => (TestBed.inject(MercadoPagoCheckoutService) as unknown as { start: ReturnType<typeof vi.fn> }).start;
+
+  it('keeps Mercado Pago disabled by default: «Próximamente», nothing is requested', async () => {
     await configure(baseOrder);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector<HTMLInputElement>('[data-method="MERCADO_PAGO"]')!.disabled).toBe(true);
+    expect(text()).toContain('Próximamente');
 
     fixture.componentInstance.paymentForm.patchValue({ paymentMethod: 'MERCADO_PAGO' });
     fixture.componentInstance.pay();
 
+    expect(mpStart()).not.toHaveBeenCalled();
     expect(payService().pay).not.toHaveBeenCalled();
+    refresh(fixture);
+    expect(root.querySelector<HTMLButtonElement>('.btn-continue')!.disabled).toBe(true);
+  });
+
+  describe('with Mercado Pago enabled', () => {
+    it('offers it as a working option, without «Próximamente»', async () => {
+      await configure(baseOrder, [], true, true);
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(methods()).toEqual(['TRANSFER', 'MERCADO_PAGO']);
+      expect(root.querySelector<HTMLInputElement>('[data-method="MERCADO_PAGO"]')!.disabled).toBe(false);
+      expect(text()).not.toContain('Próximamente');
+    });
+
+    it('asks the backend for the checkout (and never registers a payment from Angular)', async () => {
+      await configure(baseOrder, [], true, true);
+      mpStart().mockReturnValue(of(undefined));
+
+      fixture.componentInstance.paymentForm.patchValue({ paymentMethod: 'MERCADO_PAGO' });
+      fixture.componentInstance.pay();
+
+      expect(mpStart()).toHaveBeenCalledWith(baseOrder.id);
+      expect(payService().pay).not.toHaveBeenCalled();
+    });
+
+    it('shows the error and unlocks the button when the checkout cannot start', async () => {
+      await configure(baseOrder, [], true, true);
+      mpStart().mockReturnValue(throwError(() => ({ status: 503, error: { message: 'x' } })));
+
+      fixture.componentInstance.paymentForm.patchValue({ paymentMethod: 'MERCADO_PAGO' });
+      fixture.componentInstance.pay();
+      refresh(fixture);
+
+      expect(fixture.componentInstance.paying).toBe(false);
+      expect(text()).toContain('Mercado Pago no está disponible en este momento.');
+    });
+
+    it('does not touch the transfer flow', async () => {
+      await configure(baseOrder, [], true, true);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      payService().pay.mockReturnValue(of(payment('TRANSFER')));
+
+      fixture.componentInstance.pay();
+
+      expect(payService().pay).toHaveBeenCalledWith({ orderId: baseOrder.id, paymentMethod: 'TRANSFER' });
+      expect(navigate).toHaveBeenCalledWith(['/orders', baseOrder.id, 'transfer']);
+      expect(mpStart()).not.toHaveBeenCalled();
+    });
+
+    it('selects Mercado Pago when the store cannot take transfers', async () => {
+      await configure(baseOrder, [], false, true);
+
+      expect(fixture.componentInstance.paymentForm.value.paymentMethod).toBe('MERCADO_PAGO');
+      expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-continue')!.disabled).toBe(false);
+    });
+
+    it('offers no method change once the transfer was declared', async () => {
+      await configure(baseOrder, [], true, true);
+      fixture.componentInstance.payment = { ...payment('TRANSFER'), transferDeclaredAt: '2026-01-10T12:30:00' } as never;
+      refresh(fixture);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.payment-form')).toBeNull();
+    });
   });
 
   it('does not let a customer change method after declaring the transfer', async () => {

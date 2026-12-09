@@ -22,7 +22,9 @@ import {
   PaymentMethod,
   PaymentStatus
 } from '../../../models/payment';
+import { MERCADO_PAGO_CONFIG } from '../../../config/mercadopago';
 import { AuthService } from '../../../services/auth.service';
+import { MercadoPagoCheckoutService } from '../../../services/mercadopago-checkout';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
 import { TransferSettingsService } from '../../../services/transfer-settings.service';
@@ -48,6 +50,10 @@ export class OrderDetail implements OnInit {
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
   private modal = inject(ModalService);
+  private mercadoPago = inject(MercadoPagoCheckoutService);
+
+  /** Mercado Pago se ofrece solo si la configuración lo habilita (apagado por defecto). */
+  readonly mercadoPagoEnabled = inject(MERCADO_PAGO_CONFIG).enabled;
 
   order: Order | null = null;
   payment: Payment | null = null;
@@ -114,6 +120,10 @@ export class OrderDetail implements OnInit {
         this.transferAvailable = available;
         if (!available) {
           this.paymentMethods = this.paymentMethods.filter(method => method.value !== 'TRANSFER');
+          // Sin transferencia, con Mercado Pago habilitado es la única opción: queda elegida.
+          if (this.mercadoPagoEnabled) {
+            this.paymentForm.patchValue({ paymentMethod: 'MERCADO_PAGO' });
+          }
         }
         this.cdr.markForCheck();
       },
@@ -198,8 +208,12 @@ export class OrderDetail implements OnInit {
   }
 
   pay(): void {
-    // Mercado Pago todavía no está integrado: no se registra.
-    if (!this.order || this.paying || this.paymentForm.value.paymentMethod === 'MERCADO_PAGO') {
+    if (!this.order || this.paying) {
+      return;
+    }
+
+    if (this.paymentForm.value.paymentMethod === 'MERCADO_PAGO') {
+      this.payWithMercadoPago();
       return;
     }
 
@@ -235,6 +249,34 @@ export class OrderDetail implements OnInit {
       error: error => {
         this.paying = false;
         this.paymentError = this.resolveError(error, 'No se pudo procesar el pago.');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  /** Hay un medio elegido que se puede usar ahora. */
+  get selectedMethodAvailable(): boolean {
+    return this.paymentForm.value.paymentMethod === 'MERCADO_PAGO' ? this.mercadoPagoEnabled : this.transferAvailable;
+  }
+
+  /** Pide el enlace al backend y redirige a Mercado Pago; no registra ni aprueba nada desde acá. */
+  private payWithMercadoPago(): void {
+    if (!this.mercadoPagoEnabled || !this.order || this.isStaff) {
+      return;
+    }
+
+    this.paying = true;
+    this.paymentError = '';
+    this.successMessage = '';
+    this.cdr.markForCheck();
+
+    this.mercadoPago.start(this.order.id).subscribe({
+      // Con la redirección en curso se deja el botón bloqueado.
+      error: error => {
+        this.paying = false;
+        this.paymentError = error?.status === 503
+          ? 'Mercado Pago no está disponible en este momento.'
+          : this.resolveError(error, 'No se pudo iniciar el pago con Mercado Pago.');
         this.cdr.markForCheck();
       }
     });

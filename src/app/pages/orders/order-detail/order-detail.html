@@ -183,6 +183,9 @@
                 </p>
 
                 <p class="payment-note" *ngIf="!transferAvailable">El pago por transferencia no está disponible en este momento.</p>
+                <p class="payment-note" *ngIf="mercadoPagoEnabled && payment?.paymentMethod === 'MERCADO_PAGO' && payment?.status === 'PENDING'">
+                    Si ya pagaste en Mercado Pago, la confirmación puede demorar unos minutos.
+                </p>
 
                 <fieldset class="method-options">
                     <legend>Método de pago</legend>
@@ -196,7 +199,21 @@
                         </span>
                     </label>
 
-                    <div class="method disabled" aria-disabled="true">
+                    <label class="method" *ngIf="mercadoPagoEnabled"
+                        [class.selected]="paymentForm.value.paymentMethod === 'MERCADO_PAGO'">
+                        <input type="radio" formControlName="paymentMethod" value="MERCADO_PAGO" data-method="MERCADO_PAGO" aria-labelledby="mp-name" />
+                        <span>
+                            <img id="mp-name" class="method-logo" src="mercado-pago.svg" alt="Mercado Pago" />
+                            <small>Te llevamos a Mercado Pago para pagar con:</small>
+                            <ul class="method-list">
+                                <li>Tarjeta de crédito</li>
+                                <li>Tarjeta de débito</li>
+                                <li>Dinero disponible en tu cuenta de Mercado Pago</li>
+                            </ul>
+                        </span>
+                    </label>
+
+                    <div class="method disabled" aria-disabled="true" *ngIf="!mercadoPagoEnabled">
                         <input type="radio" disabled data-method="MERCADO_PAGO" aria-labelledby="mp-name" />
                         <span>
                             <!-- Logo oficial. Va sobre fondo blanco porque sus colores no se leen en modo oscuro. -->
@@ -212,7 +229,7 @@
                     </div>
                 </fieldset>
 
-                <button type="submit" class="btn-primary btn-continue" [disabled]="paying || !transferAvailable">
+                <button type="submit" class="btn-primary btn-continue" [disabled]="paying || !selectedMethodAvailable">
                     {{ paying ? 'Procesando...' : 'Continuar' }}
                 </button>
 

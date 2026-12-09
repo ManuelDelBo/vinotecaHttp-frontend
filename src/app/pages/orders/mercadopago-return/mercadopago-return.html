@@ -1,0 +1,66 @@
+<div class="page">
+    <header class="page-header">
+        <span class="eyebrow">PAGO CON MERCADO PAGO</span>
+        <h1>Estado de tu pago</h1>
+    </header>
+
+    <section class="card result" [attr.data-state]="state">
+        @switch (state) {
+            @case ('loading') {
+                <p class="state" role="status">Consultando el estado de tu pago...</p>
+            }
+            @case ('approved') {
+                <h2 class="ok">¡Pago confirmado!</h2>
+                <p class="muted" role="status">Recibimos tu pago y tu pedido quedó pagado.</p>
+                <div class="actions">
+                    <a class="btn-primary" [routerLink]="['/orders', orderId]">Ver mi pedido</a>
+                </div>
+            }
+            @case ('pending') {
+                <h2>Estamos esperando la confirmación</h2>
+                <p class="muted" role="status">
+                    Mercado Pago todavía no nos confirmó el pago. Puede demorar unos minutos. Si ya pagaste, no hace falta que
+                    pagues de nuevo: tu pedido se actualiza solo cuando llegue la confirmación.
+                </p>
+                <div class="actions">
+                    <button type="button" class="btn-primary" [disabled]="checking" (click)="refresh()">
+                        {{ checking ? 'Consultando...' : 'Actualizar estado' }}
+                    </button>
+                    <a class="btn-secondary" [routerLink]="['/orders', orderId]">Ver mi pedido</a>
+                </div>
+            }
+            @case ('failed') {
+                <h2 class="bad">El pago no se concretó</h2>
+                <p class="muted" role="status">Mercado Pago no aprobó el pago.</p>
+                <div class="actions">
+                    @if (canRetry) {
+                        <a class="btn-primary" [routerLink]="['/orders', orderId]">Intentar de nuevo</a>
+                    }
+                    <a class="btn-secondary" [routerLink]="['/orders']">Mis pedidos</a>
+                </div>
+            }
+            @case ('cancelled') {
+                <h2 class="bad">El pedido está cancelado</h2>
+                <p class="muted" role="status">El pedido venció o fue cancelado y ya no admite pagos.</p>
+                <div class="actions">
+                    <a class="btn-secondary" [routerLink]="['/orders']">Mis pedidos</a>
+                </div>
+            }
+            @case ('unknown') {
+                <h2>No encontramos el pedido</h2>
+                <p class="muted" role="status">No pudimos saber qué pedido estabas pagando. Revisá su estado en tus pedidos.</p>
+                <div class="actions">
+                    <a class="btn-primary" [routerLink]="['/orders']">Mis pedidos</a>
+                </div>
+            }
+            @case ('error') {
+                <h2 class="bad">No pudimos consultar el estado</h2>
+                <p class="muted" role="alert">Hubo un problema al consultar tu pedido. Probá de nuevo en unos segundos.</p>
+                <div class="actions">
+                    <button type="button" class="btn-primary" [disabled]="checking" (click)="refresh()">Reintentar</button>
+                    <a class="btn-secondary" [routerLink]="['/orders']">Mis pedidos</a>
+                </div>
+            }
+        }
+    </section>
+</div>

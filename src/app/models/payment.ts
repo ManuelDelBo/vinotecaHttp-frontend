@@ -28,6 +28,12 @@ export interface TransferInstructions {
     declaredAt?: string | null;
 }
 
+/** Respuesta de «Iniciar Checkout Pro»: solo adónde mandar al cliente. No confirma ningún pago. */
+export interface MercadoPagoCheckout {
+    checkoutUrl: string;
+    expiresAt: string;
+}
+
 export type PaymentMethod =
     | 'CREDIT_CARD'
     | 'DEBIT_CARD'

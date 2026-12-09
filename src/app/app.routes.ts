@@ -90,6 +90,13 @@ export const routes: Routes = [
         canActivate: [customerGuard]
     },
 
+    // Vuelta desde Mercado Pago (una sola URL para exito, pendiente y fallo). No confirma nada: consulta al backend.
+    {
+        path: 'pagos/mercadopago/retorno',
+        loadComponent: () => import('./pages/orders/mercadopago-return/mercadopago-return').then(module => module.MercadoPagoReturn),
+        canActivate: [customerGuard]
+    },
+
     // Internal management. Todo el área se carga bajo demanda (ver management.routes.ts): `canMatch` decide el acceso ANTES
     // de descargarla (quien no es de gestión no baja ninguna pantalla administrativa) y `canActivate` conserva la regla de siempre.
     {

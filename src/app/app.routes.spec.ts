@@ -137,6 +137,15 @@ describe('management area (lazy loaded)', () => {
   });
 });
 
+describe('Mercado Pago return route', () => {
+  it('is a single customer-only route', () => {
+    const matches = routes.filter(route => route.path?.startsWith('pagos/mercadopago'));
+
+    expect(matches.map(route => route.path)).toEqual(['pagos/mercadopago/retorno']);
+    expect(matches[0].canActivate?.length).toBeGreaterThan(0);
+  });
+});
+
 describe('campaign and promotion routes', () => {
   const child = (path: string) => MANAGEMENT_ROUTES.find(candidate => candidate.path === path);
 
