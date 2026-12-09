@@ -1,17 +1,16 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
 
 import { PaymentBellData, PurchaseNotice } from '../../models/payment-management';
 import { PaymentManagementService } from '../../services/payment-management.service';
 import { MoneyPipe } from '../money/money';
+import { BELL_POLL_MS, PollingBell } from './polling-bell';
 
-export const BELL_POLL_MS = 30_000;
+export { BELL_POLL_MS };
 
 /**
- * Campanita del personal. El header solo la crea con sesión y permiso: al cerrar sesión se destruye y deja de consultar.
- * Consulta cada 30 segundos, solo con la pestaña visible, y nunca dos veces a la vez.
+ * Campanita del personal. El header solo la crea con sesión y permiso.
  */
 @Component({
     selector: 'app-payment-bell',
@@ -19,15 +18,10 @@ export const BELL_POLL_MS = 30_000;
     templateUrl: './payment-bell.html',
     styleUrl: './payment-bell.css'
 })
-export class PaymentBell implements OnInit, OnDestroy {
+export class PaymentBell extends PollingBell<PaymentBellData> {
 
     private payments = inject(PaymentManagementService);
     private router = inject(Router);
-    private host = inject<ElementRef<HTMLElement>>(ElementRef);
-
-    readonly data = signal<PaymentBellData | null>(null);
-    readonly failed = signal(false);
-    readonly open = signal(false);
 
     readonly pendingCount = computed(() => this.data()?.pendingCount ?? 0);
     readonly total = computed(() => this.pendingCount() + (this.data()?.unreadCount ?? 0));
@@ -35,51 +29,12 @@ export class PaymentBell implements OnInit, OnDestroy {
     readonly buttonLabel = computed(() => `Notificaciones: ${this.pendingCount()} transferencias por revisar, `
         + `${this.data()?.unreadCount ?? 0} compras sin leer`);
 
-    private timer: ReturnType<typeof setInterval> | null = null;
-    private request: Subscription | null = null;
-    private changes: Subscription | null = null;
-
-    ngOnInit(): void {
-        this.refresh();
-        this.timer = setInterval(() => this.refresh(), BELL_POLL_MS);
-        this.changes = this.payments.changed.subscribe(() => this.refresh(true));
+    protected fetch() {
+        return this.payments.bell();
     }
 
-    ngOnDestroy(): void {
-        if (this.timer !== null) clearInterval(this.timer);
-        this.request?.unsubscribe();
-        this.changes?.unsubscribe();
-    }
-
-    @HostListener('document:visibilitychange')
-    onVisibilityChange(): void {
-        this.refresh();
-    }
-
-    /** {@code force}: descarta la consulta en curso, que puede traer datos anteriores al cambio. */
-    refresh(force = false): void {
-        if (document.visibilityState === 'hidden') return;
-        if (this.request && !this.request.closed) {
-            if (!force) return;
-            this.request.unsubscribe();
-        }
-
-        this.request = this.payments.bell().subscribe({
-            next: data => {
-                this.data.set(data);
-                this.failed.set(false);
-            },
-            error: () => this.failed.set(true)
-        });
-    }
-
-    toggle(): void {
-        this.open.update(open => !open);
-        if (this.open()) this.refresh();
-    }
-
-    close(): void {
-        this.open.set(false);
+    protected changed() {
+        return this.payments.changed;
     }
 
     openOrder(orderId: string): void {
@@ -98,15 +53,5 @@ export class PaymentBell implements OnInit, OnDestroy {
 
     markAllRead(): void {
         this.payments.markAllRead().subscribe({ error: () => this.failed.set(true) });
-    }
-
-    @HostListener('document:click', ['$event'])
-    onDocumentClick(event: Event): void {
-        if (this.open() && !this.host.nativeElement.contains(event.target as Node)) this.close();
-    }
-
-    @HostListener('document:keydown.escape')
-    onEscape(): void {
-        this.close();
     }
 }

@@ -17,10 +17,11 @@ import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { CatalogOriginService } from '../navigation/catalog-origin';
 import { GlobalSearch } from './global-search';
 import { PaymentBell } from './payment-bell';
+import { CustomerBell } from './customer-bell';
 
 
 @Component({
-  imports: [CommonModule, RouterLink, RouterLinkActive, ConfirmDialog, GlobalSearch, PaymentBell],
+  imports: [CommonModule, RouterLink, RouterLinkActive, ConfirmDialog, GlobalSearch, PaymentBell, CustomerBell],
   selector: 'app-header',
   styleUrl: './header.css',
   templateUrl: './header.html',

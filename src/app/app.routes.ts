@@ -66,6 +66,13 @@ export const routes: Routes = [
         canActivate: [customerGuard]
     },
 
+    // Historial de avisos del cliente
+    {
+        path: 'notifications',
+        loadComponent: () => import('./pages/notifications/notifications').then(module => module.Notifications),
+        canActivate: [customerGuard]
+    },
+
     // Customer orders
     {
         path: 'orders',

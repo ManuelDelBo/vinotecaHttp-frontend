@@ -10,6 +10,7 @@ import { PublicCampaign } from '../../models/offers';
 import { CartService } from '../../services/cart.service';
 import { ThemeService } from '../../services/theme.service';
 import { PaymentManagementService } from '../../services/payment-management.service';
+import { CustomerNotificationService } from '../../services/customer-notification.service';
 import { Header } from './header';
 
 describe('Header', () => {
@@ -46,6 +47,7 @@ describe('Header', () => {
         { provide: CartService, useValue: { unitCount: cartUnits.asReadonly() } },
         { provide: OffersService, useValue: offers },
         { provide: PaymentManagementService, useValue: { bell: () => of(null), changed: of() } },
+        { provide: CustomerNotificationService, useValue: { mine: () => of(null), changed: of() } },
         // La lupa se prueba en su propio spec: acá solo importa que esté.
         { provide: CatalogSearchService, useValue: { searchAll: () => of(null) } },
         {
@@ -114,6 +116,21 @@ describe('Header', () => {
       TestBed.resetTestingModule();
       await configure(roles, loggedIn, 0, permissions);
       expect(!!(fixture.nativeElement as HTMLElement).querySelector('app-payment-bell')).toBe(visible);
+    }
+  });
+
+  it('shows the customer bell only to a signed-in customer, never next to the staff one', async () => {
+    const cases: [string[], boolean, boolean][] = [
+      [[], false, false],
+      [['ROLE_CUSTOMER'], true, true],
+      [['ROLE_EMPLOYEE'], true, false],
+      [['ROLE_ADMIN'], true, false]
+    ];
+
+    for (const [roles, loggedIn, visible] of cases) {
+      TestBed.resetTestingModule();
+      await configure(roles, loggedIn);
+      expect(!!(fixture.nativeElement as HTMLElement).querySelector('app-customer-bell')).toBe(visible);
     }
   });
 
