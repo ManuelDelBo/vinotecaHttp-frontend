@@ -1,0 +1,23 @@
+:host { display: block; }
+.review { margin-bottom: 20px; padding: 22px; border: 1px solid var(--wine-border); border-radius: var(--wine-radius); background: var(--wine-surface); color: var(--wine-text); }
+.review.attention { border: 2px solid #e8a317; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; }
+h3 { margin: 18px 0 8px; font-size: 14px; }
+.state { padding: 5px 12px; border-radius: 999px; background: var(--wine-surface-alt); font-size: 12px; font-weight: 700; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0; }
+dt { color: var(--wine-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+dd { margin: 3px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+dd small { display: block; color: var(--wine-muted); }
+.hint { color: var(--wine-muted); font-size: 13px; }
+label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--wine-border); border-radius: 9px; background: var(--wine-bg); color: var(--wine-text); font: inherit; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+button { padding: 11px 18px; border-radius: 9px; border: 1px solid var(--wine-border); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+.secondary { background: var(--wine-surface); color: var(--wine-text); }
+.primary { background: var(--wine-primary-fill); border-color: var(--wine-primary-fill); color: #fff; }
+.danger { background: #a63a47; border-color: #a63a47; color: #fff; }
+ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; list-style: disc; }
+li span { display: block; color: var(--wine-muted); }
+.error { margin: 0 0 12px; padding: 12px; border: 1px solid #e5b4b4; border-radius: 10px; background: #fbecee; color: #922d3c; }

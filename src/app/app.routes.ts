@@ -66,6 +66,13 @@ export const routes: Routes = [
         canActivate: [customerGuard]
     },
 
+    // Historial de avisos del cliente
+    {
+        path: 'notifications',
+        loadComponent: () => import('./pages/notifications/notifications').then(module => module.Notifications),
+        canActivate: [customerGuard]
+    },
+
     // Customer orders
     {
         path: 'orders',
@@ -75,6 +82,18 @@ export const routes: Routes = [
     {
         path: 'orders/:id',
         loadComponent: () => import('./pages/orders/order-detail/order-detail').then(module => module.OrderDetail),
+        canActivate: [customerGuard]
+    },
+    {
+        path: 'orders/:id/transfer',
+        loadComponent: () => import('./pages/orders/transfer-payment/transfer-payment').then(module => module.TransferPayment),
+        canActivate: [customerGuard]
+    },
+
+    // Vuelta desde Mercado Pago (una sola URL para exito, pendiente y fallo). No confirma nada: consulta al backend.
+    {
+        path: 'pagos/mercadopago/retorno',
+        loadComponent: () => import('./pages/orders/mercadopago-return/mercadopago-return').then(module => module.MercadoPagoReturn),
         canActivate: [customerGuard]
     },
 

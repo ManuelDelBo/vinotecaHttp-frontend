@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
@@ -7,6 +7,7 @@ import { OrderItem } from '../models/order-item';
 import { API_URL } from '../config/api';
 import { Page, PageRequest } from '../models/page';
 import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
+import { SKIP_FORBIDDEN_NOTICE } from '../interceptors/auth-interceptor';
 
 export interface CheckoutOutcome {
     order: Order;
@@ -149,7 +150,16 @@ export class OrderService {
         );
     }
 
-    cancelOrder(id: string): Observable<void> {
-        return this.http.post<void>(`${this.url}/${id}/cancel`, null);
+    /** PDF de una compra confirmada. El 403 lo explica el botón: sin el aviso general. */
+    downloadReceipt(id: string): Observable<Blob> {
+        return this.http.get(`${this.url}/${id}/receipt`, {
+            responseType: 'blob',
+            context: new HttpContext().set(SKIP_FORBIDDEN_NOTICE, true)
+        });
+    }
+
+    /** `reason` solo lo usa el personal: queda en el historial de revisión del pago. */
+    cancelOrder(id: string, reason?: string): Observable<void> {
+        return this.http.post<void>(`${this.url}/${id}/cancel`, reason ? { reason } : null);
     }
 }

@@ -25,7 +25,16 @@
 
     <ng-container *ngIf="!loading && order">
 
-        <section class="summary-card">
+        <div class="detail-layout" [class.with-aside]="checkoutView">
+        <div class="detail-main">
+
+        <app-payment-review *ngIf="canReviewPayments" [orderId]="order.id" (resolved)="loadOrder(false)" />
+
+        <div class="message error" role="alert" *ngIf="!isStaff && order.status === 'PENDING_PAYMENT' && payment?.rejectionReason">
+            No pudimos confirmar tu transferencia: {{ payment?.rejectionReason }}. Podés volver a elegir cómo pagar.
+        </div>
+
+        <section class="summary-card" *ngIf="!checkoutView">
             <div class="summary-top">
                 <div>
                     <span class="label">Estado</span>
@@ -83,7 +92,7 @@
             </dl>
         </section>
 
-        <section class="items-card">
+        <section class="items-card" *ngIf="!checkoutView">
             <h2>Detalle del pedido</h2>
 
             <div class="items-table">
@@ -127,7 +136,8 @@
         <section class="payment-card">
             <h2>Pago</h2>
 
-            <div class="payment-info" *ngIf="payment">
+            <!-- Mientras el cliente elige, el estado ya lo dicen la selección y el plazo. -->
+            <div class="payment-info" *ngIf="payment && !checkoutView">
                 <div class="payment-status-row">
                     <span class="status-badge" [ngClass]="'payment-' + payment.status.toLowerCase()">
                         {{ paymentStatusLabel(payment.status) }}
@@ -152,28 +162,81 @@
                 <p class="payment-note" *ngIf="payment.status === 'APPROVED'">
                     El pedido fue pagado correctamente.
                 </p>
+                <app-receipt-button class="receipt-action" *ngIf="order.status === 'PAID' && payment.status === 'APPROVED'"
+                    [orderId]="order.id" />
+                <p class="payment-note" *ngIf="payment.status === 'PENDING' && order.status === 'PENDING_PAYMENT'">
+                    Todavía no se confirmó el pago.
+                </p>
                 <p class="payment-note" *ngIf="payment.status === 'REJECTED'">
-                    El pago fue rechazado y el pedido quedó cancelado.
+                    El pago no se concretó.
                 </p>
             </div>
 
-            <form class="payment-form" *ngIf="canPay" [formGroup]="paymentForm" [attr.aria-busy]="paying" (ngSubmit)="pay()">
-                <p class="payment-intro">El pedido está pendiente de pago. Elegí un método para completar la compra.</p>
+            <div class="declared-notice" role="status" *ngIf="transferDeclared && !isStaff">
+                <p><strong>Informaste que hiciste la transferencia.</strong> Tu pago está a la espera de aprobación.</p>
+                <p>No cambies el medio de pago: si hay algún problema, comunicate con la vinoteca.</p>
+                <a class="instructions-link" *ngIf="!isStaff" [routerLink]="['/orders', order.id, 'transfer']">Ver instrucciones de transferencia</a>
+            </div>
 
-                <div class="payment-controls">
-                    <div class="field">
-                        <label for="paymentMethod">Método de pago</label>
-                        <select id="paymentMethod" formControlName="paymentMethod">
-                            <option *ngFor="let method of paymentMethods" [value]="method.value">
-                                {{ method.label }}
-                            </option>
-                        </select>
+            <form class="payment-form" *ngIf="canPay && !transferDeclared" [formGroup]="paymentForm" [attr.aria-busy]="paying" (ngSubmit)="pay()">
+                <p class="payment-intro">El pedido está pendiente de pago. Elegí cómo vas a pagarlo.</p>
+                <p class="payment-deadline" *ngIf="checkoutView && order.expiresAt">
+                    Podés pagarlo hasta <strong>{{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}</strong>
+                </p>
+
+                <p class="payment-note" *ngIf="!transferAvailable">El pago por transferencia no está disponible en este momento.</p>
+                <p class="payment-note" *ngIf="mercadoPagoEnabled && payment?.paymentMethod === 'MERCADO_PAGO' && payment?.status === 'PENDING'">
+                    Si ya pagaste en Mercado Pago, la confirmación puede demorar unos minutos.
+                </p>
+
+                <fieldset class="method-options">
+                    <legend>Método de pago</legend>
+
+                    <label class="method" *ngIf="transferAvailable"
+                        [class.selected]="paymentForm.value.paymentMethod === 'TRANSFER'">
+                        <input type="radio" formControlName="paymentMethod" value="TRANSFER" data-method="TRANSFER" />
+                        <span>
+                            <strong>Transferencia bancaria</strong>
+                            <small>Tenés 24 horas desde que hiciste el pedido.</small>
+                        </span>
+                    </label>
+
+                    <label class="method" *ngIf="mercadoPagoEnabled"
+                        [class.selected]="paymentForm.value.paymentMethod === 'MERCADO_PAGO'">
+                        <input type="radio" formControlName="paymentMethod" value="MERCADO_PAGO" data-method="MERCADO_PAGO" aria-labelledby="mp-name" />
+                        <span>
+                            <img id="mp-name" class="method-logo" src="mercado-pago.svg" alt="Mercado Pago" />
+                            <small>Te llevamos a Mercado Pago para pagar con:</small>
+                            <ul class="method-list">
+                                <li>Tarjeta de crédito</li>
+                                <li>Tarjeta de débito</li>
+                                <li>Dinero disponible en tu cuenta de Mercado Pago</li>
+                            </ul>
+                        </span>
+                    </label>
+
+                    <div class="method disabled" aria-disabled="true" *ngIf="!mercadoPagoEnabled">
+                        <input type="radio" disabled data-method="MERCADO_PAGO" aria-labelledby="mp-name" />
+                        <span>
+                            <!-- Logo oficial. Va sobre fondo blanco porque sus colores no se leen en modo oscuro. -->
+                            <img id="mp-name" class="method-logo" src="mercado-pago.svg" alt="Mercado Pago" />
+                            <small>Dentro de Mercado Pago vas a poder pagar con:</small>
+                            <ul class="method-list">
+                                <li>Tarjeta de crédito</li>
+                                <li>Tarjeta de débito</li>
+                                <li>Dinero disponible en tu cuenta de Mercado Pago</li>
+                            </ul>
+                            <small class="soon">Próximamente</small>
+                        </span>
                     </div>
+                </fieldset>
 
-                    <button type="submit" class="btn-primary" [disabled]="paying">
-                        {{ paying ? 'Procesando...' : 'Pagar pedido' }}
-                    </button>
-                </div>
+                <button type="submit" class="btn-primary btn-continue" [disabled]="paying || !selectedMethodAvailable">
+                    {{ paying ? 'Procesando...' : 'Continuar' }}
+                </button>
+
+                <a class="instructions-link" *ngIf="!isStaff && hasPendingTransfer"
+                    [routerLink]="['/orders', order.id, 'transfer']">Ver instrucciones de transferencia</a>
 
                 <p class="field-error" role="alert" *ngIf="paymentError">{{ paymentError }}</p>
             </form>
@@ -191,6 +254,11 @@
             <button type="button" class="btn-danger" [disabled]="cancelling" (click)="cancelOrder()">
                 {{ cancelling ? 'Cancelando...' : 'Cancelar pedido' }}
             </button>
+        </div>
+
+        </div>
+
+        <app-order-summary *ngIf="checkoutView" [order]="order" />
         </div>
 
     </ng-container>

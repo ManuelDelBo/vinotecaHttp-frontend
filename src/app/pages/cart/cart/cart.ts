@@ -5,6 +5,7 @@ import { Subscription, concatMap, from, last } from 'rxjs';
 
 import { Cart as CartModel, CartItem } from '../../../models/cart';
 import { MAX_PENDING_ORDERS, Order } from '../../../models/order';
+import { paymentDeadlineText } from '../../../models/order';
 import { CartService } from '../../../services/cart.service';
 import { OrderService } from '../../../services/order.service';
 import { AuthService } from '../../../services/auth.service';
@@ -23,6 +24,8 @@ import { MoneyPipe } from '../../../shared/money/money';
   templateUrl: './cart.html',
 })
 export class Cart implements OnInit {
+
+  readonly deadlineText = paymentDeadlineText;
 
   private cartService = inject(CartService);
   private orderService = inject(OrderService);

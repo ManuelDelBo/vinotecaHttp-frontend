@@ -1,0 +1,74 @@
+@if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (operation(); as op) {
+    <section class="review" [class.attention]="op.resolvable && op.declaredAt" aria-labelledby="review-title">
+        <div class="head">
+            <h2 id="review-title">Revisión del pago</h2>
+            <span class="state" [attr.data-state]="op.state">{{ stateLabels[op.state] }}</span>
+        </div>
+
+        <dl>
+            <div><dt>Cliente</dt><dd>{{ op.customer }}<small>{{ op.customerEmail }}</small></dd></div>
+            <div><dt>Medio</dt><dd>{{ methodLabel(op.paymentMethod) }}</dd></div>
+            <div><dt>Importe</dt><dd>{{ op.amount | money }}</dd></div>
+            @if (op.declaredAt) {
+                <div><dt>Aviso del cliente</dt><dd>{{ op.declaredAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+            }
+            @if (op.expiresAt && op.state === 'PENDING') {
+                <div><dt>Plazo de pago</dt><dd>{{ op.expiresAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+            }
+            @if (op.approvedAt) {
+                <div><dt>Aprobado</dt><dd>{{ op.approvedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+            }
+        </dl>
+
+        @if (op.resolvable) {
+            <p class="hint">Antes de confirmar, comprobá en el banco que ingresó el importe exacto.</p>
+
+            @if (form(); as mode) {
+                <label for="review-reason">
+                    {{ mode === 'reject' ? 'Motivo del rechazo (lo ve el cliente)' : 'Motivo de la cancelación (queda en el historial interno)' }}
+                </label>
+                <textarea id="review-reason" name="reason" maxlength="255" rows="3" [(ngModel)]="reason"></textarea>
+                <div class="actions">
+                    <button type="button" class="secondary" [disabled]="busy()" (click)="form.set(null)">Volver</button>
+                    @if (mode === 'reject') {
+                        <button type="button" class="danger" [disabled]="busy()" (click)="reject()">Rechazar pago</button>
+                    } @else {
+                        <button type="button" class="danger" [disabled]="busy()" (click)="cancelOrder()">Cancelar pedido y liberar stock</button>
+                    }
+                </div>
+            } @else {
+                <div class="actions">
+                    @if (op.declaredAt && canCancelOrder) {
+                        <button type="button" class="secondary" [disabled]="busy()" (click)="form.set('cancel')">Cancelar pedido</button>
+                    }
+                    <button type="button" class="secondary" [disabled]="busy()" (click)="form.set('reject')">Rechazar</button>
+                    <button type="button" class="primary" [disabled]="busy()" (click)="confirm()">Confirmar pago</button>
+                </div>
+            }
+        }
+
+        @if (op.cancelledAt) {
+            <p class="hint">
+                {{ op.state === 'EXPIRED' ? 'Vencido' : 'Cancelado' }} el {{ op.cancelledAt | date:'dd/MM/yyyy HH:mm' }}.
+                {{ cancellationLabel(op.cancellationReason) }}
+            </p>
+        }
+
+        @if (op.reviews.length) {
+            <h3>Historial de revisión</h3>
+            <ul>
+                @for (review of op.reviews; track review.reviewedAt) {
+                    <li>
+                        <strong>{{ decisionLabels[review.decision] }}</strong>
+                        por {{ review.reviewer }} el {{ review.reviewedAt | date:'dd/MM/yyyy HH:mm' }}
+                        @if (review.reason) { <span>Motivo: {{ review.reason }}</span> }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}

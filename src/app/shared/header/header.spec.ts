@@ -9,6 +9,8 @@ import { CatalogSearchService } from '../../services/catalog-search.service';
 import { PublicCampaign } from '../../models/offers';
 import { CartService } from '../../services/cart.service';
 import { ThemeService } from '../../services/theme.service';
+import { PaymentManagementService } from '../../services/payment-management.service';
+import { CustomerNotificationService } from '../../services/customer-notification.service';
 import { Header } from './header';
 
 describe('Header', () => {
@@ -24,7 +26,7 @@ describe('Header', () => {
   let campaigns: ReturnType<typeof signal<PublicCampaign[]>>;
   let offers: { load: ReturnType<typeof vi.fn>; headerCampaigns: ReturnType<typeof campaigns.asReadonly> };
 
-  const configure = async (roles: string[], loggedIn: boolean, units = 0) => {
+  const configure = async (roles: string[], loggedIn: boolean, units = 0, permissions: string[] = []) => {
     cartUnits = signal(units);
     campaigns = signal<PublicCampaign[]>([]);
     offers = { load: vi.fn().mockReturnValue(of(undefined)), headerCampaigns: campaigns.asReadonly() };
@@ -32,8 +34,9 @@ describe('Header', () => {
       loggedIn$: of(loggedIn),
       isLoggedIn: vi.fn().mockReturnValue(loggedIn),
       hasRole: vi.fn().mockImplementation((role: string) => roles.includes(role)),
+      hasPermission: vi.fn().mockImplementation((permission: string) => permissions.includes(permission)),
       logout: vi.fn()
-    };
+    } as typeof authService;
 
     await TestBed.configureTestingModule({
       imports: [Header],
@@ -43,6 +46,8 @@ describe('Header', () => {
         { provide: AuthService, useValue: authService },
         { provide: CartService, useValue: { unitCount: cartUnits.asReadonly() } },
         { provide: OffersService, useValue: offers },
+        { provide: PaymentManagementService, useValue: { bell: () => of(null), changed: of() } },
+        { provide: CustomerNotificationService, useValue: { mine: () => of(null), changed: of() } },
         // La lupa se prueba en su propio spec: acá solo importa que esté.
         { provide: CatalogSearchService, useValue: { searchAll: () => of(null) } },
         {
@@ -96,6 +101,37 @@ describe('Header', () => {
 
     expect(cart).not.toBeNull();
     expect(cart?.getAttribute('aria-label')).toBe('Mi carrito');
+  });
+
+  it('shows the notification bell only to staff who can confirm payments', async () => {
+    const cases: [string[], boolean, string[], boolean][] = [
+      [[], false, [], false],
+      [['ROLE_CUSTOMER'], true, ['PAYMENT_CONFIRM'], false],
+      [['ROLE_EMPLOYEE'], true, [], false],
+      [['ROLE_EMPLOYEE'], true, ['PAYMENT_CONFIRM'], true],
+      [['ROLE_ADMIN'], true, ['PAYMENT_CONFIRM'], true]
+    ];
+
+    for (const [roles, loggedIn, permissions, visible] of cases) {
+      TestBed.resetTestingModule();
+      await configure(roles, loggedIn, 0, permissions);
+      expect(!!(fixture.nativeElement as HTMLElement).querySelector('app-payment-bell')).toBe(visible);
+    }
+  });
+
+  it('shows the customer bell only to a signed-in customer, never next to the staff one', async () => {
+    const cases: [string[], boolean, boolean][] = [
+      [[], false, false],
+      [['ROLE_CUSTOMER'], true, true],
+      [['ROLE_EMPLOYEE'], true, false],
+      [['ROLE_ADMIN'], true, false]
+    ];
+
+    for (const [roles, loggedIn, visible] of cases) {
+      TestBed.resetTestingModule();
+      await configure(roles, loggedIn);
+      expect(!!(fixture.nativeElement as HTMLElement).querySelector('app-customer-bell')).toBe(visible);
+    }
   });
 
   describe('cart counter', () => {

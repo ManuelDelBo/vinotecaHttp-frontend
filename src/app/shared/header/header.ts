@@ -16,10 +16,12 @@ import { ThemeService } from '../../services/theme.service';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { CatalogOriginService } from '../navigation/catalog-origin';
 import { GlobalSearch } from './global-search';
+import { PaymentBell } from './payment-bell';
+import { CustomerBell } from './customer-bell';
 
 
 @Component({
-  imports: [CommonModule, RouterLink, RouterLinkActive, ConfirmDialog, GlobalSearch],
+  imports: [CommonModule, RouterLink, RouterLinkActive, ConfirmDialog, GlobalSearch, PaymentBell, CustomerBell],
   selector: 'app-header',
   styleUrl: './header.css',
   templateUrl: './header.html',
@@ -107,6 +109,11 @@ export class Header {
   get isAdminOrEmployee(): boolean {
     return this.authService.hasRole('ROLE_ADMIN') ||
       this.authService.hasRole('ROLE_EMPLOYEE');
+  }
+
+  /** La campanita es del personal que confirma pagos. */
+  get canReviewPayments(): boolean {
+    return this.isAdminOrEmployee && !!this.authService.hasPermission?.('PAYMENT_CONFIRM');
   }
 
   toggleProfileMenu(): void {

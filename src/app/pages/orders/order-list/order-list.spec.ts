@@ -19,7 +19,7 @@ const order: OrderSummary = {
 
 // Modifica el pedido de ejemplo para que tenga vencimiento (ORD-03).
 const orderServiceExpiry = () => {
-  order.expiresAt = '2026-01-10T13:00:00Z';
+  order.expiresAt = '2099-01-10T13:00:00Z';
 };
 
 describe('OrderList (customer filter)', () => {
@@ -55,7 +55,8 @@ describe('OrderList (customer filter)', () => {
           useValue: {
             hasRole: (role: string) => roles.includes(role),
             hasPermission: (permission: string) =>
-              permission === 'ORDER_READ_ALL' && !!permissions.orderReadAll
+              permission === 'ORDER_READ_ALL' && !!permissions.orderReadAll,
+            hasAnyPermission: () => true
           }
         },
         { provide: Router, useValue: router },
@@ -160,6 +161,29 @@ describe('OrderList (customer filter)', () => {
     await configure({}, {});
 
     expect(fixture.nativeElement.querySelector('.order-expiry')?.textContent).toContain('Pagala hasta el');
+  });
+
+  describe('receipt download', () => {
+    const buttons = () =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="receipt-button"]');
+
+    const show = async (status: OrderSummary['status']) => {
+      await configure({}, { admin: true });
+      component.orders = [{ ...order, status }];
+      refresh(fixture);
+    };
+
+    it('is offered on confirmed purchases', async () => {
+      await show('PAID');
+
+      expect(buttons()).toHaveLength(1);
+    });
+
+    it.each(['PENDING_PAYMENT', 'CANCELLED'] as const)('is not offered on %s orders', async status => {
+      await show(status);
+
+      expect(buttons()).toHaveLength(0);
+    });
   });
 
   describe('accessible notices', () => {

@@ -1,0 +1,25 @@
+:host { display: block; }
+
+.page { box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 32px; color: var(--wine-text); }
+.page-header { margin-bottom: 24px; }
+.eyebrow { color: var(--wine-primary); font-size: 11px; font-weight: 700; letter-spacing: 2px; }
+h1 { margin: 6px 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; font-weight: 500; }
+
+.card { padding: 28px; border: 1px solid var(--wine-border); border-radius: 14px; background: var(--wine-surface); }
+.state { padding: 24px; text-align: center; color: var(--wine-muted); }
+h2 { margin: 0 0 8px; font-family: Georgia, 'Times New Roman', serif; font-size: 24px; font-weight: 500; text-align: center; }
+h2.ok { color: var(--wine-primary); }
+.muted { margin: 0; color: var(--wine-muted); font-size: 14px; line-height: 1.6; text-align: center; }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 22px; }
+.btn-secondary {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border: 1px solid var(--wine-border);
+    border-radius: 7px; background: var(--wine-surface); color: var(--wine-text); font: inherit; font-size: 13px;
+    font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.btn-secondary:hover { background: var(--wine-surface-alt); }
+.btn-primary {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 8px 18px; border: 0; border-radius: 7px;
+    background: var(--wine-primary); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.btn-primary:disabled { opacity: .6; cursor: not-allowed; }

@@ -1,0 +1,7 @@
+.item { overflow-wrap: anywhere; }
+.purchase:not(.unread) .item strong { font-weight: 600; opacity: .8; }
+
+/* En el celular se abre desde abajo para no tapar la campanita. */
+@media (max-width: 600px) {
+    .panel { top: auto; bottom: 10px; max-height: 68vh; }
+}

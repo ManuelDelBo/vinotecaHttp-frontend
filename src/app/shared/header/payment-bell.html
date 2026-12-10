@@ -1,0 +1,64 @@
+<button type="button" class="bell" [class.urgent]="pendingCount() > 0" (click)="toggle()"
+    [attr.aria-expanded]="open()" aria-controls="payment-bell-panel" [attr.aria-label]="buttonLabel()" [title]="buttonLabel()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+    @if (total() > 0) {
+        <span class="badge" aria-hidden="true">{{ totalLabel() }}</span>
+    }
+</button>
+
+@if (open()) {
+    <div class="panel" id="payment-bell-panel" role="dialog" aria-label="Notificaciones">
+        @if (failed()) {
+            <p class="empty" role="alert">No se pudieron actualizar las notificaciones.</p>
+        }
+
+        <section aria-labelledby="bell-pending">
+            <div class="section-head">
+                <h2 id="bell-pending">Pagos por transferencia</h2>
+                <span class="count pending-count" [class.zero]="pendingCount() === 0">{{ pendingCount() }}</span>
+            </div>
+            <ul>
+                @for (item of data()?.pending; track item.orderId) {
+                    <li>
+                        <button type="button" class="item attention" (click)="openOrder(item.orderId)">
+                            <span class="row"><strong>{{ item.orderNumber }}</strong><strong>{{ item.amount | money }}</strong></span>
+                            <span class="muted">{{ item.customer }}</span>
+                            <span class="muted">Avisó el {{ item.declaredAt | date:'dd/MM HH:mm' }}</span>
+                        </button>
+                    </li>
+                } @empty {
+                    <li class="empty">No hay transferencias por revisar.</li>
+                }
+            </ul>
+            <a class="all" routerLink="/management/payment-management" (click)="close()">Ir a Gestión de pagos</a>
+        </section>
+
+        <section aria-labelledby="bell-purchases">
+            <div class="section-head">
+                <h2 id="bell-purchases">Compras confirmadas</h2>
+                @if ((data()?.unreadCount ?? 0) > 0) {
+                    <button type="button" class="link" (click)="markAllRead()">Marcar todas como leídas</button>
+                }
+            </div>
+            <ul>
+                @for (item of data()?.purchases; track item.notificationId) {
+                    <li class="purchase" [class.unread]="!item.read">
+                        <button type="button" class="item" (click)="openPurchase(item)">
+                            <span class="row"><strong>{{ item.orderNumber }}</strong><strong>{{ item.amount | money }}</strong></span>
+                            <span class="muted">Confirmada el {{ item.confirmedAt | date:'dd/MM HH:mm' }}</span>
+                        </button>
+                        @if (!item.read) {
+                            <button type="button" class="link" (click)="markRead(item)">Marcar leída</button>
+                        }
+                    </li>
+                } @empty {
+                    <li class="empty">Todavía no hay compras confirmadas.</li>
+                }
+            </ul>
+        </section>
+    </div>
+}

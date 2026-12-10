@@ -103,6 +103,14 @@
         </a>
         }
 
+        @if ((loggedIn$ | async) && canReviewPayments) {
+        <app-payment-bell />
+        }
+
+        @if ((loggedIn$ | async) && isCustomer && !isAdminOrEmployee) {
+        <app-customer-bell />
+        }
+
         @if (isAdminOrEmployee) {
         <a routerLink="/management" class="management-link">
             <span>Gestión interna</span>

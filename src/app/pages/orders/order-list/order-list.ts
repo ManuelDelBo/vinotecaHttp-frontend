@@ -3,19 +3,23 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../models/order';
+import { paymentDeadlineText } from '../../../models/order';
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { MoneyPipe } from '../../../shared/money/money';
 import { Paginator } from '../../../shared/paginator/paginator';
+import { ReceiptButton } from '../../../shared/receipt/receipt-button';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 
 @Component({
-  imports: [MoneyPipe, CommonModule, RouterLink, Paginator],
+  imports: [MoneyPipe, CommonModule, RouterLink, Paginator, ReceiptButton],
   selector: 'app-order-list',
   styleUrl: './order-list.css',
   templateUrl: './order-list.html',
 })
 export class OrderList implements OnInit {
+
+  readonly deadlineText = paymentDeadlineText;
 
   private orderService = inject(OrderService);
   private authService = inject(AuthService);

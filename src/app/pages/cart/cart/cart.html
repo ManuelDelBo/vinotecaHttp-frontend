@@ -48,7 +48,7 @@
                 <header class="pending-order-header">
                     <strong>Orden {{ orderNumber(order) }}</strong>
                     <span class="pending-expiry" *ngIf="order.expiresAt">
-                        Podés pagarla hasta el {{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+                        {{ deadlineText(order.expiresAt, 'Podés pagarla hasta el', (order.expiresAt | date:'dd/MM/yyyy HH:mm') ?? '') }}
                     </span>
                 </header>
 

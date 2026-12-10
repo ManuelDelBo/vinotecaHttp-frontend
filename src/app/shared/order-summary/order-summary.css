@@ -1,0 +1,31 @@
+:host {
+    display: block;
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid var(--wine-border);
+    border-radius: 14px;
+    background: var(--wine-surface);
+    color: var(--wine-text);
+}
+
+h2 { margin: 0 0 14px; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 500; }
+h3 { margin: 0 0 4px; color: var(--wine-muted); font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.muted { color: var(--wine-muted); }
+
+.items { margin: 0; padding: 0; list-style: none; }
+.items li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--wine-border); }
+.info { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.info strong { font-size: 14px; }
+.info span { color: var(--wine-muted); font-size: 12px; }
+.amount { font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+.totals { margin: 12px 0 0; }
+.totals div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; font-size: 13px; }
+.totals dt { color: var(--wine-muted); }
+.totals dd { margin: 0; font-weight: 600; }
+.discount dd { color: var(--wine-primary); }
+.totals .total { margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--wine-border); font-size: 16px; }
+.total dd { color: var(--wine-primary); font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 700; }
+
+.delivery { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--wine-border); }

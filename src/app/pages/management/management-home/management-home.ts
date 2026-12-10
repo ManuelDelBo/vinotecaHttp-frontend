@@ -141,6 +141,20 @@ export class ManagementHome implements OnInit {
                     'ORDER_CANCEL_ANY'
                 ]
             },
+            {
+                nombre: 'Gestión de pagos',
+                descripcion: 'Revisar transferencias e historial de pagos',
+                icono: '🧾',
+                ruta: '/management/payment-management',
+                permisos: ['PAYMENT_CONFIRM']
+            },
+            {
+                nombre: 'Datos de cobro por transferencia',
+                descripcion: 'Cuenta bancaria y WhatsApp para comprobantes',
+                icono: '🏦',
+                ruta: '/management/transfer-settings',
+                permisos: ['PAYMENT_CONFIRM']
+            },
             /*
             {
                 nombre: 'Pagos',

@@ -465,7 +465,7 @@ describe('Cart', () => {
       status: 'PENDING_PAYMENT',
       deliveryType: 'PICKUP',
       customerName: null,
-      expiresAt: '2026-01-10T13:00:00',
+      expiresAt: '2099-01-10T13:00:00',
       cancellationReason: null,
       cancelledAt: null,
       delivery: null,
