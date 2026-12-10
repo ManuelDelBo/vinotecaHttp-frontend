@@ -42,7 +42,7 @@ describe('BrandList', () => {
   it('shows the list one page at a time (first, last and after removals)', () => {
     component.brands.set(Array.from({ length: 45 }, (_, i) => item(String(i))));
     fixture.detectChanges();
-    const cards = () => fixture.nativeElement.querySelectorAll('#tarjeta').length;
+    const cards = () => fixture.nativeElement.querySelectorAll('[data-testid="admin-row"]').length;
 
     expect(cards()).toBe(20);
 
@@ -129,4 +129,63 @@ describe('BrandList', () => {
     expect(service['activateBrand']).toHaveBeenCalledWith('9');
     expect(component.mensaje()).toContain('activad');
   });
+
+  const page = () => fixture.nativeElement as HTMLElement;
+  const names = () => Array.from(page().querySelectorAll('[data-testid="admin-row"] strong')).map(e => e.textContent);
+  const type = (value: string) => {
+    const input = page().querySelector<HTMLInputElement>('#name-search')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  const toggle = () => {
+    page().querySelector<HTMLButtonElement>('[data-testid="toggle-inactive"]')!.click();
+    fixture.detectChanges();
+  };
+
+  it('searches by part of the name, ignoring case and accents, from the first page', () => {
+    component.brands.set([
+      ...Array.from({ length: 25 }, (_, i) => item(String(i))),
+      { id: 'x', name: 'Viña Ángel', contact: 'item', active: true }
+    ]);
+    component.activePage.set(1);
+    fixture.detectChanges();
+
+    type('VINA ang');
+
+    expect(component.activePage()).toBe(0);
+    expect(names()).toEqual(['Viña Ángel']);
+
+    type('item');
+    expect(component.activeView().totalElements).toBe(25);
+
+    type('zzz');
+    expect(names()).toEqual([]);
+    expect(page().querySelector('[data-testid="no-results"]')?.textContent).toContain('zzz');
+  });
+
+  it('switches between active and inactive items in a single list', () => {
+    expect(names()).toEqual(['Item 1', 'Item 2']);
+
+    toggle();
+    expect(names()).toEqual(['Item 9']);
+    expect(page().querySelectorAll('ul.name-rows')).toHaveLength(1);
+    expect(page().querySelector('[aria-label="Reactivar Item 9"]')).not.toBeNull();
+    expect(page().querySelector('[aria-label^="Eliminar"]')).toBeNull();
+
+    toggle();
+    expect(names()).toEqual(['Item 1', 'Item 2']);
+  });
+
+  it('links each row to its products and its edition, and deletes from the row', () => {
+    const edit = page().querySelector('[aria-label="Editar Item 1"]')!;
+    const products = page().querySelector('[aria-label="Ver productos de Item 1"]')!;
+
+    expect(edit.getAttribute('href')).toBe('/management/brands/1/edit');
+    expect(products.getAttribute('href')).toBe('/management/products?brandId=1&brandName=Item%201');
+
+    page().querySelector<HTMLButtonElement>('[aria-label="Eliminar Item 1"]')!.click();
+    expect(service['getRelatedProductCount']).toHaveBeenCalledWith('1');
+  });
 });
+

@@ -1,0 +1,70 @@
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>{{ heading() }}</h1>
+            <p>{{ description() }}</p>
+        </div>
+
+        <div class="head-actions">
+            <button type="button" class="btn btn-secondary" data-testid="toggle-inactive" (click)="toggleInactive.emit()">
+                {{ toggleLabel() }}
+            </button>
+            <a class="btn" [routerLink]="[basePath(), 'new']">{{ addLabel() }}</a>
+        </div>
+    </div>
+
+    <div class="field search">
+        <label for="name-search">Buscar por nombre</label>
+        <input id="name-search" type="text" autocomplete="off" [value]="search()"
+            (input)="searchChange.emit($any($event.target).value)" />
+    </div>
+
+    <p class="alert alert-info" role="status" [hidden]="!message()">{{ message() }}</p>
+
+    <h2 class="state-title">{{ plural().charAt(0).toUpperCase() + plural().slice(1) }} {{ currentState() }}</h2>
+
+    @if (page().items.length > 0) {
+    <ul class="name-rows">
+        @for (item of page().items; track item.id) {
+        <li class="name-row" data-testid="admin-row">
+            <div class="name-cell">
+                <strong>{{ item.name }}</strong>
+                @if (item.contact) {
+                <span class="muted">Contacto: {{ item.contact }}</span>
+                }
+            </div>
+
+            <span class="state" [class.off]="inactive()">{{ stateBadge() }}</span>
+
+            <div class="row-actions">
+                @if (inactive()) {
+                <button type="button" class="btn btn-small" [attr.aria-label]="'Reactivar ' + item.name"
+                    (click)="activate.emit(item.id)">Reactivar</button>
+                } @else {
+                <a class="btn btn-small btn-secondary" [routerLink]="['/management/products']"
+                    [queryParams]="productParams(item)" [attr.aria-label]="'Ver productos de ' + item.name">Ver productos</a>
+                <a class="btn btn-small btn-secondary" [routerLink]="[basePath(), item.id, 'edit']"
+                    [attr.aria-label]="'Editar ' + item.name">Editar</a>
+                <button type="button" class="btn btn-small btn-danger" [disabled]="checking()"
+                    [attr.aria-label]="'Eliminar ' + item.name" (click)="remove.emit(item)">
+                    {{ checking() ? 'Verificando...' : 'Eliminar' }}
+                </button>
+                }
+            </div>
+        </li>
+        }
+    </ul>
+    } @else if (loading()) {
+    <p class="loading" role="status">Cargando...</p>
+    } @else if (search().trim()) {
+    <p class="empty" role="status" data-testid="no-results">
+        No hay {{ plural() }} {{ currentState() }} que coincidan con «{{ search().trim() }}».
+    </p>
+    } @else {
+    <p class="empty" role="status">No hay {{ plural() }} {{ currentState() }}.</p>
+    }
+
+    <app-paginator [page]="page().page" [size]="pageSize()" [totalElements]="page().totalElements"
+        [totalPages]="page().totalPages" [label]="inactive() ? plural() + ' ' + currentState() : plural()"
+        (pageChange)="pageChange.emit($event)" (sizeChange)="sizeChange.emit($event)" />
+</div>

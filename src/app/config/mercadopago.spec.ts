@@ -3,9 +3,14 @@ import { environment } from '../../environments/environment';
 import { environment as production } from '../../environments/environment.production';
 
 describe('Mercado Pago configuration', () => {
-  it('is disabled by default in development and in production', () => {
-    expect(environment.mercadoPagoEnabled).toBe(false);
+  it('only ever uses Sandbox in development', () => {
+    expect(environment.production).toBe(false);
+    expect(environment.mercadoPagoMode).toBe('sandbox');
+  });
+
+  it('is disabled by default in production', () => {
     expect(production.mercadoPagoEnabled).toBe(false);
+    expect(production.mercadoPagoMode).toBe('production');
   });
 
   it('accepts only https on the exact official hosts of the configured mode', () => {

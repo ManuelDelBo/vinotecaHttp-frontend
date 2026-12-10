@@ -1,3 +1,4 @@
+import { ORDER_LIST_QUERY_KEYS } from '../order-list/order-filters';
 import { CommonModule } from '@angular/common';
 import { PromoNote } from '../../../shared/promo-note/promo-note';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
@@ -146,8 +147,10 @@ export class OrderDetail implements OnInit {
   }
 
   get listQueryParams(): Record<string, string> {
-    return this.isStaff && this.userId
-      ? { userId: this.userId, userName: this.userName }
+    return this.isStaff
+      ? Object.fromEntries(ORDER_LIST_QUERY_KEYS
+        .map(key => [key, this.route.snapshot.queryParamMap.get(key)])
+        .filter(([, value]) => !!value))
       : {};
   }
 

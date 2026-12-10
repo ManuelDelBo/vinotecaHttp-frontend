@@ -1,10 +1,9 @@
 import { ChangeDetectorRef, Component, OnInit, computed, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { CategoryService } from '../../../services/category.service';
 import { Category } from '../../../models/category';
-import { Paginator } from '../../../shared/paginator/paginator';
+import { NameList, filterByName } from '../../../shared/admin/name-list/name-list';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 import { paginate } from '../../../shared/pagination/page-utils';
 
@@ -15,9 +14,8 @@ interface PendingDeletion {
 }
 
 @Component({
-    imports: [RouterLink, ConfirmDialog, Paginator],
+    imports: [ConfirmDialog, NameList],
     selector: 'app-category-list',
-    styleUrl: './category-list.css',
     templateUrl: './category-list.html',
 })
 export class CategoryList implements OnInit {
@@ -28,8 +26,13 @@ export class CategoryList implements OnInit {
     pageSize = signal(DEFAULT_PAGE_SIZE);
     activePage = signal(0);
     inactivePage = signal(0);
-    activeView = computed(() => paginate(this.categories(), { page: this.activePage(), size: this.pageSize() }));
-    inactiveView = computed(() => paginate(this.inactiveCategories(), { page: this.inactivePage(), size: this.pageSize() }));
+    search = signal('');
+    activeLoaded = signal(false);
+    inactiveLoaded = signal(false);
+    activeView = computed(() =>
+        paginate(filterByName(this.categories(), this.search()), { page: this.activePage(), size: this.pageSize() }));
+    inactiveView = computed(() =>
+        paginate(filterByName(this.inactiveCategories(), this.search()), { page: this.inactivePage(), size: this.pageSize() }));
     mostrarInactivas = signal<boolean>(false);
     mensaje = signal<string>('');
     pendingDeletion = signal<PendingDeletion | null>(null);
@@ -48,6 +51,12 @@ export class CategoryList implements OnInit {
         this.inactivePage.set(0);
     }
 
+    changeSearch(term: string): void {
+        this.search.set(term);
+        this.activePage.set(0);
+        this.inactivePage.set(0);
+    }
+
     ngOnInit(): void {
         this.loadCategories();
     }
@@ -55,6 +64,7 @@ export class CategoryList implements OnInit {
     loadCategories(): void {
         this.categoryService.getCategories().subscribe(data => {
             this.categories.set(data);
+            this.activeLoaded.set(true);
             this.cdr.markForCheck();
         });
     }
@@ -170,6 +180,7 @@ export class CategoryList implements OnInit {
     loadInactiveCategories(): void {
         this.categoryService.getInactiveCategories().subscribe(data => {
             this.inactiveCategories.set(data);
+            this.inactiveLoaded.set(true);
             this.cdr.markForCheck();
         });
     }

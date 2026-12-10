@@ -1,3 +1,4 @@
+import type { OrderFilters } from '../pages/orders/order-list/order-filters';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
@@ -12,6 +13,13 @@ import { SKIP_FORBIDDEN_NOTICE } from '../interceptors/auth-interceptor';
 export interface CheckoutOutcome {
     order: Order;
     replayed: boolean;
+}
+
+/** Paginación más los filtros que tengan valor. */
+function listParams({ search, from, to, order, ...request }: Partial<PageRequest> & OrderFilters) {
+    const filters = Object.fromEntries(Object.entries({ search, from, to, order }).filter(([, value]) => !!value));
+
+    return { ...pageParams(request), ...filters as Record<string, string> };
 }
 
 @Service()
@@ -132,8 +140,8 @@ export class OrderService {
         );
     }
 
-    getAllOrders(request: Partial<PageRequest> = {}): Observable<Page<OrderSummary>> {
-        return this.http.get<BackendPage<any>>(`${this.url}/admin`, { params: pageParams(request) }).pipe(
+    getAllOrders(request: Partial<PageRequest> & OrderFilters = {}): Observable<Page<OrderSummary>> {
+        return this.http.get<BackendPage<any>>(`${this.url}/admin`, { params: listParams(request) }).pipe(
             map(body => fromBackendPage(body, order => this.mapSummary(order)))
         );
     }
@@ -144,8 +152,8 @@ export class OrderService {
         );
     }
 
-    getOrdersByUser(userExternalId: string, request: Partial<PageRequest> = {}): Observable<Page<OrderSummary>> {
-        return this.http.get<BackendPage<any>>(`${this.url}/admin/user/${userExternalId}`, { params: pageParams(request) }).pipe(
+    getOrdersByUser(userExternalId: string, request: Partial<PageRequest> & OrderFilters = {}): Observable<Page<OrderSummary>> {
+        return this.http.get<BackendPage<any>>(`${this.url}/admin/user/${userExternalId}`, { params: listParams(request) }).pipe(
             map(body => fromBackendPage(body, order => this.mapSummary(order)))
         );
     }

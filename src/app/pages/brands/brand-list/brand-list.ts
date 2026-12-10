@@ -1,10 +1,9 @@
 import { ChangeDetectorRef, Component, OnInit, computed, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { BrandService } from '../../../services/brand.service';
 import { Brand } from '../../../models/brand';
-import { Paginator } from '../../../shared/paginator/paginator';
+import { NameList, filterByName } from '../../../shared/admin/name-list/name-list';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 import { paginate } from '../../../shared/pagination/page-utils';
 
@@ -15,9 +14,8 @@ interface PendingDeletion {
 }
 
 @Component({
-    imports: [RouterLink, ConfirmDialog, Paginator],
+    imports: [ConfirmDialog, NameList],
     selector: 'app-brand-list',
-    styleUrl: './brand-list.css',
     templateUrl: './brand-list.html'
 })
 export class BrandList implements OnInit {
@@ -28,8 +26,13 @@ export class BrandList implements OnInit {
     pageSize = signal(DEFAULT_PAGE_SIZE);
     activePage = signal(0);
     inactivePage = signal(0);
-    activeView = computed(() => paginate(this.brands(), { page: this.activePage(), size: this.pageSize() }));
-    inactiveView = computed(() => paginate(this.inactiveBrands(), { page: this.inactivePage(), size: this.pageSize() }));
+    search = signal('');
+    activeLoaded = signal(false);
+    inactiveLoaded = signal(false);
+    activeView = computed(() =>
+        paginate(filterByName(this.brands(), this.search()), { page: this.activePage(), size: this.pageSize() }));
+    inactiveView = computed(() =>
+        paginate(filterByName(this.inactiveBrands(), this.search()), { page: this.inactivePage(), size: this.pageSize() }));
     mostrarInactivas = signal<boolean>(false);
     mensaje = signal<string>('');
     pendingDeletion = signal<PendingDeletion | null>(null);
@@ -48,6 +51,12 @@ export class BrandList implements OnInit {
         this.inactivePage.set(0);
     }
 
+    changeSearch(term: string): void {
+        this.search.set(term);
+        this.activePage.set(0);
+        this.inactivePage.set(0);
+    }
+
     ngOnInit(): void {
         this.loadBrands();
     }
@@ -55,6 +64,7 @@ export class BrandList implements OnInit {
     loadBrands(): void {
         this.brandService.getBrands().subscribe(data => {
             this.brands.set(data);
+            this.activeLoaded.set(true);
             this.cdr.markForCheck();
         });
     }
@@ -170,6 +180,7 @@ export class BrandList implements OnInit {
     loadInactiveBrands(): void {
         this.brandService.getInactiveBrands().subscribe(data => {
             this.inactiveBrands.set(data);
+            this.inactiveLoaded.set(true);
             this.cdr.markForCheck();
         });
     }
