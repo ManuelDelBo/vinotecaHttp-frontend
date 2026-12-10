@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { Order, OrderStatus } from '../../../models/order';
 import { Payment, PaymentStatus } from '../../../models/payment';
+import { AuthService } from '../../../services/auth.service';
 import { MercadoPagoCheckoutService } from '../../../services/mercadopago-checkout';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
@@ -30,7 +31,8 @@ describe('MercadoPagoReturn', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } },
         { provide: OrderService, useValue: { getOrderById: getOrder } },
         { provide: PaymentService, useValue: { getByOrder: getPayment } },
-        { provide: MercadoPagoCheckoutService, useValue: checkout }
+        { provide: MercadoPagoCheckoutService, useValue: checkout },
+        { provide: AuthService, useValue: { hasAnyPermission: () => true } }
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(MercadoPagoReturn);
@@ -51,6 +53,21 @@ describe('MercadoPagoReturn', () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['PAID', 'APPROVED', true],
+    ['PAID', 'PENDING', false],
+    ['PENDING_PAYMENT', 'APPROVED', false],
+    ['PENDING_PAYMENT', 'REJECTED', false],
+    ['CANCELLED', 'REJECTED', false]
+  ] as const)('with order %s and payment %s, offers the receipt: %s', async (orderStatus, paymentStatus, offered) => {
+    getOrder.mockReturnValue(of(order(orderStatus)));
+    getPayment.mockReturnValue(of(payment(paymentStatus)));
+    vi.useFakeTimers();
+    await setup(ORDER_ID);
+
+    expect(button('Descargar comprobante') !== undefined).toBe(offered);
+  });
 
   it('shows success only when the backend reports the payment as approved, and offers no retry', async () => {
     getOrder.mockReturnValue(of(order('PAID')));

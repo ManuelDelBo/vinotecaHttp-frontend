@@ -50,7 +50,8 @@ describe('OrderDetail', () => {
   let fixture: ComponentFixture<OrderDetail>;
   let variantService: { getVariantById: ReturnType<typeof vi.fn> };
 
-  const configure = async (order: Order, roles: string[] = [], transferAvailable = true, mercadoPago = false) => {
+  const configure = async (order: Order, roles: string[] = [], transferAvailable = true, mercadoPago = false,
+    payment: { status: string } | null = null) => {
     variantService = { getVariantById: vi.fn() };
 
     await TestBed.configureTestingModule({
@@ -67,7 +68,7 @@ describe('OrderDetail', () => {
           }
         },
         { provide: OrderService, useValue: { getOrderById: () => of(order), getAdminOrderById: () => of(order), cancelOrder: vi.fn() } },
-        { provide: PaymentService, useValue: { getByOrder: vi.fn(), pay: vi.fn() } },
+        { provide: PaymentService, useValue: { getByOrder: vi.fn().mockReturnValue(of(payment)), pay: vi.fn() } },
         { provide: TransferSettingsService, useValue: { isAvailable: () => of(transferAvailable) } },
         { provide: ProductVariantService, useValue: variantService },
         { provide: ModalService, useValue: { confirm: vi.fn() } },
@@ -77,7 +78,7 @@ describe('OrderDetail', () => {
           provide: AuthService,
           useValue: {
             hasRole: (role: string) => roles.includes(role),
-            hasPermission: (permission: string) => permission === 'PAYMENT_CREATE',
+            hasPermission: (permission: string) => permission === 'PAYMENT_CREATE' || (!!payment && permission === 'PAYMENT_READ'),
             hasAnyPermission: () => true
           }
         }
@@ -91,6 +92,36 @@ describe('OrderDetail', () => {
   };
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  const receiptButton = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="receipt-button"]');
+  const paymentWith = (status: string) =>
+    ({ id: 'p', orderId: baseOrder.id, paymentMethod: 'TRANSFER', status, amount: 3000, createdAt: baseOrder.createdAt });
+
+  it.each(['ROLE_CUSTOMER', 'ROLE_EMPLOYEE', 'ROLE_ADMIN'])(
+    'offers the receipt of a paid order with an approved payment to %s', async role => {
+      await configure({ ...baseOrder, status: 'PAID' }, [role], true, false, paymentWith('APPROVED'));
+
+      expect(receiptButton()).not.toBeNull();
+    });
+
+  it.each([
+    ['PENDING_PAYMENT', 'PENDING'],
+    ['PENDING_PAYMENT', 'APPROVED'],
+    ['PAID', 'PENDING'],
+    ['PAID', 'REJECTED'],
+    ['CANCELLED', 'REJECTED'],
+    ['CANCELLED', 'APPROVED']
+  ] as const)('does not offer the receipt with order %s and payment %s', async (status, paymentStatus) => {
+    await configure({ ...baseOrder, status }, [], true, false, paymentWith(paymentStatus));
+
+    expect(receiptButton()).toBeNull();
+  });
+
+  it('does not offer the receipt when the payment is unknown', async () => {
+    await configure({ ...baseOrder, status: 'PAID' });
+
+    expect(receiptButton()).toBeNull();
+  });
 
   it('shows the product names saved with the order, without asking for each variant', async () => {
     await configure(baseOrder);

@@ -162,6 +162,8 @@
                 <p class="payment-note" *ngIf="payment.status === 'APPROVED'">
                     El pedido fue pagado correctamente.
                 </p>
+                <app-receipt-button class="receipt-action" *ngIf="order.status === 'PAID' && payment.status === 'APPROVED'"
+                    [orderId]="order.id" />
                 <p class="payment-note" *ngIf="payment.status === 'PENDING' && order.status === 'PENDING_PAYMENT'">
                     Todavía no se confirmó el pago.
                 </p>

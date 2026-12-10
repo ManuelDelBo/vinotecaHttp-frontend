@@ -14,6 +14,9 @@
                 <p class="muted" role="status">Recibimos tu pago y tu pedido quedó pagado.</p>
                 <div class="actions">
                     <a class="btn-primary" [routerLink]="['/orders', orderId]">Ver mi pedido</a>
+                    @if (hasReceipt) {
+                        <app-receipt-button [orderId]="orderId" />
+                    }
                 </div>
             }
             @case ('pending') {

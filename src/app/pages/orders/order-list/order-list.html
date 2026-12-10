@@ -68,6 +68,8 @@
 
                 <div class="order-action">
                     <a class="btn-detail" [routerLink]="[detailBase, order.id]" [queryParams]="detailQueryParams">Ver detalle</a>
+                    <!-- El listado no trae el pago: PAID solo se alcanza al aprobarlo, y el backend lo vuelve a exigir. -->
+                    <app-receipt-button *ngIf="order.status === 'PAID'" [orderId]="order.id" [compact]="true" />
                 </div>
             </div>
         </div>

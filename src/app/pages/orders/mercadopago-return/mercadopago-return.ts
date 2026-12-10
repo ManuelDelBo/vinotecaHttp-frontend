@@ -8,6 +8,7 @@ import { Payment } from '../../../models/payment';
 import { MercadoPagoCheckoutService } from '../../../services/mercadopago-checkout';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
+import { ReceiptButton } from '../../../shared/receipt/receipt-button';
 
 export type ReturnState = 'loading' | 'approved' | 'pending' | 'failed' | 'cancelled' | 'unknown' | 'error';
 
@@ -20,7 +21,7 @@ export const AUTO_CHECK_DELAY_MS = 5000;
  * traiga NO se lee ni cuenta: el resultado sale unicamente del estado que informa el backend.
  */
 @Component({
-    imports: [RouterLink],
+    imports: [RouterLink, ReceiptButton],
     selector: 'app-mercadopago-return',
     styleUrl: './mercadopago-return.css',
     templateUrl: './mercadopago-return.html',
@@ -60,6 +61,11 @@ export class MercadoPagoReturn implements OnInit, OnDestroy {
     refresh(): void {
         this.stopTimer();
         this.check(false);
+    }
+
+    /** La compra está confirmada de verdad: pedido pagado y pago aprobado. */
+    get hasReceipt(): boolean {
+        return this.order?.status === 'PAID' && this.payment?.status === 'APPROVED';
     }
 
     /** Solo si el pedido sigue vigente y no esta pagado. */

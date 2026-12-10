@@ -8,10 +8,11 @@ import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { MoneyPipe } from '../../../shared/money/money';
 import { Paginator } from '../../../shared/paginator/paginator';
+import { ReceiptButton } from '../../../shared/receipt/receipt-button';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 
 @Component({
-  imports: [MoneyPipe, CommonModule, RouterLink, Paginator],
+  imports: [MoneyPipe, CommonModule, RouterLink, Paginator, ReceiptButton],
   selector: 'app-order-list',
   styleUrl: './order-list.css',
   templateUrl: './order-list.html',

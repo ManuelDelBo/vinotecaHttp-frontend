@@ -32,9 +32,10 @@ import { ModalService } from '../../../shared/modal/modal.service';
 import { MoneyPipe } from '../../../shared/money/money';
 import { OrderSummaryPanel } from '../../../shared/order-summary/order-summary';
 import { PaymentReviewPanel } from '../../../shared/payment-review/payment-review';
+import { ReceiptButton } from '../../../shared/receipt/receipt-button';
 
 @Component({
-  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote, OrderSummaryPanel, PaymentReviewPanel],
+  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote, OrderSummaryPanel, PaymentReviewPanel, ReceiptButton],
   selector: 'app-order-detail',
   styleUrl: './order-detail.css',
   templateUrl: './order-detail.html',
