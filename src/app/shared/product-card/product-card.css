@@ -135,3 +135,21 @@ h3 {
     transform: none;
   }
 }
+
+@media (max-width: 600px) {
+  .image {
+    height: 160px;
+  }
+
+  .image img {
+    padding: 8px;
+  }
+
+  .info {
+    padding: 10px 10px 12px;
+  }
+
+  h3 {
+    font-size: 16px;
+  }
+}

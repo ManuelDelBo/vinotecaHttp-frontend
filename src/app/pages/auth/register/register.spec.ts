@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { DatePicker } from '../../../shared/date-picker/date-picker';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
@@ -338,11 +340,12 @@ describe('Register', () => {
 
   it('offers a date picker that blocks future days and years before 1900', async () => {
     await configure();
-    const field = element.querySelector('#birthDate') as HTMLInputElement;
+    const picker = harness.routeDebugElement!.query(By.directive(DatePicker)).componentInstance as DatePicker;
 
-    expect(field.type).toBe('date');
-    expect(field.getAttribute('min')).toBe('1900-01-01');
-    expect(field.getAttribute('max')).toBe(todayIso());
+    expect(element.querySelector('input[type="date"]')).toBeNull();
+    expect(element.querySelector('#birthDate')!.classList).toContain('dp-trigger');
+    expect(picker.min()).toBe('1900-01-01');
+    expect(picker.maxDate()).toBe(todayIso());
   });
 
   it('shows the backend message when it rejects the data (400)', async () => {

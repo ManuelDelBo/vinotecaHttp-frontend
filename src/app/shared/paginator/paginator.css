@@ -113,6 +113,35 @@
 @media (max-width: 560px) {
     .pg {
         justify-content: center;
+        padding: 14px 8px;
         text-align: center;
+    }
+
+    .pg-pages {
+        flex-wrap: nowrap;
+        justify-content: center;
+        width: 100%;
+        gap: 3px;
+    }
+
+    .pg-pages li {
+        flex: 1 1 0;
+        max-width: 40px;
+    }
+
+    .pg-btn {
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        padding: 0;
+    }
+
+    .pg-gap {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .pg-step-text {
+        display: none;
     }
 }

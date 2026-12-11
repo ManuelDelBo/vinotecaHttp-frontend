@@ -84,7 +84,7 @@
                 </div>
                 <div class="field">
                     <label for="receipt-date">Fecha de ingreso *</label>
-                    <input id="receipt-date" name="receivedOn" type="date" [max]="maxDate" [(ngModel)]="receivedOn">
+                    <app-date-picker inputId="receipt-date" label="fecha de ingreso" name="receivedOn" [max]="maxDate" [(ngModel)]="receivedOn" />
                 </div>
             </div>
 

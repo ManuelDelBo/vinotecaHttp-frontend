@@ -103,15 +103,15 @@
         @if (!editMode) {
         <!-- Fecha de nacimiento (solo al crear: debe ser de una persona mayor de edad) -->
         <label for="birthDate">Fecha de nacimiento</label>
-        <input
-            id="birthDate"
-            type="date"
+        <app-date-picker
+            inputId="birthDate"
+            label="fecha de nacimiento"
             name="birthDate"
             [(ngModel)]="user.birthDate"
             #birthDate="ngModel"
             required
-            [attr.min]="birthDateMin"
-            [attr.max]="maxBirthDate"
+            [min]="birthDateMin"
+            [max]="maxBirthDate"
         />
         @if (birthDate.touched && birthDateIssue(); as issue) {
             <small class="error" data-testid="birth-date-error">{{ birthDateMessages[issue] }}</small>

@@ -1,3 +1,4 @@
+import { DatePicker } from '../../../shared/date-picker/date-picker';
 import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -31,7 +32,7 @@ function normalize(text: string): string {
  */
 @Component({
     selector: 'app-stock-receipt',
-    imports: [FormsModule, MoneyPipe],
+    imports: [FormsModule, MoneyPipe, DatePicker],
     templateUrl: './stock-receipt.html',
     styleUrl: './stock-receipt.css'
 })

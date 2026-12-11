@@ -1,3 +1,4 @@
+import { DatePicker } from '../../../shared/date-picker/date-picker';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
@@ -25,7 +26,7 @@ import {
 } from '../../../shared/validation/user-rules';
 
 @Component({
-    imports: [FormsModule, PasswordToggle],
+    imports: [FormsModule, PasswordToggle, DatePicker],
     selector: 'app-user-form',
     styleUrl: './user-form.css',
     templateUrl: './user-form.html',

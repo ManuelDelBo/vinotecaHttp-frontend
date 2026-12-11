@@ -21,3 +21,9 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; list-style: disc; }
 li span { display: block; color: var(--wine-muted); }
 .error { margin: 0 0 12px; padding: 12px; border: 1px solid #e5b4b4; border-radius: 10px; background: #fbecee; color: #922d3c; }
+
+@media (max-width: 600px) {
+    label { margin-top: 12px; }
+    .actions { flex-direction: column-reverse; }
+    button { width: 100%; min-height: 44px; }
+}

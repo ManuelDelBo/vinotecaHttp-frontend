@@ -229,3 +229,36 @@ app-product-detail .variant-row .variant-row-data .current-stock strong { font-s
 .stock-page .stock-minimum-error {
     color: #b3261e;
 }
+
+.mobile-filters-toggle {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .mobile-filters-toggle {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    border: 1px solid var(--wine-border);
+    border-radius: 9px;
+    background: var(--wine-surface-alt);
+    color: var(--wine-text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .collapsible-filters:not(.is-open) > .filter-field {
+    display: none !important;
+  }
+}

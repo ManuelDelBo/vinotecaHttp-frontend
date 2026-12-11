@@ -1,4 +1,4 @@
-<div class="product-detail-page">
+<div class="product-detail-page" #page>
 
     <div class="detail-header">
         <button type="button" class="btn-back" (click)="goBack()">
@@ -77,6 +77,11 @@
                         {{ product.active ? 'Activo' : 'Deshabilitado' }}
                     </span>
                 </div>
+
+                <button type="button" class="jump-to-buy" *ngIf="!isManagementView"
+                    (click)="page.querySelector('.buy-section')?.scrollIntoView({ behavior: 'smooth' })">
+                    Ver precios y variantes ↓
+                </button>
 
                 <p class="description">
                     {{ product.description || 'Sin descripción disponible.' }}

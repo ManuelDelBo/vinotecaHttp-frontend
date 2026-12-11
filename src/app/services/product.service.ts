@@ -158,6 +158,13 @@ export class ProductService {
         return this.listProducts(this.catalogUrl, query, request);
     }
 
+    /** Los más vendidos (ventas reales), del primero al último. Público. */
+    getBestSellers(limit = 12): Observable<Product[]> {
+        return this.http.get<any[]>(`${this.catalogUrl}/best-sellers`, { params: { limit } }).pipe(
+            map(products => products.map(product => this.mapProduct(product)))
+        );
+    }
+
     /** Solo estos productos del catálogo (imagen y datos de filtro de las ofertas), en tandas del máximo del servidor. */
     getCatalogProductsByIds(ids: readonly string[]): Observable<Product[]> {
         if (ids.length === 0) {

@@ -111,10 +111,10 @@
                             [detail]="item.promotionDetail" [discountAmount]="item.discountAmount"
                             [showInternalName]="isStaff" />
                     </div>
-                    <div class="item-quantity">{{ item.quantity }}</div>
+                    <div class="item-quantity" data-label="Cantidad">{{ item.quantity }}</div>
                     <!-- Con desglose: precio de lista. Pedido anterior al desglose: el unitario guardado, como siempre. -->
-                    <div class="item-price">{{ (item.originalUnitPrice ?? item.unitPrice) | money }}</div>
-                    <div class="item-subtotal">{{ item.subtotal | money }}</div>
+                    <div class="item-price" [attr.data-label]="order.itemsOriginalTotal != null ? 'Precio de lista' : 'Precio unitario'">{{ (item.originalUnitPrice ?? item.unitPrice) | money }}</div>
+                    <div class="item-subtotal" data-label="Subtotal">{{ item.subtotal | money }}</div>
                 </div>
             </div>
 

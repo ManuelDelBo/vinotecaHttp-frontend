@@ -12,6 +12,7 @@
 
 @if (open()) {
     <div class="panel" id="customer-bell-panel" role="dialog" aria-label="Notificaciones">
+        <button type="button" class="panel-close" (click)="close()" aria-label="Cerrar notificaciones">&times;</button>
         <section aria-labelledby="customer-bell-title">
             <div class="section-head">
                 <h2 id="customer-bell-title">Notificaciones</h2>
