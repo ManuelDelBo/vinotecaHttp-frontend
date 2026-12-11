@@ -25,6 +25,40 @@ export interface ProductQuery {
     order?: string;
 }
 
+/** Cómo responde el backend: el identificador llega como `externalId` y se traduce a `id` solo acá (`mapProduct`). */
+interface ProductImageResponse {
+    externalId: string;
+    imagePath: string;
+    url?: string | null;
+    principal: boolean;
+}
+
+interface ProductResponse {
+    externalId: string;
+    name: string;
+    description: string;
+    active: boolean;
+    supplierId: string;
+    supplierName: string;
+    categoryId: string;
+    categoryName: string;
+    brandId: string;
+    brandName: string;
+    principalImagePath?: string | null;
+    images?: ProductImageResponse[] | null;
+    minPrice?: number | string | null;
+    hasActiveVariants?: boolean;
+    availableStock?: number;
+    available?: boolean;
+}
+
+interface ProductDeleteBackendResponse {
+    productExternalId: string;
+    productName: string;
+    active: boolean;
+    disabledVariants?: { externalId: string; attribute: string }[] | null;
+}
+
 @Service()
 export class ProductService {
 
@@ -41,7 +75,7 @@ export class ProductService {
         return url.startsWith('http') ? url : `${this.apiUrl}${url}`;
     }
 
-    private mapProduct(product: any): Product {
+    private mapProduct(product: ProductResponse): Product {
         return {
             id: product.externalId,
             name: product.name,
@@ -54,7 +88,7 @@ export class ProductService {
             brandId: product.brandId,
             brandName: product.brandName,
             principalImagePath: this.toAbsoluteUrl(product.principalImagePath),
-            images: (product.images ?? []).map((image: any) => ({
+            images: (product.images ?? []).map((image) => ({
                 id: image.externalId,
                 imagePath: image.imagePath,
                 url: this.toAbsoluteUrl(image.url) ?? '',
@@ -87,25 +121,25 @@ export class ProductService {
             }
         }
 
-        return this.http.get<BackendPage<any>>(url, { params }).pipe(
+        return this.http.get<BackendPage<ProductResponse>>(url, { params }).pipe(
             map(body => fromBackendPage(body, product => this.mapProduct(product)))
         );
     }
 
     getProductById(id: string) {
-        return this.http.get<any>(`${this.url}/${id}`).pipe(
+        return this.http.get<ProductResponse>(`${this.url}/${id}`).pipe(
             map(product => this.mapProduct(product))
         );
     }
 
     getInactiveProductById(id: string) {
-        return this.http.get<any>(`${this.url}/inactive/${id}`).pipe(
+        return this.http.get<ProductResponse>(`${this.url}/inactive/${id}`).pipe(
             map(product => this.mapProduct(product))
         );
     }
 
     createProduct(product: ProductRequest) {
-        return this.http.post<any>(this.url, product).pipe(
+        return this.http.post<ProductResponse>(this.url, product).pipe(
             map(response => this.mapProduct(response))
         );
     }
@@ -115,24 +149,24 @@ export class ProductService {
      * no se crea nada y el alta se puede reintentar tal cual.
      */
     createProductWithVariants(product: ProductRequest, variants: NewVariantRequest[]) {
-        return this.http.post<any>(`${this.url}/with-variants`, { product, variants }).pipe(
+        return this.http.post<ProductResponse>(`${this.url}/with-variants`, { product, variants }).pipe(
             map(response => this.mapProduct(response))
         );
     }
 
     updateProduct(id: string, product: ProductRequest) {
-        return this.http.put<any>(`${this.url}/${id}`, product).pipe(
+        return this.http.put<ProductResponse>(`${this.url}/${id}`, product).pipe(
             map(response => this.mapProduct(response))
         );
     }
 
     deleteProduct(id: string) {
-        return this.http.delete<any>(`${this.url}/${id}`).pipe(
+        return this.http.delete<ProductDeleteBackendResponse>(`${this.url}/${id}`).pipe(
             map(response => ({
                 productId: response.productExternalId,
                 productName: response.productName,
                 active: response.active,
-                disabledVariants: (response.disabledVariants ?? []).map((variant: any) => ({
+                disabledVariants: (response.disabledVariants ?? []).map((variant) => ({
                     id: variant.externalId,
                     attribute: variant.attribute
                 }))
@@ -160,7 +194,7 @@ export class ProductService {
 
     /** Los más vendidos (ventas reales), del primero al último. Público. */
     getBestSellers(limit = 12): Observable<Product[]> {
-        return this.http.get<any[]>(`${this.catalogUrl}/best-sellers`, { params: { limit } }).pipe(
+        return this.http.get<ProductResponse[]>(`${this.catalogUrl}/best-sellers`, { params: { limit } }).pipe(
             map(products => products.map(product => this.mapProduct(product)))
         );
     }

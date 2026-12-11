@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../models/order';
+import { OrderSummary } from '../../../models/order';
 import { paymentDeadlineText } from '../../../models/order';
 import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
@@ -17,6 +17,8 @@ import { todayIso } from '../../../shared/validation/user-rules';
 import {
   ORDER_SORT_OPTIONS, OrderFilters, SEARCH_MAX_LENGTH, cleanFilters, listQueryParams, readListState
 } from './order-filters';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
+import { formatOrderNumber, orderStatusClass, orderStatusLabel } from '../../../shared/order-summary/order-format';
 
 @Component({
   imports: [MoneyPipe, CommonModule, FormsModule, RouterLink, Paginator, ReceiptButton, DatePicker],
@@ -213,7 +215,7 @@ export class OrderList implements OnInit, OnDestroy {
         }
 
         this.loading = false;
-        this.errorMessage = this.resolveError(error, 'No se pudieron cargar los pedidos.');
+        this.errorMessage = apiErrorMessage(error, 'No se pudieron cargar los pedidos.');
         this.cdr.markForCheck();
       }
     });
@@ -244,27 +246,13 @@ export class OrderList implements OnInit, OnDestroy {
     });
   }
 
-  statusLabel(status: OrderStatus): string {
-    return ORDER_STATUS_LABELS[status] ?? status;
-  }
+  readonly statusLabel = orderStatusLabel;
+  readonly statusClass = orderStatusClass;
 
-  statusClass(status: OrderStatus): string {
-    return `status-${status.toLowerCase()}`;
-  }
-
-  orderNumber(id: string): string {
-    return `#${id.slice(0, 8).toUpperCase()}`;
-  }
+  readonly orderNumber = formatOrderNumber;
 
   trackById(_index: number, order: OrderSummary): string {
     return order.id;
   }
 
-  private resolveError(error: any, fallback: string): string {
-    if (typeof error?.error === 'string' && error.error.trim()) {
-      return error.error;
-    }
-
-    return error?.error?.message || fallback;
-  }
 }

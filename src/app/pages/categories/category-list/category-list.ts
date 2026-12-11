@@ -6,6 +6,7 @@ import { Category } from '../../../models/category';
 import { NameList, filterByName } from '../../../shared/admin/name-list/name-list';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page';
 import { paginate } from '../../../shared/pagination/page-utils';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
 
 interface PendingDeletion {
     id: string;
@@ -163,19 +164,12 @@ export class CategoryList implements OnInit {
             error: (error) => {
                 this.deleting.set(false);
                 this.pendingDeletion.set(null);
-                this.mensaje.set(this.resolveError(error, 'No se pudo eliminar la categoría.'));
+                this.mensaje.set(apiErrorMessage(error, 'No se pudo eliminar la categoría.'));
                 this.cdr.markForCheck();
             }
         });
     }
 
-    private resolveError(error: any, fallback: string): string {
-        if (typeof error?.error === 'string' && error.error.trim()) {
-            return error.error;
-        }
-
-        return error?.error?.message || fallback;
-    }
 
     loadInactiveCategories(): void {
         this.categoryService.getInactiveCategories().subscribe(data => {
