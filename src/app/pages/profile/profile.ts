@@ -487,7 +487,7 @@ export class Profile implements OnInit {
                 this.deletingAddress.set(false);
                 this.pendingDeletion.set(null);
                 this.addressError.set(
-                    this.resolveError(error, 'No se pudo eliminar la dirección.')
+                    apiErrorMessage(error, 'No se pudo eliminar la dirección.')
                 );
                 this.cdr.markForCheck();
             }
@@ -570,11 +570,4 @@ export class Profile implements OnInit {
         this.editingAddress.set(null);
     }
 
-    private resolveError(error: any, fallback: string): string {
-        if (typeof error?.error === 'string' && error.error.trim()) {
-            return error.error;
-        }
-
-        return error?.error?.message || fallback;
-    }
 }

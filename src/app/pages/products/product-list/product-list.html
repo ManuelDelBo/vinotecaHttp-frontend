@@ -6,7 +6,7 @@
             <h1>{{ isManagement ? 'Gestión de productos' : 'Nuestros productos' }}</h1>
             <p>
                 {{ isManagement
-                    ? 'Administrá los productos de tu corralón.'
+                    ? 'Administrá los productos de tu vinoteca.'
                     : 'Conocé los productos disponibles.' }}
             </p>
         </div>
@@ -55,7 +55,7 @@
         </div>
     </div>
 
-    <div class="filters" *ngIf="isManagement">
+    <div class="filters collapsible-filters" [class.is-open]="filtersOpen" *ngIf="isManagement">
 
         <div class="search-field">
             <label for="searchName">Buscar producto</label>
@@ -96,6 +96,11 @@
                 </option>
             </select>
         </div>
+
+        <button type="button" class="mobile-filters-toggle" [attr.aria-expanded]="filtersOpen"
+            (click)="filtersOpen = !filtersOpen">
+            {{ filtersOpen ? 'Ocultar filtros' : 'Más filtros' }}{{ activeFilterCount ? ' (' + activeFilterCount + ')' : '' }}
+        </button>
 
         <div class="filter-actions">
             <button class="btn-primary" (click)="search()">Buscar</button>

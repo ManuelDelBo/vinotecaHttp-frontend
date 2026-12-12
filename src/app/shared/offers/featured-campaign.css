@@ -138,6 +138,20 @@
   }
 }
 
+/* Celular: a todo el ancho y pegada a la portada */
+@media (max-width: 700px) {
+  .featured-campaign {
+    padding: 0;
+  }
+
+  .banner {
+    min-height: 200px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .banner-link {
     transition: none;

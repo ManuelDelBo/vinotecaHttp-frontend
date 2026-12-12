@@ -22,6 +22,10 @@ export function receiptFileName(orderId: string): string {
     @if (allowed) {
       <button type="button" data-testid="receipt-button" [class.compact]="compact()" [disabled]="downloading()"
         [attr.aria-label]="'Descargar comprobante del pedido #' + number()" (click)="download()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
+        </svg>
         {{ downloading() ? 'Descargando...' : 'Descargar comprobante' }}
       </button>
       @if (error(); as message) {
@@ -32,6 +36,10 @@ export function receiptFileName(orderId: string): string {
   styles: [`
     :host { display: block; }
     button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       padding: 10px 16px;
       border: 1px solid var(--wine-border);
       border-radius: 8px;
@@ -43,6 +51,7 @@ export function receiptFileName(orderId: string): string {
       cursor: pointer;
       transition: background-color .2s ease, color .2s ease, border-color .2s ease;
     }
+    svg { width: 16px; height: 16px; flex-shrink: 0; }
     button.compact { padding: 8px 12px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
     button:hover:not(:disabled) { background: var(--wine-primary-fill); border-color: var(--wine-primary); color: #ffffff; }
     button:disabled { cursor: progress; opacity: .7; }

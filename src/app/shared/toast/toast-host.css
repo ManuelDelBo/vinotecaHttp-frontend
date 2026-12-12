@@ -135,7 +135,8 @@
     .toast-region {
         right: 16px;
         left: 16px;
-        bottom: calc(16px + env(safe-area-inset-bottom));
+        top: calc(66px + env(safe-area-inset-top));
+        bottom: auto;
         width: auto;
     }
 

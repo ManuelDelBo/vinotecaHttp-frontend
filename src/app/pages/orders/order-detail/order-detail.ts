@@ -1,3 +1,4 @@
+import { ORDER_LIST_QUERY_KEYS } from '../order-list/order-filters';
 import { CommonModule } from '@angular/common';
 import { PromoNote } from '../../../shared/promo-note/promo-note';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
@@ -7,10 +8,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   CANCELLATION_REASON_LABELS,
   DELIVERY_TYPE_LABELS,
-  ORDER_STATUS_LABELS,
   DeliveryType,
   Order,
-  OrderStatus,
   formatDeliveryAddress
 } from '../../../models/order';
 import { OrderItem } from '../../../models/order-item';
@@ -33,6 +32,8 @@ import { MoneyPipe } from '../../../shared/money/money';
 import { OrderSummaryPanel } from '../../../shared/order-summary/order-summary';
 import { PaymentReviewPanel } from '../../../shared/payment-review/payment-review';
 import { ReceiptButton } from '../../../shared/receipt/receipt-button';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
+import { formatOrderNumber, orderStatusClass, orderStatusLabel } from '../../../shared/order-summary/order-format';
 
 @Component({
   imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote, OrderSummaryPanel, PaymentReviewPanel, ReceiptButton],
@@ -146,8 +147,10 @@ export class OrderDetail implements OnInit {
   }
 
   get listQueryParams(): Record<string, string> {
-    return this.isStaff && this.userId
-      ? { userId: this.userId, userName: this.userName }
+    return this.isStaff
+      ? Object.fromEntries(ORDER_LIST_QUERY_KEYS
+        .map(key => [key, this.route.snapshot.queryParamMap.get(key)])
+        .filter(([, value]) => !!value))
       : {};
   }
 
@@ -202,7 +205,7 @@ export class OrderDetail implements OnInit {
       },
       error: error => {
         this.loading = false;
-        this.errorMessage = this.resolveError(error, 'No se pudo cargar el pedido.');
+        this.errorMessage = apiErrorMessage(error, 'No se pudo cargar el pedido.');
         this.cdr.markForCheck();
       }
     });
@@ -249,7 +252,7 @@ export class OrderDetail implements OnInit {
       },
       error: error => {
         this.paying = false;
-        this.paymentError = this.resolveError(error, 'No se pudo procesar el pago.');
+        this.paymentError = apiErrorMessage(error, 'No se pudo procesar el pago.');
         this.cdr.markForCheck();
       }
     });
@@ -277,7 +280,7 @@ export class OrderDetail implements OnInit {
         this.paying = false;
         this.paymentError = error?.status === 503
           ? 'Mercado Pago no está disponible en este momento.'
-          : this.resolveError(error, 'No se pudo iniciar el pago con Mercado Pago.');
+          : apiErrorMessage(error, 'No se pudo iniciar el pago con Mercado Pago.');
         this.cdr.markForCheck();
       }
     });
@@ -317,19 +320,14 @@ export class OrderDetail implements OnInit {
       },
       error: error => {
         this.cancelling = false;
-        this.errorMessage = this.resolveError(error, 'No se pudo cancelar el pedido.');
+        this.errorMessage = apiErrorMessage(error, 'No se pudo cancelar el pedido.');
         this.cdr.markForCheck();
       }
     });
   }
 
-  statusLabel(status: OrderStatus): string {
-    return ORDER_STATUS_LABELS[status] ?? status;
-  }
-
-  statusClass(status: OrderStatus): string {
-    return `status-${status.toLowerCase()}`;
-  }
+  readonly statusLabel = orderStatusLabel;
+  readonly statusClass = orderStatusClass;
 
   deliveryLabel(deliveryType: DeliveryType): string {
     return DELIVERY_TYPE_LABELS[deliveryType] ?? deliveryType;
@@ -355,9 +353,7 @@ export class OrderDetail implements OnInit {
     return formatDeliveryAddress(this.order?.delivery);
   }
 
-  orderNumber(id: string): string {
-    return `#${id.slice(0, 8).toUpperCase()}`;
-  }
+  readonly orderNumber = formatOrderNumber;
 
   itemTitle(item: OrderItem): string {
     return item.productName || `Variante ${item.productVariantId.slice(0, 8).toUpperCase()}`;
@@ -390,11 +386,4 @@ export class OrderDetail implements OnInit {
     });
   }
 
-  private resolveError(error: any, fallback: string): string {
-    if (typeof error?.error === 'string' && error.error.trim()) {
-      return error.error;
-    }
-
-    return error?.error?.message || fallback;
-  }
 }

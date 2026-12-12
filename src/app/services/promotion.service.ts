@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 import { map, Observable, tap } from 'rxjs';
 
 import { API_URL } from '../config/api';
+import { ScheduleStatus } from '../models/campaign';
 import { Page, PageRequest } from '../models/page';
 import {
     Promotion,
@@ -11,11 +12,50 @@ import {
     PromotionScope,
     PromotionScopeRequest,
     PromotionScopeType,
+    PromotionType,
     PromotionVariantRequest
 } from '../models/promotion';
 import { fromBackendDateTime, toBackendDateTime } from '../shared/datetime/local-datetime';
 import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
 import { OffersService } from './offers.service';
+
+/** Cómo responde el backend: los importes pueden llegar como número o texto y varios campos pueden faltar. */
+interface PromotionScopeResponse {
+    type: PromotionScopeType;
+    targetId: string;
+    targetName: string;
+}
+
+interface PromotionVariantResponse {
+    variantId: string;
+    productId: string;
+    productName: string;
+    attribute: string;
+    price: number | string;
+    fixedPrice?: number | string | null;
+    participating?: boolean | null;
+}
+
+interface PromotionResponse {
+    id: string;
+    name: string;
+    type: PromotionType;
+    discountValue?: number | string | null;
+    buyQty?: number | null;
+    payQty?: number | null;
+    detail?: string | null;
+    startAt: string;
+    endAt: string;
+    active?: boolean | null;
+    status: ScheduleStatus;
+    campaignId?: string | null;
+    campaignName?: string | null;
+    campaignSlug?: string | null;
+    scopes?: PromotionScopeResponse[] | null;
+    variants?: PromotionVariantResponse[] | null;
+    createdAt: string;
+    updatedAt: string;
+}
 
 /**
  * Administración de promociones (`/api/promotions`). Cada método usa un endpoint existente del backend; los permisos
@@ -47,31 +87,31 @@ export class PromotionService {
             params = params.set('independent', String(filters.independent));
         }
 
-        return this.http.get<BackendPage<any>>(this.url, { params }).pipe(
+        return this.http.get<BackendPage<PromotionResponse>>(this.url, { params }).pipe(
             map(body => fromBackendPage(body, promotion => this.toPromotion(promotion)))
         );
     }
 
     getById(id: string): Observable<Promotion> {
-        return this.http.get<any>(`${this.url}/${id}`).pipe(map(promotion => this.toPromotion(promotion)));
+        return this.http.get<PromotionResponse>(`${this.url}/${id}`).pipe(map(promotion => this.toPromotion(promotion)));
     }
 
     /** Alta (inactiva). Puede traer sus variantes y alcances iniciales. */
     create(request: PromotionRequest): Observable<Promotion> {
-        return this.http.post<any>(this.url, this.toBody(request, true)).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
+        return this.http.post<PromotionResponse>(this.url, this.toBody(request, true)).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     /** Edición de la definición: no toca variantes ni alcances. Reenvía siempre `campaignId` (nulo = independiente). */
     update(id: string, request: PromotionRequest): Observable<Promotion> {
-        return this.http.put<any>(`${this.url}/${id}`, this.toBody(request, false)).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
+        return this.http.put<PromotionResponse>(`${this.url}/${id}`, this.toBody(request, false)).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     activate(id: string): Observable<Promotion> {
-        return this.http.post<any>(`${this.url}/${id}/activate`, {}).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
+        return this.http.post<PromotionResponse>(`${this.url}/${id}/activate`, {}).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     deactivate(id: string): Observable<Promotion> {
-        return this.http.post<any>(`${this.url}/${id}/deactivate`, {}).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
+        return this.http.post<PromotionResponse>(`${this.url}/${id}/deactivate`, {}).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     // ------------------------------------------------------------------ campaña
@@ -97,36 +137,36 @@ export class PromotionService {
 
     /** Suma variantes (o cambia el precio fijo de las que ya están). Solo variantes activas de productos activos. */
     addVariants(id: string, variants: PromotionVariantRequest[]): Observable<Promotion> {
-        return this.http.post<any>(`${this.url}/${id}/variants`, { variants: variants.map(variant => this.toVariantBody(variant)) })
+        return this.http.post<PromotionResponse>(`${this.url}/${id}/variants`, { variants: variants.map(variant => this.toVariantBody(variant)) })
             .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     removeVariant(id: string, variantId: string): Observable<Promotion> {
-        return this.http.delete<any>(`${this.url}/${id}/variants/${variantId}`).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
+        return this.http.delete<PromotionResponse>(`${this.url}/${id}/variants/${variantId}`).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     /** Acción manual: suma las variantes activas que el producto tiene hoy (las que cree después NO se suman solas). */
     addProductVariants(id: string, productId: string, fixedPrice?: number | null): Observable<Promotion> {
         const body = fixedPrice === null || fixedPrice === undefined ? {} : { fixedPrice };
 
-        return this.http.post<any>(`${this.url}/${id}/variants/products/${productId}`, body)
+        return this.http.post<PromotionResponse>(`${this.url}/${id}/variants/products/${productId}`, body)
             .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     // ------------------------------------------------------------------ alcances dinámicos
 
     getScopes(id: string): Observable<PromotionScope[]> {
-        return this.http.get<any[]>(`${this.url}/${id}/scopes`).pipe(map(scopes => scopes.map(scope => this.toScope(scope))));
+        return this.http.get<PromotionScopeResponse[]>(`${this.url}/${id}/scopes`).pipe(map(scopes => scopes.map(scope => this.toScope(scope))));
     }
 
     /** Asocia productos, categorías o marcas completos. Dinámico: lo creado o movido después entra o sale solo. */
     addScopes(id: string, scopes: PromotionScopeRequest[]): Observable<Promotion> {
-        return this.http.post<any>(`${this.url}/${id}/scopes`, { scopes })
+        return this.http.post<PromotionResponse>(`${this.url}/${id}/scopes`, { scopes })
             .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
     removeScope(id: string, type: PromotionScopeType, targetId: string): Observable<Promotion> {
-        return this.http.delete<any>(`${this.url}/${id}/scopes/${type}/${targetId}`)
+        return this.http.delete<PromotionResponse>(`${this.url}/${id}/scopes/${type}/${targetId}`)
             .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
@@ -188,11 +228,11 @@ export class PromotionService {
         };
     }
 
-    private toScope(scope: any): PromotionScope {
+    private toScope(scope: PromotionScopeResponse): PromotionScope {
         return { type: scope.type, targetId: scope.targetId, targetName: scope.targetName };
     }
 
-    private toPromotion(promotion: any): Promotion {
+    private toPromotion(promotion: PromotionResponse): Promotion {
         return {
             id: promotion.id,
             name: promotion.name,
@@ -208,8 +248,8 @@ export class PromotionService {
             campaignId: promotion.campaignId ?? null,
             campaignName: promotion.campaignName ?? null,
             campaignSlug: promotion.campaignSlug ?? null,
-            scopes: (promotion.scopes ?? []).map((scope: any) => this.toScope(scope)),
-            variants: (promotion.variants ?? []).map((variant: any) => ({
+            scopes: (promotion.scopes ?? []).map((scope) => this.toScope(scope)),
+            variants: (promotion.variants ?? []).map((variant) => ({
                 variantId: variant.variantId,
                 productId: variant.productId,
                 productName: variant.productName,

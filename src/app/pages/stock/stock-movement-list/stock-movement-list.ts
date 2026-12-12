@@ -42,6 +42,12 @@ interface AdjustForm {
     styleUrl: './stock-movement-list.css'
 })
 export class StockMovementList implements OnInit {
+  filtersOpen = false;
+
+  get activeFilterCount(): number {
+    return [this.searchUuid, this.selectedCategory, this.selectedBrand, this.selectedSupplier].filter(Boolean).length;
+  }
+
 
     private variantService = inject(ProductVariantService);
     private stockMovementService = inject(StockMovementService);
@@ -103,7 +109,7 @@ export class StockMovementList implements OnInit {
 
     rows: StockRow[] = [];
     rowsPage = 0;
-    rowsSize = DEFAULT_PAGE_SIZE;
+    rowsSize = window.innerWidth <= 700 ? 10 : DEFAULT_PAGE_SIZE;
     rowsTotal = 0;
     rowsTotalPages = 0;
     lowStockCount = 0;

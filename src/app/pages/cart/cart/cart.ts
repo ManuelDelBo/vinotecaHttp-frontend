@@ -16,6 +16,7 @@ import { discountLabel } from '../../../shared/offers/discount-label';
 import { lineTotal, listPrice } from '../../../shared/offers/line-prices';
 import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
 import { MoneyPipe } from '../../../shared/money/money';
+import { formatOrderNumber } from '../../../shared/order-summary/order-format';
 
 @Component({
   imports: [MoneyPipe, CommonModule, RouterLink],
@@ -157,7 +158,7 @@ export class Cart implements OnInit {
   }
 
   orderNumber(order: Order): string {
-    return `#${order.id.slice(0, 8).toUpperCase()}`;
+    return formatOrderNumber(order.id);
   }
 
   async cancelPendingOrder(order: Order): Promise<void> {

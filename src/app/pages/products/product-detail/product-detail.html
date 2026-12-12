@@ -1,4 +1,4 @@
-<div class="product-detail-page">
+<div class="product-detail-page" #page>
 
     <div class="detail-header">
         <button type="button" class="btn-back" (click)="goBack()">
@@ -78,6 +78,11 @@
                     </span>
                 </div>
 
+                <button type="button" class="jump-to-buy" *ngIf="!isManagementView"
+                    (click)="page.querySelector('.buy-section')?.scrollIntoView({ behavior: 'smooth' })">
+                    Ver precios y variantes ↓
+                </button>
+
                 <p class="description">
                     {{ product.description || 'Sin descripción disponible.' }}
                 </p>
@@ -132,13 +137,23 @@
 
                     <span class="variant-option-top">
                         <strong>{{ variant.attribute }}</strong>
-                        <span class="variant-price">{{ variant.price | money }}</span>
+                        <span class="variant-prices" *ngIf="discountedUnit(variant) as unit; else listPrice">
+                            <del class="variant-price-before" data-testid="variant-price-before"><span class="sr-only">Precio anterior: </span>{{ unit.originalTotal | money }}</del>
+                            <span class="variant-price" data-testid="variant-price-final"><span class="sr-only">Precio con descuento: </span>{{ unit.lineTotal | money }}</span>
+                        </span>
+                        <ng-template #listPrice>
+                            <span class="variant-price">{{ variant.price | money }}</span>
+                        </ng-template>
                     </span>
 
-                    <!-- Beneficio de ESTA variante (el precio de lista no cambia: el descuento depende de la cantidad). -->
+                    <!-- Beneficio de ESTA variante. -->
                     <span class="variant-offer" data-testid="variant-offer" *ngIf="offerOf(variant) as offer">
                         <span class="variant-offer-badge" data-testid="variant-offer-badge">{{ offer.badge }}</span>
                         <span class="variant-offer-until" *ngIf="offer.endAt">Vigente hasta el {{ offer.endAt | date:'dd/MM/yyyy' }}</span>
+                    </span>
+
+                    <span class="variant-bundle" data-testid="variant-bundle" *ngIf="offerOf(variant)?.bundle as bundle">
+                        Llevás {{ bundle.buy }} y pagás {{ bundle.pay }}
                     </span>
 
                     <span class="variant-stock" [class.out]="variant.stock <= 0">
@@ -188,6 +203,29 @@
                     <p class="quote-note" role="status" data-testid="quote-error" *ngIf="quoteState === 'error'">
                         No pudimos calcular el total en este momento. Se confirma en el carrito.
                     </p>
+
+                    <!-- Promoción por cantidad: los importes son los que cotiza el backend. -->
+                    <div class="bundle-offer" data-testid="bundle-offer" role="status" *ngIf="selectedBundle as bundle">
+                        <strong>{{ bundle.detail }}: llevás {{ bundle.buy }} y pagás {{ bundle.pay }}</strong>
+
+                        <ng-container *ngIf="bundlePending">
+                            <ng-container *ngIf="selectedStock >= bundle.buy; else noStockForBundle">
+                                <span>Todavía no estás aprovechando la promoción {{ bundle.detail }}.</span>
+                                <ng-container *ngIf="bundlePreview as preview">
+                                    <span data-testid="bundle-preview">Llevando {{ bundle.buy }} pagás {{ preview.lineTotal | money }} y ahorrás {{ preview.discountAmount | money }}.</span>
+                                    <button type="button" class="btn-bundle" data-testid="bundle-select" *ngIf="!isStaff"
+                                        (click)="selectBundleQuantity()">Llevar {{ bundle.buy }} unidades</button>
+                                </ng-container>
+                            </ng-container>
+                            <ng-template #noStockForBundle>
+                                <span>No hay stock suficiente para aprovecharla.</span>
+                            </ng-template>
+                        </ng-container>
+
+                        <span data-testid="bundle-applied" *ngIf="bundleApplied as applied">
+                            Estás aprovechando la promoción: pagás {{ applied.lineTotal | money }} y ahorrás {{ applied.discountAmount | money }}.
+                        </span>
+                    </div>
                 </div>
 
                 <p class="guest-note" role="note" data-testid="staff-cart-note" *ngIf="isStaff">

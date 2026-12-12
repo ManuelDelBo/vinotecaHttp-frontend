@@ -420,3 +420,20 @@
     margin-top: 8px;
     font-size: 12px;
 }
+
+@media (max-width: 600px) {
+    .acciones-usuario {
+        width: 100%;
+    }
+
+    .acciones-usuario a,
+    .acciones-usuario button {
+        flex: 1 1 0;
+        min-height: 44px;
+        white-space: nowrap;
+    }
+
+    #btn-volver {
+        min-height: 44px;
+    }
+}

@@ -781,16 +781,56 @@ describe('Header', () => {
       });
     }
 
-    it('sits next to the cart, before it, without replacing any existing access', async () => {
+    it('goes on the left with the theme, with the brand and links in the middle and the account on the right', async () => {
       await configure(['ROLE_CUSTOMER'], true);
 
-      const nav = (fixture.nativeElement as HTMLElement).querySelector('nav')!;
-      const order = Array.from(nav.children).map(child => child.tagName.toLowerCase() + (child.className ? '.' + child.className.split(' ')[0] : ''));
+      const header = (fixture.nativeElement as HTMLElement).querySelector('header')!;
+      const zones = Array.from(header.children).map(child => child.className.split(' ')[0]);
 
-      expect(order.indexOf('app-global-search')).toBeGreaterThan(order.indexOf('div.offers-menu'));
-      expect(order.indexOf('app-global-search')).toBeLessThan(order.indexOf('a.nav-icon-link'));
-      expect(nav.querySelector('.cart-link')).not.toBeNull();
-      expect(nav.querySelector('.profile-toggle')).not.toBeNull();
+      expect(zones.slice(0, 4)).toEqual(['header-left', 'brand', 'nav', 'header-right']);
+      expect(header.querySelector('.header-left app-global-search')).not.toBeNull();
+      expect(header.querySelector('.header-left .theme-toggle')).not.toBeNull();
+      expect(header.querySelector('.header-right .cart-link')).not.toBeNull();
+      expect(header.querySelector('.header-right .profile-toggle')).not.toBeNull();
+      expect(header.querySelectorAll('.cart-link, .theme-toggle, app-global-search')).toHaveLength(3);
+    });
+  });
+
+  describe('mobile menus', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const click = (selector: string) => {
+      root().querySelector<HTMLElement>(selector)!.click();
+      fixture.detectChanges();
+    };
+
+    it('opens the hamburger with the links and the theme, and closes it after choosing', async () => {
+      await configure([], false);
+
+      click('.menu-toggle');
+      expect(root().querySelector('.nav')?.classList).toContain('is-open');
+      expect(root().querySelector('.nav .menu-theme')?.textContent).toMatch(/Modo (claro|oscuro)/);
+      expect(root().querySelector('.nav .menu-management')).toBeNull();
+
+      click('.nav a[href="/products"]');
+      expect(root().querySelector('.nav')?.classList).not.toContain('is-open');
+    });
+
+    it('offers the internal management inside the menu to the staff', async () => {
+      await configure(['ROLE_ADMIN'], true);
+
+      expect(root().querySelector('.nav .menu-management')?.getAttribute('href')).toBe('/management');
+    });
+
+    it('unfolds sign in and sign up from the person icon for guests', async () => {
+      await configure([], false);
+
+      click('.guest-toggle');
+      expect(root().querySelector('.guest-links')?.classList).toContain('is-open');
+      expect(root().querySelector('.guest-links a[href="/login"]')).not.toBeNull();
+      expect(root().querySelector('.guest-links a[href="/register"]')).not.toBeNull();
+
+      click('.brand');
+      expect(root().querySelector('.guest-links')?.classList).not.toContain('is-open');
     });
   });
 });

@@ -72,3 +72,52 @@ tr.adjustment td {
 .muted {
     opacity: .75;
 }
+
+@media (max-width: 700px) {
+    .actions button,
+    .actions a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    table,
+    tbody,
+    tr,
+    td {
+        display: block;
+    }
+
+    thead {
+        display: none;
+    }
+
+    tr {
+        margin-bottom: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--wine-border);
+        border-radius: 10px;
+        background: var(--wine-surface);
+    }
+
+    td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 0;
+        border: 0;
+        white-space: normal;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    td[data-label]::before {
+        content: attr(data-label);
+        color: var(--wine-muted);
+        text-align: left;
+    }
+
+    td:empty {
+        display: none;
+    }
+}

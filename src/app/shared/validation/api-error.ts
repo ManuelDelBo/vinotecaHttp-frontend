@@ -1,10 +1,12 @@
 /**
  * Convierte un error HTTP del backend en un mensaje para mostrar.
  *
- * El backend responde de dos formas:
+ * El backend responde de tres formas (ver GlobalExceptionHandler):
  *  - texto plano (reglas de negocio, 404, 409): se muestra tal cual;
  *  - un objeto `{ campo: mensaje }` cuando falla la validación (400): se
- *    arma un mensaje en español con los campos a revisar.
+ *    arma un mensaje en español con los campos a revisar;
+ *  - un objeto `{ code, message, ... }` en los errores que la pantalla distingue por `code`: se usa `message`.
+ * Los 401 (`{ error, status, path }`) no se leen acá: el interceptor cierra la sesión por el código.
  */
 export function apiErrorMessage(
     error: any,

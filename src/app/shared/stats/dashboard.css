@@ -197,7 +197,7 @@ tbody th small { display: block; color: var(--dash-muted); font-weight: 400; }
 
 @media (max-width: 520px) {
     .dashboard { padding-top: 22px; }
-    .kpis, .kpis-3 { grid-template-columns: minmax(0, 1fr); }
+    .kpis, .kpis-3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
     .card { padding: 14px; }
     .order-states li { flex: 1 1 100%; }
 

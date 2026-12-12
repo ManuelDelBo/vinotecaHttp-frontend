@@ -12,6 +12,7 @@
 
 @if (open()) {
     <div class="panel" id="payment-bell-panel" role="dialog" aria-label="Notificaciones">
+        <button type="button" class="panel-close" (click)="close()" aria-label="Cerrar notificaciones">&times;</button>
         @if (failed()) {
             <p class="empty" role="alert">No se pudieron actualizar las notificaciones.</p>
         }

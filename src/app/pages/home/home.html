@@ -1,173 +1,115 @@
 <div class="home-page">
 
-  <!-- PORTADA PRINCIPAL -->
+  <!-- PORTADA -->
   <section class="hero">
-    <div class="hero-content">
+    <img class="hero-image" src="images/home/bodega.avif" alt="" width="1170" height="780" fetchpriority="high" />
 
-      <span class="hero-eyebrow">
-        VINOTECA HTTP · UNA EXPERIENCIA PARA DESCUBRIR
-      </span>
-
-      <h1>
-        Cada vino tiene
-        <span>una historia.</span>
-      </h1>
-
-      <p class="hero-description">
-        Descubrí una selección de vinos para cada ocasión.
-        Explorá nuevos sabores, encontrá tus favoritos
-        y disfrutá de una experiencia única.
-      </p>
-
-      <div class="hero-actions">
-        <a routerLink="/products" class="hero-btn-primary">
-          Explorar vinos
-          <span aria-hidden="true">↗</span>
-        </a>
-
-        <a href="#experiencia" class="hero-btn-secondary">
-          Conocé nuestra propuesta
-        </a>
+    <div class="hero-inner">
+      <div class="hero-content">
+        <span class="hero-eyebrow">VINOTECA HTTP · UNA EXPERIENCIA PARA DESCUBRIR</span>
+        <h1>Cada vino tiene <span>una historia.</span></h1>
+        <p class="hero-description">
+          Descubrí una selección de vinos para cada ocasión. Explorá nuevos sabores, encontrá tus favoritos
+          y disfrutá de una experiencia única.
+        </p>
       </div>
 
-      <div class="hero-detail">
-        <span class="detail-line"></span>
-        <span>DESCUBRÍ · ELEGÍ · DISFRUTÁ</span>
-      </div>
-
-    </div>
-
-    <div class="hero-visual" aria-hidden="true">
-      <div class="visual-circle"></div>
-      <div class="visual-ring"></div>
-      <span class="visual-symbol">V</span>
-      <span class="visual-caption">VINOTECA HTTP</span>
+      <a routerLink="/products" class="home-button hero-button">Ver catálogo completo <span aria-hidden="true">↗</span></a>
     </div>
   </section>
 
   <!-- CAMPAÑA DESTACADA (no ocupa lugar si no hay campañas vigentes) -->
   <app-featured-campaign />
 
-  <!-- VINOS DESTACADOS -->
-  <section class="featured-products" aria-labelledby="featured-title">
+  <!-- MÁS VENDIDOS -->
+  <section class="home-section best-sellers" aria-labelledby="best-title" appReveal>
     <div class="section-heading">
       <span class="section-eyebrow">NUESTRA SELECCIÓN</span>
-      <h2 id="featured-title">Descubrí nuestros <em>vinos.</em></h2>
-      <p>Una pequeña muestra de nuestra colección, elegida para inspirar tu próxima experiencia.</p>
+      <h2 id="best-title">Los más <em>vendidos.</em></h2>
     </div>
 
-    @if (loadingProducts) {
-      <p class="featured-message" role="status">Cargando nuestra selección...</p>
-    } @else if (productsError) {
-      <p class="featured-message" role="status">No pudimos cargar los vinos en este momento.</p>
-    } @else if (featuredProducts.length === 0) {
-      <p class="featured-message">Próximamente vas a encontrar nuestra selección de vinos acá.</p>
+    @if (bestSellersState() === 'loading') {
+      <p class="section-message" role="status">Cargando los más vendidos...</p>
+    } @else if (bestSellersState() === 'failed') {
+      <p class="section-message" role="status">No pudimos cargar los vinos en este momento.</p>
+    } @else if (bestSellers().length === 0) {
+      <p class="section-message">Todavía no hay ventas suficientes para mostrar los más vendidos.</p>
     } @else {
-      <div class="featured-grid">
-        @for (item of featuredProducts; track item.product.id) {
-          <article class="featured-card">
-            <a class="featured-image" [routerLink]="['/products', item.product.id]" [attr.aria-label]="'Ver ' + item.product.name">
-              @if (item.product.principalImagePath) {
-                <img [src]="item.product.principalImagePath" [alt]="item.product.name" loading="lazy" />
+      <app-carousel label="Los más vendidos">
+        @for (product of bestSellers(); track product.id) {
+          <app-product-card idPrefix="best-" [productId]="product.id" [name]="product.name"
+            [imageUrl]="product.principalImagePath" [badge]="offerOf(product)?.badge ?? null">
+            <p class="card-brand">{{ product.brandName }}</p>
+            <p class="card-variety">{{ product.categoryName }}</p>
+            <div class="card-price">
+              @if (offerOf(product); as offer) {
+                <app-offer-pricing [product]="offer" />
+              } @else if (product.minPrice !== null) {
+                <small>Desde</small>
+                <strong>{{ product.minPrice | money }}</strong>
               } @else {
-                <div class="featured-placeholder" aria-hidden="true">
-                  <span>V</span>
-                  <small>VINOTECA HTTP</small>
-                </div>
+                <span>Consultar opciones</span>
               }
-            </a>
-            <div class="featured-info">
-              <span class="featured-brand">{{ item.product.brandName }}</span>
-              <h3><a [routerLink]="['/products', item.product.id]">{{ item.product.name }}</a></h3>
-              <p class="featured-category">{{ item.product.categoryName }}</p>
-              <div class="featured-bottom">
-                <div class="featured-price">
-                  @if (item.minPrice !== null) {
-                    <small>Desde</small>
-                    <strong>{{ item.minPrice | money }}</strong>
-                  } @else {
-                    <span>Consultar opciones</span>
-                  }
-                </div>
-                <a class="featured-detail" [routerLink]="['/products', item.product.id]">Ver detalle <span aria-hidden="true">↗</span></a>
-              </div>
+              @if (product.hasActiveVariants && !product.available) {
+                <p class="card-stock">Sin stock</p>
+              }
             </div>
-          </article>
+          </app-product-card>
         }
-      </div>
+      </app-carousel>
     }
 
-    <div class="featured-actions">
-      <a routerLink="/products" class="featured-catalog-link">Ver todo el catálogo <span aria-hidden="true">↗</span></a>
+    <div class="section-actions">
+      <a routerLink="/products" class="home-button catalog-link">Ver todo el catálogo <span aria-hidden="true">↗</span></a>
     </div>
   </section>
 
-  <!-- PRESENTACIÓN -->
-  <section class="experience" id="experiencia">
+  <!-- CATEGORÍAS DESTACADAS -->
+  @if (categoryTiles().length) {
+    <section class="categories" aria-label="Categorías destacadas" appReveal>
+      @for (tile of categoryTiles(); track tile.name) {
+        <a class="category-tile" routerLink="/products" [queryParams]="tile.queryParams">
+          <img [src]="tile.image" alt="" loading="lazy" />
+          <span class="category-text">
+            <span class="category-tagline">{{ tile.tagline }}</span>
+            <span class="category-name">{{ tile.name }}</span>
+            <span class="category-cta">Ver vinos <span aria-hidden="true">→</span></span>
+          </span>
+        </a>
+      }
+    </section>
+  }
 
-    <div class="section-heading">
-      <span class="section-eyebrow">NUESTRA ESENCIA</span>
+  <!-- OFERTAS (solo si hay productos con promoción vigente) -->
+  @if (offerProducts().length) {
+    <section class="home-section offers" aria-labelledby="offers-title" appReveal>
+      <div class="section-heading">
+        <span class="section-eyebrow">POR TIEMPO LIMITADO</span>
+        <h2 id="offers-title">Ofertas</h2>
+      </div>
 
-      <h2>El placer de elegir <em>un buen vino.</em></h2>
+      <app-carousel label="Ofertas">
+        @for (offer of offerProducts(); track offer.productId) {
+          <app-product-card idPrefix="offer-" [productId]="offer.productId" [name]="offer.name"
+            [imageUrl]="offer.imageUrl" [badge]="offer.badge">
+            @if (offer.catalog; as info) {
+              <p class="card-brand">{{ info.brandName }}</p>
+              <p class="card-variety">{{ info.categoryName }}</p>
+            }
+            <div class="card-price">
+              <app-offer-pricing [product]="offer" />
+              @if (offer.catalog && !offer.catalog.available) {
+                <p class="card-stock">Sin stock</p>
+              }
+            </div>
+          </app-product-card>
+        }
+      </app-carousel>
 
-      <p>
-        Creemos que cada botella puede transformar un momento
-        en un recuerdo especial.
-      </p>
-    </div>
-
-    <div class="features-grid">
-
-      <article class="feature-card">
-        <span class="feature-number" aria-hidden="true">01</span>
-        <div class="feature-icon" aria-hidden="true">✦</div>
-        <h3>Descubrí</h3>
-        <p>
-          Explorá nuestro catálogo y conocé diferentes
-          etiquetas, estilos y variedades.
-        </p>
-      </article>
-
-      <article class="feature-card">
-        <span class="feature-number" aria-hidden="true">02</span>
-        <div class="feature-icon" aria-hidden="true">◇</div>
-        <h3>Elegí</h3>
-        <p>
-          Encontrá el vino ideal para compartir,
-          regalar o disfrutar en una ocasión especial.
-        </p>
-      </article>
-
-      <article class="feature-card">
-        <span class="feature-number" aria-hidden="true">03</span>
-        <div class="feature-icon" aria-hidden="true">✧</div>
-        <h3>Disfrutá</h3>
-        <p>
-          Hacé de cada encuentro una experiencia
-          que merezca ser recordada.
-        </p>
-      </article>
-
-    </div>
-  </section>
-
-  <!-- LLAMADA A LA ACCIÓN -->
-  <section class="home-cta">
-    <div class="cta-content">
-      <span class="section-eyebrow">TU PRÓXIMA ELECCIÓN</span>
-
-      <h2>Un gran vino te está esperando.</h2>
-
-      <p>
-        Explorá nuestra colección y encontrá
-        tu próxima botella favorita.
-      </p>
-
-      <a routerLink="/products" class="cta-button">
-        Ver catálogo completo
-        <span aria-hidden="true">↗</span>
-      </a>
-    </div>
-  </section>
+      <div class="section-actions">
+        <a routerLink="/offers" class="home-button offers-all-link">Ver todas las ofertas <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  }
 
 </div>

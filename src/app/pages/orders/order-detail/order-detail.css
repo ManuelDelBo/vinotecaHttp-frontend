@@ -525,3 +525,25 @@
 .receipt-action {
   margin-top: 14px;
 }
+
+@media (max-width: 750px) {
+  .items-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 10px;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .item-subtotal {
+    justify-self: end;
+    text-align: right;
+  }
+
+  .items-row [data-label]::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--wine-muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+}

@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    <div class="filters">
+    <div class="filters collapsible-filters" [class.is-open]="filtersOpen">
 
         <div class="search-field">
             <label for="searchName">Buscar producto</label>
@@ -29,7 +29,7 @@
                 placeholder="Nombre del producto o atributo">
         </div>
 
-        <div class="search-field">
+        <div class="filter-field">
             <label for="searchUuid">Buscar por ID</label>
             <input
                 id="searchUuid"
@@ -76,6 +76,11 @@
                 <option value="desc">Mayor a menor</option>
             </select>
         </div>
+
+        <button type="button" class="mobile-filters-toggle" [attr.aria-expanded]="filtersOpen"
+            (click)="filtersOpen = !filtersOpen">
+            {{ filtersOpen ? 'Ocultar filtros' : 'Más filtros' }}{{ activeFilterCount ? ' (' + activeFilterCount + ')' : '' }}
+        </button>
 
         <div class="filter-actions">
             <button class="btn-primary" type="button" (click)="applyFilters()">Buscar</button>

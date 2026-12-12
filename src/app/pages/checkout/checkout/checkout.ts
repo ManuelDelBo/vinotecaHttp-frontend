@@ -15,6 +15,7 @@ import { OrderService } from '../../../services/order.service';
 import { UserService } from '../../../services/user.service';
 import { AddressDialog } from '../../../shared/address-dialog/address-dialog';
 import { MoneyPipe, formatMoney } from '../../../shared/money/money';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
 
 const IDEMPOTENCY_STORAGE_KEY = 'vinoteca.checkout.idempotency';
 
@@ -109,7 +110,7 @@ export class Checkout implements OnInit {
       },
       error: error => {
         this.loading = false;
-        this.errorMessage = this.resolveError(error, 'No se pudo cargar el carrito.');
+        this.errorMessage = apiErrorMessage(error, 'No se pudo cargar el carrito.');
         this.cdr.markForCheck();
       }
     });
@@ -263,7 +264,7 @@ export class Checkout implements OnInit {
             + `${formatMoney(error.error.currentTotal)}. Revisá el resumen y volvé a confirmar.`;
           this.refreshCart();
         } else if (error?.status === 409) {
-          const backendMessage = this.resolveError(error, '');
+          const backendMessage = apiErrorMessage(error, '');
 
           if (backendMessage.toLowerCase().includes('idempotency-key')) {
             this.discardIdempotencyKey(request);
@@ -280,7 +281,7 @@ export class Checkout implements OnInit {
             this.refreshCart();
           }
         } else {
-          this.errorMessage = this.resolveError(error, 'No se pudo confirmar el pedido.');
+          this.errorMessage = apiErrorMessage(error, 'No se pudo confirmar el pedido.');
         }
 
         this.cdr.markForCheck();
@@ -361,11 +362,4 @@ export class Checkout implements OnInit {
     return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
   }
 
-  private resolveError(error: any, fallback: string): string {
-    if (typeof error?.error === 'string' && error.error.trim()) {
-      return error.error;
-    }
-
-    return error?.error?.message || fallback;
-  }
 }

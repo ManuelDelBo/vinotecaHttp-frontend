@@ -30,12 +30,13 @@ describe('Employee dashboard access', () => {
 
   afterEach(() => localStorage.clear());
 
+  // La primera carga diferida del panel puede pasar los 5 s con toda la suite en paralelo.
   it.each([
     ['employee', ['ROLE_EMPLOYEE', 'STATS_READ']],
     ['administrator', ['ROLE_ADMIN', 'STATS_READ', 'PROFITABILITY_READ']]
   ])('opens for an %s', async (_name, roles) => {
     expect(await visit(roles)).toBe('/management/panel');
-  });
+  }, 15_000);
 
   it('sends a customer home, even with the permission', async () => {
     expect(await visit(['ROLE_CUSTOMER', 'STATS_READ'])).toBe('/');

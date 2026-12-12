@@ -43,6 +43,12 @@ const ALL_KEYS = [...FILTER_KEYS, AVAILABILITY_KEY] as const;
     styleUrl: './product-list.css'
 })
 export class ProductList implements OnInit {
+  filtersOpen = false;
+
+  get activeFilterCount(): number {
+    return [this.selectedCategory, this.selectedBrand, this.selectedSupplier].filter(Boolean).length;
+  }
+
 
     private productService = inject(ProductService);
     private catalogService = inject(CatalogService);

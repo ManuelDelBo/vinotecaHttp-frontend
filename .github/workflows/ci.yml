@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# Solo lectura del codigo. No usa secretos.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TZ: America/Argentina/Buenos_Aires
+  NG_CLI_ANALYTICS: "false"
+
+jobs:
+  frontend:
+    name: Pruebas y build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.22.1"
+          cache: npm
+      - name: Instalar dependencias
+        id: install
+        run: npm ci
+      - name: Pruebas
+        run: npm test -- --watch=false
+      # Tambien se compila si fallaron las pruebas, para informar los dos resultados. El job igual queda en rojo.
+      - name: Build de produccion
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build

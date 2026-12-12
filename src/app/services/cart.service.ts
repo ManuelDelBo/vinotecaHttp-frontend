@@ -3,12 +3,54 @@ import { computed, inject, Service, signal } from '@angular/core';
 import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
 import {
-    Cart, CartItem, CartItemRequest, CartMergeResult, CartMergeStrategy, CartRequest, CartTransferProblem,
-    GuestCartLine, UnavailablePolicy
+    Cart, CartItem, CartItemAvailability, CartItemRequest, CartMergeResult, CartMergeStrategy, CartRequest,
+    CartTransferProblem, GuestCartLine, PriceSource, UnavailablePolicy
 } from '../models/cart';
 import { API_URL } from '../config/api';
 import { AuthService } from './auth.service';
 import { GUEST_CART_MAX_LINES, GUEST_CART_MAX_QUANTITY, GuestCartStore } from './guest-cart.store';
+
+/**
+ * Cómo responde el backend: el identificador llega como `externalId` y se traduce a `id` solo acá (`mapCart`).
+ * Los campos opcionales pueden faltar en respuestas antiguas o parciales.
+ */
+interface CartItemResponse {
+    externalId?: string;
+    productVariantExternalId: string;
+    productName: string;
+    variantAttribute: string;
+    quantity: number;
+    unitPrice: number;
+    originalUnitPrice?: number | null;
+    originalTotal?: number | null;
+    discountAmount?: number | null;
+    lineTotal?: number | null;
+    priceSource?: PriceSource | null;
+    promotionName?: string | null;
+    promotionDetail?: string | null;
+    available?: boolean;
+    availability?: CartItemAvailability;
+    availableStock?: number;
+}
+
+interface CartResponse {
+    externalId: string;
+    userExternalId: string;
+    lastUpdated: string;
+    totalAmount: number;
+    itemsOriginalTotal?: number | null;
+    promotionsDiscountTotal?: number | null;
+    cartItems?: CartItemResponse[] | null;
+    purchasable?: boolean;
+}
+
+interface CartMergeResponse {
+    cart: CartResponse;
+    transferredLines?: number;
+    skippedLines?: number;
+    skipped?: CartTransferProblem[];
+    replayed?: boolean;
+}
 
 /** Quién es el dueño del carrito que se está mostrando: una cuenta de cliente, un invitado o nadie (personal). */
 export type CartMode = 'account' | 'guest' | 'none';
@@ -95,8 +137,8 @@ export class CartService {
         this.cartSubject.next(cart);
     }
 
-    private mapCart(cart: any): Cart {
-        const cartItems: CartItem[] = (cart.cartItems ?? []).map((item: any) => ({
+    private mapCart(cart: CartResponse): Cart {
+        const cartItems: CartItem[] = (cart.cartItems ?? []).map((item): CartItem => ({
             id: item.externalId ?? item.productVariantExternalId,
             productVariantId: item.productVariantExternalId,
             productName: item.productName,
@@ -136,7 +178,7 @@ export class CartService {
             return this.guestCart();
         }
 
-        return this.http.get<any>(this.url).pipe(
+        return this.http.get<CartResponse>(this.url).pipe(
             map(cart => this.mapCart(cart)),
             tap(cart => this.setCart(cart))
         );
@@ -174,7 +216,7 @@ export class CartService {
 
         const request: CartRequest = { items };
 
-        return this.http.post<any>(this.url, request).pipe(
+        return this.http.post<CartResponse>(this.url, request).pipe(
             map(cart => this.mapCart(cart)),
             tap(cart => this.setCart(cart))
         );
@@ -195,7 +237,7 @@ export class CartService {
 
         const request: CartItemRequest = { productVariantId, quantity };
 
-        return this.http.post<any>(`${this.url}/items`, request).pipe(
+        return this.http.post<CartResponse>(`${this.url}/items`, request).pipe(
             map(cart => this.mapCart(cart)),
             tap(cart => this.setCart(cart))
         );
@@ -206,7 +248,7 @@ export class CartService {
             return this.guestUpdate(productVariantId, quantity);
         }
 
-        return this.http.patch<any>(`${this.url}/items/${productVariantId}`, { quantity }).pipe(
+        return this.http.patch<CartResponse>(`${this.url}/items/${productVariantId}`, { quantity }).pipe(
             map(cart => this.mapCart(cart)),
             tap(cart => this.setCart(cart))
         );
@@ -217,7 +259,7 @@ export class CartService {
             return this.guestRemove(productVariantId);
         }
 
-        return this.http.delete<any>(`${this.url}/items/${productVariantId}`).pipe(
+        return this.http.delete<CartResponse>(`${this.url}/items/${productVariantId}`).pipe(
             map(cart => this.mapCart(cart)),
             tap(cart => this.setCart(cart))
         );
@@ -264,7 +306,7 @@ export class CartService {
             return;
         }
 
-        this.http.get<any>(this.url).pipe(map(cart => this.mapCart(cart))).subscribe({
+        this.http.get<CartResponse>(this.url).pipe(map(cart => this.mapCart(cart))).subscribe({
             next: cart => {
                 if (generation === this.generation) {
                     this.setCart(cart);
@@ -291,7 +333,7 @@ export class CartService {
 
     /** Lee el carrito de la cuenta SIN pasar por el modo (para decidir qué hacer con el de invitado). */
     fetchAccountCart(): Observable<Cart | null> {
-        return this.http.get<any>(this.url).pipe(
+        return this.http.get<CartResponse>(this.url).pipe(
             map(cart => this.mapCart(cart)),
             tap(cart => this.setCart(cart)),
             catchError(error => {
@@ -307,7 +349,7 @@ export class CartService {
 
     /** Vista previa pública: precios y disponibilidad actuales de estas líneas. No guarda nada. */
     previewGuest(lines: GuestCartLine[]): Observable<Cart> {
-        return this.http.post<any>(`${this.url}/guest/preview`, { items: lines }).pipe(
+        return this.http.post<{ cart?: CartResponse }>(`${this.url}/guest/preview`, { items: lines }).pipe(
             map(response => this.mapPreview(response, lines))
         );
     }
@@ -319,12 +361,12 @@ export class CartService {
         onUnavailable: UnavailablePolicy,
         items: GuestCartLine[]
     ): Observable<CartMergeResult> {
-        return this.http.post<any>(`${this.url}/merge`, { transferId, strategy, onUnavailable, items }).pipe(
+        return this.http.post<CartMergeResponse>(`${this.url}/merge`, { transferId, strategy, onUnavailable, items }).pipe(
             map(response => ({
                 cart: this.mapCart(response.cart),
                 transferredLines: response.transferredLines ?? 0,
                 skippedLines: response.skippedLines ?? 0,
-                skipped: (response.skipped ?? []) as CartTransferProblem[],
+                skipped: response.skipped ?? [],
                 replayed: response.replayed === true
             })),
             tap(result => this.setCart(result.cart.cartItems.length > 0 ? result.cart : null))
@@ -341,8 +383,8 @@ export class CartService {
         );
     }
 
-    private mapPreview(response: any, lines: GuestCartLine[]): Cart {
-        const mapped = this.mapCart(response.cart ?? {});
+    private mapPreview(response: { cart?: CartResponse }, lines: GuestCartLine[]): Cart {
+        const mapped = this.mapCart(response.cart ?? ({} as CartResponse));
         const known = new Map(mapped.cartItems.map(item => [item.productVariantId, item]));
 
         // Mismo orden que las líneas guardadas. Una variante que ya no existe se muestra como no disponible

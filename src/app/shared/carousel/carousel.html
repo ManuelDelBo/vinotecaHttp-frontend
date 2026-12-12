@@ -1,0 +1,13 @@
+<button type="button" class="arrow previous" [disabled]="!canPrevious()" (click)="move(-1)"
+    [attr.aria-label]="'Ver anteriores: ' + label()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+</button>
+
+<div #track class="track" role="group" tabindex="0" [attr.aria-label]="label()" (scroll)="update()">
+    <ng-content />
+</div>
+
+<button type="button" class="arrow next" [disabled]="!canNext()" (click)="move(1)"
+    [attr.aria-label]="'Ver siguientes: ' + label()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+</button>

@@ -3,7 +3,7 @@ import { inject, Service } from '@angular/core';
 import { map, Observable, tap } from 'rxjs';
 
 import { API_URL } from '../config/api';
-import { Campaign, CampaignFilters, CampaignRequest } from '../models/campaign';
+import { Campaign, CampaignFilters, CampaignRequest, PublishEmailOutcome, ScheduleStatus } from '../models/campaign';
 import { Page, PageRequest } from '../models/page';
 import { fromBackendDateTime, toBackendDateTime } from '../shared/datetime/local-datetime';
 import { BackendPage, fromBackendPage, pageParams } from '../shared/pagination/page-utils';
@@ -16,6 +16,24 @@ import { OffersService } from './offers.service';
  * Las fechas son «fecha y hora local de Argentina» sin zona: se envían y se reciben como `AAAA-MM-DDTHH:mm:ss`, sin
  * convertir (ver shared/datetime/local-datetime.ts).
  */
+/** Cómo responde el backend (las fechas llegan como texto ISO y varios campos pueden faltar). */
+interface CampaignResponse {
+    id: string;
+    name: string;
+    description?: string | null;
+    slug: string;
+    coverImageUrl?: string | null;
+    startAt: string;
+    endAt: string;
+    active?: boolean | null;
+    status: ScheduleStatus;
+    promotionCount?: number | string | null;
+    sendEmailOnPublish?: boolean | null;
+    emailOutcome?: Partial<PublishEmailOutcome> & Pick<PublishEmailOutcome, 'code'> | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
 @Service()
 export class CampaignService {
 
@@ -33,21 +51,21 @@ export class CampaignService {
             params = params.set('active', String(filters.active));
         }
 
-        return this.http.get<BackendPage<any>>(this.url, { params }).pipe(
+        return this.http.get<BackendPage<CampaignResponse>>(this.url, { params }).pipe(
             map(body => fromBackendPage(body, campaign => this.toCampaign(campaign)))
         );
     }
 
     getById(id: string): Observable<Campaign> {
-        return this.http.get<any>(`${this.url}/${id}`).pipe(map(campaign => this.toCampaign(campaign)));
+        return this.http.get<CampaignResponse>(`${this.url}/${id}`).pipe(map(campaign => this.toCampaign(campaign)));
     }
 
     create(request: CampaignRequest): Observable<Campaign> {
-        return this.http.post<any>(this.url, this.toBody(request)).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
+        return this.http.post<CampaignResponse>(this.url, this.toBody(request)).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
     }
 
     update(id: string, request: CampaignRequest): Observable<Campaign> {
-        return this.http.put<any>(`${this.url}/${id}`, this.toBody(request)).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
+        return this.http.put<CampaignResponse>(`${this.url}/${id}`, this.toBody(request)).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
     }
 
     /**
@@ -55,11 +73,11 @@ export class CampaignService {
      * «enviar email al publicar», quien tenga permiso y esté vigente la campaña dispara el correo; `emailOutcome` cuenta qué pasó.
      */
     activate(id: string): Observable<Campaign> {
-        return this.http.post<any>(`${this.url}/${id}/activate`, {}).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
+        return this.http.post<CampaignResponse>(`${this.url}/${id}/activate`, {}).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
     }
 
     deactivate(id: string): Observable<Campaign> {
-        return this.http.post<any>(`${this.url}/${id}/deactivate`, {}).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
+        return this.http.post<CampaignResponse>(`${this.url}/${id}/deactivate`, {}).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
     }
 
     /** Sube (o reemplaza) la portada: JPG, PNG o WEBP de hasta 5 MB. La campaña tiene que existir. */
@@ -68,11 +86,11 @@ export class CampaignService {
 
         formData.append('file', file, file.name);
 
-        return this.http.post<any>(`${this.url}/${id}/cover`, formData).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
+        return this.http.post<CampaignResponse>(`${this.url}/${id}/cover`, formData).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
     }
 
     removeCover(id: string): Observable<Campaign> {
-        return this.http.delete<any>(`${this.url}/${id}/cover`).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
+        return this.http.delete<CampaignResponse>(`${this.url}/${id}/cover`).pipe(map(campaign => this.toCampaign(campaign)), this.saved());
     }
 
     /** Después de cada cambio, la tienda vuelve a consultar las ofertas en lugar de usar las guardadas. */
@@ -98,7 +116,7 @@ export class CampaignService {
         };
     }
 
-    private toCampaign(campaign: any): Campaign {
+    private toCampaign(campaign: CampaignResponse): Campaign {
         return {
             id: campaign.id,
             name: campaign.name,
