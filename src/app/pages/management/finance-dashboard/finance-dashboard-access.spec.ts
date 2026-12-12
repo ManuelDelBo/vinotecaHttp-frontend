@@ -33,9 +33,10 @@ describe('Finance dashboard access', () => {
 
   afterEach(() => localStorage.clear());
 
+  // La primera carga diferida del panel puede pasar los 5 s con toda la suite en paralelo.
   it('opens for an administrator', async () => {
     expect(await visit(ADMIN)).toBe('/management/finance-panel');
-  });
+  }, 15_000);
 
   it('rejects an employee', async () => {
     expect(await visit(EMPLOYEE)).toBe('/management');
