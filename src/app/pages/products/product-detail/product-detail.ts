@@ -50,7 +50,7 @@ type PendingConfirmation =
   selector: 'app-product-detail',
   standalone: true,
   imports: [VariantCosts, MoneyPipe, CommonModule, FormsModule, ConfirmDialog, RouterLink],
-  styleUrl: './product-detail.css',
+  styleUrls: ['./product-detail.css', './product-detail-offers.css'],
   templateUrl: './product-detail.html',
 })
 export class ProductDetail implements OnInit, OnDestroy {
@@ -111,6 +111,14 @@ export class ProductDetail implements OnInit, OnDestroy {
   quoteState: 'idle' | 'loading' | 'error' = 'idle';
   private quoteSubscription?: Subscription;
 
+  /** Cotización de UNA unidad de cada variante con stock: el precio de las tarjetas. */
+  private unitQuotes = new Map<string, CartItem>();
+  private unitQuotesSubscription?: Subscription;
+
+  /** Cotización de las unidades que activan la promoción por cantidad de la variante elegida (2 en un 2x1). */
+  private bundleQuote: CartItem | null = null;
+  private bundleSubscription?: Subscription;
+
   constructor() {
     // El nombre de la campaña de origen, para el texto del botón de volver (carga compartida y con caché).
     effect(() => {
@@ -134,6 +142,8 @@ export class ProductDetail implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.quoteSubscription?.unsubscribe();
+    this.unitQuotesSubscription?.unsubscribe();
+    this.bundleSubscription?.unsubscribe();
   }
 
   // ---------------------------------------------------------------------------
@@ -291,6 +301,7 @@ export class ProductDetail implements OnInit, OnDestroy {
     this.offers.loadCatalogPromotions().subscribe({
       next: () => {
         this.variantOffers = offersByVariant(this.offers.catalogPromotions());
+        this.requestBundleQuote();
         this.cdr.markForCheck();
       },
       error: () => undefined
@@ -327,6 +338,9 @@ export class ProductDetail implements OnInit, OnDestroy {
     this.quantity = 1;
     this.selectedVariantId = null;
     this.cartError = '';
+    this.unitQuotesSubscription?.unsubscribe();
+    this.unitQuotes.clear();
+    this.requestBundleQuote();
     this.requestQuote();
   }
 
@@ -367,6 +381,7 @@ export class ProductDetail implements OnInit, OnDestroy {
       next: variants => {
         this.activeVariants = variants;
         this.inactiveVariants = [];
+        this.requestUnitQuotes();
         this.variantsLoading = false;
         this.keepSelectionIfValid();
         this.cdr.markForCheck();
@@ -393,6 +408,7 @@ export class ProductDetail implements OnInit, OnDestroy {
     if (!exists) {
       this.selectedVariantId = null;
       this.quantity = 1;
+      this.requestBundleQuote();
       this.requestQuote();
     }
   }
@@ -471,6 +487,93 @@ export class ProductDetail implements OnInit, OnDestroy {
     return this.quote ? discountLabel(this.quote) : null;
   }
 
+  // ---------------------------------------------------------------------------
+  // Precios de las tarjetas y promociones por cantidad (todo cotizado por el backend)
+  // ---------------------------------------------------------------------------
+
+  /** Cotización de una unidad solo si el backend informa un descuento; si no, la tarjeta muestra el precio de lista. */
+  discountedUnit(variant: ProductVariant): CartItem | null {
+    const quote = this.unitQuotes.get(variant.id);
+
+    return quote && (quote.discountAmount ?? 0) > 0 ? quote : null;
+  }
+
+  /** Promoción por cantidad de la variante elegida, o null. */
+  get selectedBundle(): VariantOffer['bundle'] | null {
+    return (this.selectedVariant && this.offerOf(this.selectedVariant)?.bundle) || null;
+  }
+
+  /** La cantidad actual todavía no llega a las unidades de la promoción. */
+  get bundlePending(): boolean {
+    return !!this.selectedBundle && !this.quantityError && Number(this.quantity) < this.selectedBundle.buy;
+  }
+
+  /** Lo que se pagaría llevando las unidades de la promoción, solo si el backend aplica esa promoción. */
+  get bundlePreview(): CartItem | null {
+    return this.appliesBundle(this.bundleQuote) ? this.bundleQuote : null;
+  }
+
+  /** La cotización actual, cuando ya está aprovechando la promoción por cantidad. */
+  get bundleApplied(): CartItem | null {
+    return !this.bundlePending && this.appliesBundle(this.quote) ? this.quote : null;
+  }
+
+  selectBundleQuantity(): void {
+    if (this.selectedBundle) {
+      this.quantity = this.selectedBundle.buy;
+      this.onQuantityChange();
+    }
+  }
+
+  private appliesBundle(quote: CartItem | null): boolean {
+    return !!quote && !!this.selectedBundle && quote.productVariantId === this.selectedVariantId &&
+      quote.priceSource === 'PROMOTION' && quote.promotionDetail === this.selectedBundle.detail;
+  }
+
+  private requestUnitQuotes(): void {
+    this.unitQuotesSubscription?.unsubscribe();
+    this.unitQuotes.clear();
+
+    // La vista previa admite hasta 50 líneas.
+    const lines = this.activeVariants.filter(variant => variant.stock > 0).slice(0, 50)
+      .map(variant => ({ productVariantId: variant.id, quantity: 1 }));
+
+    if (lines.length === 0) {
+      return;
+    }
+
+    this.unitQuotesSubscription = this.cartService.previewGuest(lines).subscribe({
+      next: cart => {
+        this.unitQuotes = new Map(cart.cartItems.map(item => [item.productVariantId, item]));
+        this.cdr.markForCheck();
+      },
+      // Sin cotización las tarjetas quedan con el precio de lista.
+      error: () => undefined
+    });
+  }
+
+  private requestBundleQuote(): void {
+    this.bundleSubscription?.unsubscribe();
+    this.bundleQuote = null;
+
+    const variant = this.selectedVariant;
+    const bundle = this.selectedBundle;
+
+    if (!variant || !bundle || variant.stock < bundle.buy) {
+      return;
+    }
+
+    this.bundleSubscription = this.cartService
+      .previewGuest([{ productVariantId: variant.id, quantity: bundle.buy }])
+      .subscribe({
+        next: cart => {
+          this.bundleQuote = cart.cartItems.find(item => item.productVariantId === variant.id) ?? null;
+          this.cdr.markForCheck();
+        },
+        error: () => undefined
+      });
+  }
+
   /**
    * Pide al backend la cotización de la variante y cantidad actuales (misma vista previa pública que usa el carrito de
    * invitado, calculada por el motor de precios de siempre). Una consulta por vez; si la cantidad no es válida no hay
@@ -534,6 +637,7 @@ export class ProductDetail implements OnInit, OnDestroy {
     this.selectedVariantId = variant.id;
     this.quantity = 1;
     this.cartError = '';
+    this.requestBundleQuote();
     this.requestQuote();
     this.cdr.markForCheck();
   }

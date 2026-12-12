@@ -1,3 +1,4 @@
+import { DatePicker } from '../../../shared/date-picker/date-picker';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import {
@@ -33,7 +34,7 @@ import {
 import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, PasswordToggle],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, PasswordToggle, DatePicker],
   selector: 'app-register',
   styleUrl: './register.css',
   templateUrl: './register.html',

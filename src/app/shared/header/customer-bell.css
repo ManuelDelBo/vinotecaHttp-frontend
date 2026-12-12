@@ -1,0 +1,2 @@
+.item { overflow-wrap: anywhere; }
+.purchase:not(.unread) .item strong { font-weight: 600; opacity: .8; }

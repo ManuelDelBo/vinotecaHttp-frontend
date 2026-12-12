@@ -5,6 +5,7 @@ import { Subscription, concatMap, from, last } from 'rxjs';
 
 import { Cart as CartModel, CartItem } from '../../../models/cart';
 import { MAX_PENDING_ORDERS, Order } from '../../../models/order';
+import { paymentDeadlineText } from '../../../models/order';
 import { CartService } from '../../../services/cart.service';
 import { OrderService } from '../../../services/order.service';
 import { AuthService } from '../../../services/auth.service';
@@ -15,6 +16,7 @@ import { discountLabel } from '../../../shared/offers/discount-label';
 import { lineTotal, listPrice } from '../../../shared/offers/line-prices';
 import { MIN_ITEM_QUANTITY, validateItemQuantity } from '../../../shared/validation/quantity-rules';
 import { MoneyPipe } from '../../../shared/money/money';
+import { formatOrderNumber } from '../../../shared/order-summary/order-format';
 
 @Component({
   imports: [MoneyPipe, CommonModule, RouterLink],
@@ -23,6 +25,8 @@ import { MoneyPipe } from '../../../shared/money/money';
   templateUrl: './cart.html',
 })
 export class Cart implements OnInit {
+
+  readonly deadlineText = paymentDeadlineText;
 
   private cartService = inject(CartService);
   private orderService = inject(OrderService);
@@ -154,7 +158,7 @@ export class Cart implements OnInit {
   }
 
   orderNumber(order: Order): string {
-    return `#${order.id.slice(0, 8).toUpperCase()}`;
+    return formatOrderNumber(order.id);
   }
 
   async cancelPendingOrder(order: Order): Promise<void> {

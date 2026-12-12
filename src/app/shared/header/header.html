@@ -1,9 +1,50 @@
 <header class="header">
+    <div class="header-left">
+        <button type="button" class="menu-toggle" (click)="toggleMobileMenu()" [attr.aria-expanded]="mobileMenuOpen()"
+            aria-controls="main-nav" [attr.aria-label]="mobileMenuOpen() ? 'Cerrar menú' : 'Abrir menú'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                @if (mobileMenuOpen()) {
+                <path d="M6 6l12 12M18 6 6 18" />
+                } @else {
+                <path d="M3 6h18M3 12h18M3 18h18" />
+                }
+            </svg>
+        </button>
+
+        <button
+            type="button"
+            class="theme-toggle"
+            (click)="themeService.toggleTheme()"
+            [attr.aria-label]="themeService.theme() === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro'"
+            [attr.title]="themeService.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'">
+            @if (themeService.theme() === 'dark') {
+            <!-- Sol: permite volver al modo claro -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path
+                    d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+            </svg>
+            } @else {
+            <!-- Luna: permite activar el modo oscuro -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+            </svg>
+            }
+        </button>
+
+        <app-global-search />
+    </div>
+
     <a routerLink="/" class="brand">
         Vinoteca <span>HTTP</span>
     </a>
 
-    <nav class="nav" aria-label="Navegación principal">
+    <nav class="nav" id="main-nav" aria-label="Navegación principal" [class.is-open]="mobileMenuOpen()"
+        (click)="onNavClick($event)">
         <a
             routerLink="/"
             routerLinkActive="active"
@@ -81,8 +122,40 @@
             }
         </div>
 
-        <app-global-search />
+        <!-- Solo en el menú hamburguesa del celular -->
+        <div class="menu-extra">
+            @if (isAdminOrEmployee) {
+            <a routerLink="/management" class="menu-item menu-management">Gestión interna</a>
+            }
+        <button
+            type="button"
+            class="menu-item menu-theme"
+            (click)="themeService.toggleTheme()"
+            [attr.aria-label]="themeService.theme() === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro'"
+            [attr.title]="themeService.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'">
+            @if (themeService.theme() === 'dark') {
+            <!-- Sol: permite volver al modo claro -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path
+                    d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+            </svg>
+            } @else {
+            <!-- Luna: permite activar el modo oscuro -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+            </svg>
+            }
+            <span>{{ themeService.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro' }}</span>
+        </button>
+        </div>
+    </nav>
 
+    <div class="header-right">
         @if (showCart) {
         <a
             routerLink="/cart"
@@ -103,8 +176,21 @@
         </a>
         }
 
+        @if ((loggedIn$ | async) && canReviewPayments) {
+        <app-payment-bell />
+        }
+
+        @if ((loggedIn$ | async) && isCustomer && !isAdminOrEmployee) {
+        <app-customer-bell />
+        }
+
         @if (isAdminOrEmployee) {
-        <a routerLink="/management" class="management-link">
+        <a routerLink="/management" class="management-link" title="Gestión interna">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="7" width="18" height="13" rx="2" />
+                <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18" />
+            </svg>
             <span>Gestión interna</span>
         </a>
         }
@@ -173,40 +259,28 @@
             }
         </div>
         } @else {
-        <a routerLink="/login" class="login-link">
-            Iniciar sesión
+        <div class="guest-menu">
+            <button type="button" class="nav-icon-link guest-toggle" [class.is-open]="guestMenuOpen()" (click)="toggleGuestMenu()"
+                [attr.aria-expanded]="guestMenuOpen()" aria-controls="guest-links" aria-label="Opciones de acceso">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                </svg>
+            </button>
+
+            <div class="guest-links" id="guest-links" [class.is-open]="guestMenuOpen()">
+        <a routerLink="/login" class="login-link" title="Iniciar sesión">
+            <span>Iniciar sesión</span>
         </a>
 
         <a routerLink="/register" class="register-link">
             Registrarse
         </a>
+            </div>
+        </div>
         }
-
-        <button
-            type="button"
-            class="theme-toggle"
-            (click)="themeService.toggleTheme()"
-            [attr.aria-label]="themeService.theme() === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro'"
-            [attr.title]="themeService.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'">
-            @if (themeService.theme() === 'dark') {
-            <!-- Sol: permite volver al modo claro -->
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" />
-                <path
-                    d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-            </svg>
-            } @else {
-            <!-- Luna: permite activar el modo oscuro -->
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
-            </svg>
-            }
-        </button>
-    </nav>
+    </div>
 
     @if (showLogoutDialog()) {
     <app-confirm-dialog title="Cerrar sesión" message="¿Querés cerrar tu sesión?"

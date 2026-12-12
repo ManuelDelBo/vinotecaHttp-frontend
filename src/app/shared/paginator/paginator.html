@@ -13,7 +13,7 @@
         <li>
             <button type="button" class="pg-btn pg-step" [disabled]="!hasPrevious() || busy()" aria-label="Página anterior"
                 (click)="previous()">
-                <span aria-hidden="true">←</span> Anterior
+                <span aria-hidden="true">←</span> <span class="pg-step-text">Anterior</span>
             </button>
         </li>
 
@@ -34,7 +34,7 @@
         <li>
             <button type="button" class="pg-btn pg-step" [disabled]="!hasNext() || busy()" aria-label="Página siguiente"
                 (click)="next()">
-                Siguiente <span aria-hidden="true">→</span>
+                <span class="pg-step-text">Siguiente</span> <span aria-hidden="true">→</span>
             </button>
         </li>
     </ul>

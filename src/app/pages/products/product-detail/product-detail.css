@@ -1000,3 +1000,77 @@
     color: var(--wine-muted);
     font-size: 12px;
 }
+
+@media (max-width: 650px) {
+    .detail-card {
+        gap: 16px;
+        padding: 14px;
+    }
+
+    .main-image {
+        aspect-ratio: auto;
+        height: min(250px, 36dvh);
+    }
+
+    .main-image img {
+        padding: 10px;
+    }
+
+    .thumbnail {
+        width: 56px;
+        height: 52px;
+    }
+
+    .title-row h1 {
+        font-size: 24px;
+    }
+
+    .description {
+        margin: 8px 0;
+        font-size: 14px;
+    }
+
+    .detail-data {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .buy-section {
+        padding: 14px;
+    }
+
+    .quantity-field input,
+    .btn-add-cart,
+    .btn-bundle {
+        min-height: 46px;
+    }
+
+    .btn-back {
+        min-height: 44px;
+    }
+}
+
+.jump-to-buy {
+    display: none;
+}
+
+@media (max-width: 650px) {
+    .jump-to-buy {
+        display: block;
+        width: 100%;
+        min-height: 46px;
+        margin-top: 10px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--wine-primary-fill);
+        color: #fff;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .buy-section {
+        scroll-margin-top: 70px;
+    }
+}

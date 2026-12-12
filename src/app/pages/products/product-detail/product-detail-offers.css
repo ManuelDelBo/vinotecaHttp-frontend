@@ -1,0 +1,54 @@
+/* Precios de las tarjetas y promociones por cantidad (aparte por el límite de tamaño por hoja). */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.variant-prices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 2px 8px;
+}
+
+.variant-price-before {
+    color: var(--wine-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.variant-bundle {
+    color: var(--wine-primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.bundle-offer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px dashed var(--wine-primary);
+    border-radius: 10px;
+    font-size: var(--f13);
+    line-height: 1.5;
+}
+
+.btn-bundle {
+    align-self: flex-start;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--wine-primary);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--wine-primary);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}

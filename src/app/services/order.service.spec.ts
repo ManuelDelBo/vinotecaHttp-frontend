@@ -22,6 +22,19 @@ describe('OrderService', () => {
     deliveryType: 'PICKUP', expiresAt: '2026-01-10T13:00:00', items: [{ externalId: 'i1', quantity: 2, unitPrice: 1500, subtotal: 3000 }]
   };
 
+  it('downloads the receipt as a Blob, from the receipt endpoint', () => {
+    let received: Blob | undefined;
+    service.downloadReceipt('o1').subscribe(file => (received = file));
+
+    const request = http.expectOne(`${API_URL}/api/orders/o1/receipt`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    const file = new Blob(['%PDF'], { type: 'application/pdf' });
+    request.flush(file);
+
+    expect(received).toBe(file);
+  });
+
   it('sends the checkout with the idempotency key and the delivery data', () => {
     service.checkout({ deliveryType: 'DELIVERY', addressId: 'a1' }, 'key-123').subscribe();
 

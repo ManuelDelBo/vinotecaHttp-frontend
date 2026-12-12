@@ -32,6 +32,30 @@ export interface DeliveryAddress {
     zipCode: string;
 }
 
+/** Dirección de entrega en una línea. */
+/**
+ * Un pedido pendiente que sigue en la lista del cliente con el plazo pasado está esperando que revisen su transferencia
+ * (o que el sistema lo cancele): no se le ofrece pagarlo «hasta» una fecha que ya pasó.
+ */
+export function paymentDeadlineText(expiresAt: string, prefix: string, formatted: string): string {
+    return new Date(expiresAt).getTime() < Date.now() ? 'Plazo vencido: pago en revisión' : `${prefix} ${formatted}`;
+}
+
+export function formatDeliveryAddress(delivery: DeliveryAddress | null | undefined): string {
+    if (!delivery) {
+        return '';
+    }
+
+    const parts = [`${delivery.street} ${delivery.streetNumber}`.trim()];
+
+    if (delivery.floor) parts.push(`Piso ${delivery.floor}`);
+    if (delivery.apartmentNumber) parts.push(`Depto ${delivery.apartmentNumber}`);
+
+    parts.push(`${delivery.city} · CP ${delivery.zipCode}`);
+
+    return parts.join(', ');
+}
+
 export type CancellationReason =
     | 'EXPIRED'
     | 'USER_CANCELLED'

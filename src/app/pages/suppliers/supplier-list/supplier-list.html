@@ -1,95 +1,15 @@
-<div id="contenedor">
+<app-name-list heading="Proveedores" description="Administración de proveedores."
+    addLabel="Agregar proveedor" plural="proveedores" [feminine]="false" basePath="/management/suppliers" filterKey="supplier"
+    [page]="mostrarInactivos() ? inactiveView() : activeView()" [pageSize]="pageSize()" [search]="search()" [inactive]="mostrarInactivos()"
+    [loading]="!(mostrarInactivos() ? inactiveLoaded() : activeLoaded())" [message]="mensaje()" [checking]="checkingDeletion()"
+    (searchChange)="changeSearch($event)" (toggleInactive)="toggleInactiveSuppliers()" (remove)="requestDelete($event)"
+    (activate)="activateSupplier($event)" (pageChange)="mostrarInactivos() ? inactivePage.set($event) : activePage.set($event)"
+    (sizeChange)="changeSize($event)" />
 
-    <div id="encabezado">
-        <div>
-            <h1>Proveedores</h1>
-            <p>Administración de proveedores.</p>
-        </div>
-
-        <button routerLink="/management/suppliers/new">
-            Agregar proveedor
-        </button>
-    </div>
-
-    <p>{{ mensaje() }}</p>
-
-    <div id="tarjetas">
-
-        @for (supplier of activeView().items; track supplier.id) {
-
-        <div id="tarjeta">
-
-            <h2>{{ supplier.name }}</h2>
-
-            <p>Contacto: {{ supplier.contact }}</p>
-
-            <p>Proveedor activo</p>
-
-            <div id="acciones">
-                <button
-                    [routerLink]="['/management/products']"
-                    [queryParams]="{ supplierId: supplier.id, supplierName: supplier.name }">
-                    Ver productos
-                </button>
-
-                <button [routerLink]="['/management/suppliers', supplier.id, 'edit']">
-                    Editar
-                </button>
-
-                <button (click)="requestDelete(supplier)" [disabled]="checkingDeletion()">
-                    {{ checkingDeletion() ? 'Verificando...' : 'Eliminar' }}
-                </button>
-
-            </div>
-
-        </div>
-
-        }
-
-    </div>
-
-    <app-paginator [page]="activeView().page" [size]="pageSize()" [totalElements]="activeView().totalElements"
-        [totalPages]="activeView().totalPages" label="proveedores" (pageChange)="activePage.set($event)" (sizeChange)="changeSize($event)" />
-
-    <button (click)="toggleInactiveSuppliers()">
-        {{ mostrarInactivos() ? 'Ocultar proveedores inactivos' : 'Ver proveedores inactivos' }}
-    </button>
-
-    @if (mostrarInactivos()) {
-
-    <h2>Proveedores inactivos</h2>
-
-    <div id="tarjetas">
-
-        @for (supplier of inactiveView().items; track supplier.id) {
-
-        <div id="tarjeta">
-
-            <h3>{{ supplier.name }}</h3>
-
-            <p>Contacto: {{ supplier.contact }}</p>
-
-            <button (click)="activateSupplier(supplier.id)">
-                Reactivar
-            </button>
-
-        </div>
-
-        }
-
-    </div>
-
-    <app-paginator [page]="inactiveView().page" [size]="pageSize()" [totalElements]="inactiveView().totalElements"
-        [totalPages]="inactiveView().totalPages" label="proveedores inactivos" (pageChange)="inactivePage.set($event)" (sizeChange)="changeSize($event)" />
-
-    }
-
-    @if (pendingDeletion(); as pending) {
-    <app-confirm-dialog title="Eliminar proveedor" [message]="deleteMessage(pending)"
-        [detail]="deleteDetail(pending)"
-        warning="Si continuás, también se desactivarán todos los productos relacionados y sus variantes."
-        confirmLabel="Eliminar todo" cancelLabel="Cancelar" [busy]="deleting()"
-        (confirmed)="confirmCascadeDelete()" (cancelled)="cancelDelete()" />
-    }
-
-</div>
+@if (pendingDeletion(); as pending) {
+<app-confirm-dialog title="Eliminar proveedor" [message]="deleteMessage(pending)"
+    [detail]="deleteDetail(pending)"
+    warning="Si continuás, también se desactivarán todos los productos relacionados y sus variantes."
+    confirmLabel="Eliminar todo" cancelLabel="Cancelar" [busy]="deleting()"
+    (confirmed)="confirmCascadeDelete()" (cancelled)="cancelDelete()" />
+}

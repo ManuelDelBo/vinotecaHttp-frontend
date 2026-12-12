@@ -268,3 +268,13 @@ form .hint {
     color: var(--wine-muted, #786d75);
     font-size: 12px;
 }
+
+form app-date-picker {
+    margin-bottom: 14px;
+}
+
+form app-date-picker ::ng-deep .dp-trigger {
+    min-height: 46px;
+    padding: 12px 15px;
+    background: var(--wine-surface-alt);
+}

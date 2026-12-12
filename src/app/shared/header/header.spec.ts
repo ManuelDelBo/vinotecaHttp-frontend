@@ -9,6 +9,8 @@ import { CatalogSearchService } from '../../services/catalog-search.service';
 import { PublicCampaign } from '../../models/offers';
 import { CartService } from '../../services/cart.service';
 import { ThemeService } from '../../services/theme.service';
+import { PaymentManagementService } from '../../services/payment-management.service';
+import { CustomerNotificationService } from '../../services/customer-notification.service';
 import { Header } from './header';
 
 describe('Header', () => {
@@ -24,7 +26,7 @@ describe('Header', () => {
   let campaigns: ReturnType<typeof signal<PublicCampaign[]>>;
   let offers: { load: ReturnType<typeof vi.fn>; headerCampaigns: ReturnType<typeof campaigns.asReadonly> };
 
-  const configure = async (roles: string[], loggedIn: boolean, units = 0) => {
+  const configure = async (roles: string[], loggedIn: boolean, units = 0, permissions: string[] = []) => {
     cartUnits = signal(units);
     campaigns = signal<PublicCampaign[]>([]);
     offers = { load: vi.fn().mockReturnValue(of(undefined)), headerCampaigns: campaigns.asReadonly() };
@@ -32,8 +34,9 @@ describe('Header', () => {
       loggedIn$: of(loggedIn),
       isLoggedIn: vi.fn().mockReturnValue(loggedIn),
       hasRole: vi.fn().mockImplementation((role: string) => roles.includes(role)),
+      hasPermission: vi.fn().mockImplementation((permission: string) => permissions.includes(permission)),
       logout: vi.fn()
-    };
+    } as typeof authService;
 
     await TestBed.configureTestingModule({
       imports: [Header],
@@ -43,6 +46,8 @@ describe('Header', () => {
         { provide: AuthService, useValue: authService },
         { provide: CartService, useValue: { unitCount: cartUnits.asReadonly() } },
         { provide: OffersService, useValue: offers },
+        { provide: PaymentManagementService, useValue: { bell: () => of(null), changed: of() } },
+        { provide: CustomerNotificationService, useValue: { mine: () => of(null), changed: of() } },
         // La lupa se prueba en su propio spec: acá solo importa que esté.
         { provide: CatalogSearchService, useValue: { searchAll: () => of(null) } },
         {
@@ -96,6 +101,37 @@ describe('Header', () => {
 
     expect(cart).not.toBeNull();
     expect(cart?.getAttribute('aria-label')).toBe('Mi carrito');
+  });
+
+  it('shows the notification bell only to staff who can confirm payments', async () => {
+    const cases: [string[], boolean, string[], boolean][] = [
+      [[], false, [], false],
+      [['ROLE_CUSTOMER'], true, ['PAYMENT_CONFIRM'], false],
+      [['ROLE_EMPLOYEE'], true, [], false],
+      [['ROLE_EMPLOYEE'], true, ['PAYMENT_CONFIRM'], true],
+      [['ROLE_ADMIN'], true, ['PAYMENT_CONFIRM'], true]
+    ];
+
+    for (const [roles, loggedIn, permissions, visible] of cases) {
+      TestBed.resetTestingModule();
+      await configure(roles, loggedIn, 0, permissions);
+      expect(!!(fixture.nativeElement as HTMLElement).querySelector('app-payment-bell')).toBe(visible);
+    }
+  });
+
+  it('shows the customer bell only to a signed-in customer, never next to the staff one', async () => {
+    const cases: [string[], boolean, boolean][] = [
+      [[], false, false],
+      [['ROLE_CUSTOMER'], true, true],
+      [['ROLE_EMPLOYEE'], true, false],
+      [['ROLE_ADMIN'], true, false]
+    ];
+
+    for (const [roles, loggedIn, visible] of cases) {
+      TestBed.resetTestingModule();
+      await configure(roles, loggedIn);
+      expect(!!(fixture.nativeElement as HTMLElement).querySelector('app-customer-bell')).toBe(visible);
+    }
   });
 
   describe('cart counter', () => {
@@ -745,16 +781,56 @@ describe('Header', () => {
       });
     }
 
-    it('sits next to the cart, before it, without replacing any existing access', async () => {
+    it('goes on the left with the theme, with the brand and links in the middle and the account on the right', async () => {
       await configure(['ROLE_CUSTOMER'], true);
 
-      const nav = (fixture.nativeElement as HTMLElement).querySelector('nav')!;
-      const order = Array.from(nav.children).map(child => child.tagName.toLowerCase() + (child.className ? '.' + child.className.split(' ')[0] : ''));
+      const header = (fixture.nativeElement as HTMLElement).querySelector('header')!;
+      const zones = Array.from(header.children).map(child => child.className.split(' ')[0]);
 
-      expect(order.indexOf('app-global-search')).toBeGreaterThan(order.indexOf('div.offers-menu'));
-      expect(order.indexOf('app-global-search')).toBeLessThan(order.indexOf('a.nav-icon-link'));
-      expect(nav.querySelector('.cart-link')).not.toBeNull();
-      expect(nav.querySelector('.profile-toggle')).not.toBeNull();
+      expect(zones.slice(0, 4)).toEqual(['header-left', 'brand', 'nav', 'header-right']);
+      expect(header.querySelector('.header-left app-global-search')).not.toBeNull();
+      expect(header.querySelector('.header-left .theme-toggle')).not.toBeNull();
+      expect(header.querySelector('.header-right .cart-link')).not.toBeNull();
+      expect(header.querySelector('.header-right .profile-toggle')).not.toBeNull();
+      expect(header.querySelectorAll('.cart-link, .theme-toggle, app-global-search')).toHaveLength(3);
+    });
+  });
+
+  describe('mobile menus', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const click = (selector: string) => {
+      root().querySelector<HTMLElement>(selector)!.click();
+      fixture.detectChanges();
+    };
+
+    it('opens the hamburger with the links and the theme, and closes it after choosing', async () => {
+      await configure([], false);
+
+      click('.menu-toggle');
+      expect(root().querySelector('.nav')?.classList).toContain('is-open');
+      expect(root().querySelector('.nav .menu-theme')?.textContent).toMatch(/Modo (claro|oscuro)/);
+      expect(root().querySelector('.nav .menu-management')).toBeNull();
+
+      click('.nav a[href="/products"]');
+      expect(root().querySelector('.nav')?.classList).not.toContain('is-open');
+    });
+
+    it('offers the internal management inside the menu to the staff', async () => {
+      await configure(['ROLE_ADMIN'], true);
+
+      expect(root().querySelector('.nav .menu-management')?.getAttribute('href')).toBe('/management');
+    });
+
+    it('unfolds sign in and sign up from the person icon for guests', async () => {
+      await configure([], false);
+
+      click('.guest-toggle');
+      expect(root().querySelector('.guest-links')?.classList).toContain('is-open');
+      expect(root().querySelector('.guest-links a[href="/login"]')).not.toBeNull();
+      expect(root().querySelector('.guest-links a[href="/register"]')).not.toBeNull();
+
+      click('.brand');
+      expect(root().querySelector('.guest-links')?.classList).not.toContain('is-open');
     });
   });
 });

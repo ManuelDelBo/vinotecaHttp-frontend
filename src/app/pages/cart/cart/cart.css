@@ -699,3 +699,80 @@
   color: inherit;
   font-size: 12px;
 }
+
+@media (max-width: 600px) {
+  .page-header {
+    margin-bottom: 16px;
+    gap: 10px;
+  }
+
+  .page-header p {
+    display: none;
+  }
+
+  .cart-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'info info'
+      'price total'
+      'quantity total';
+    align-items: start;
+    gap: 10px 12px;
+    padding: 14px;
+  }
+
+  .item-info {
+    grid-area: info;
+  }
+
+  .item-price {
+    grid-area: price;
+  }
+
+  .item-quantity {
+    grid-area: quantity;
+    gap: 6px;
+  }
+
+  .item-total {
+    grid-area: total;
+    align-self: stretch;
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .item-total .btn-remove {
+    width: auto;
+    min-height: 44px;
+    margin-top: auto;
+    padding-inline: 16px;
+  }
+
+  .item-price span,
+  .item-total span,
+  .item-quantity label {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+
+  .qty-control button,
+  .qty-control input {
+    height: 44px;
+  }
+
+  .qty-control button {
+    width: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .pending-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .pending-actions > * {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}

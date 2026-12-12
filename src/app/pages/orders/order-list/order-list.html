@@ -27,47 +27,87 @@
         </button>
     </div>
 
+    <form class="order-filters" *ngIf="isStaff" role="search" aria-label="Filtrar órdenes" (submit)="$event.preventDefault(); applySearch()">
+        <div class="filter-field filter-search">
+            <label for="order-search">Buscar</label>
+            <input id="order-search" type="text" autocomplete="off" placeholder="Número de pedido o cliente"
+                [maxLength]="searchMaxLength" [value]="searchText" (input)="onSearchInput($any($event.target).value)" />
+        </div>
+
+        <div class="filter-field filter-sort">
+            <label for="order-sort">Ordenar por</label>
+            <select id="order-sort" (change)="applyFilters({ order: $any($event.target).value })">
+                <option *ngFor="let option of sortOptions" [value]="option.value"
+                    [selected]="(filters.order ?? 'newest') === option.value">{{ option.label }}</option>
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="order-from">Desde</label>
+            <app-date-picker inputId="order-from" label="fecha desde" [max]="filters.to || today"
+                [ngModel]="filters.from ?? ''" [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="applyFilters({ from: $event })" />
+        </div>
+
+        <div class="filter-field">
+            <label for="order-to">Hasta</label>
+            <app-date-picker inputId="order-to" label="fecha hasta" [min]="filters.from || '1900-01-01'" [max]="today"
+                [ngModel]="filters.to ?? ''" [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="applyFilters({ to: $event })" />
+        </div>
+
+        <button type="button" class="btn-clear filter-reset" data-testid="clear-filters"
+            [disabled]="!hasFilters && !searchText" (click)="clearFilters()">Limpiar filtros</button>
+    </form>
+
     <div class="message error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</div>
 
     <div class="loading" role="status" *ngIf="loading">Cargando pedidos...</div>
 
     <ng-container *ngIf="!loading && !errorMessage">
-        <div class="empty-state" *ngIf="orders.length === 0">
+        <div class="empty-state" data-testid="no-results" *ngIf="orders.length === 0 && hasFilters">
+            <h2>No encontramos órdenes con esos filtros</h2>
+            <p>Probá con otra búsqueda o con otras fechas.</p>
+        </div>
+
+        <div class="empty-state" *ngIf="orders.length === 0 && !hasFilters">
             <h2>{{ hasUserFilter ? 'Este cliente todavía no tiene órdenes' : (isStaff ? 'Todavía no hay órdenes registradas' : 'Todavía no realizaste ningún pedido') }}</h2>
             <p>{{ hasUserFilter ? 'Cuando el cliente realice una compra, aparecerá en esta lista.' : (isStaff ? 'Las órdenes creadas por los clientes aparecerán acá.' : 'Cuando confirmes una compra vas a poder seguirla desde esta sección.') }}</p>
             <a class="btn-primary" *ngIf="!isStaff" routerLink="/products">Ver catálogo</a>
         </div>
 
-        <div class="orders-table" *ngIf="orders.length > 0">
+        <div class="orders-table" [class.with-customer]="isStaff" *ngIf="orders.length > 0">
             <div class="orders-head">
                 <span>Pedido</span>
                 <span>Fecha</span>
                 <span *ngIf="isStaff">Cliente</span>
                 <span>Total</span>
                 <span>Estado</span>
-                <span></span>
+                <span>Acciones</span>
             </div>
 
             <div class="orders-row" *ngFor="let order of orders; trackBy: trackById">
-                <div class="order-number">{{ orderNumber(order.id) }}</div>
+                <div class="order-number" data-label="Pedido">{{ orderNumber(order.id) }}</div>
 
-                <div class="order-date">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                <div class="order-date" data-label="Fecha">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
 
-                <div class="order-customer" *ngIf="isStaff">{{ order.customerName || 'Cliente' }}</div>
+                <div class="order-customer" data-label="Cliente" *ngIf="isStaff">{{ order.customerName || 'Cliente' }}</div>
 
-                <div class="order-total">{{ order.total | money }}</div>
+                <div class="order-total" data-label="Total">{{ order.total | money }}</div>
 
-                <div class="order-status">
+                <div class="order-status" data-label="Estado">
                     <span class="status-badge" [ngClass]="statusClass(order.status)">
                         {{ statusLabel(order.status) }}
                     </span>
                     <small class="order-expiry" *ngIf="order.status === 'PENDING_PAYMENT' && order.expiresAt">
-                        Pagala hasta el {{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+                        {{ deadlineText(order.expiresAt, 'Pagala hasta el', (order.expiresAt | date:'dd/MM/yyyy HH:mm') ?? '') }}
                     </small>
                 </div>
 
                 <div class="order-action">
                     <a class="btn-detail" [routerLink]="[detailBase, order.id]" [queryParams]="detailQueryParams">Ver detalle</a>
+                    <!-- El listado no trae el pago: PAID solo se alcanza al aprobarlo, y el backend lo vuelve a exigir. -->
+                    <app-receipt-button *ngIf="order.status === 'PAID'" [orderId]="order.id" [compact]="true" />
                 </div>
             </div>
         </div>

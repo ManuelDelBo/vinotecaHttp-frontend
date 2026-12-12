@@ -11,6 +11,7 @@ import {
 } from '../../../models/payment';
 import { PaymentService } from '../../../services/payment.service';
 import { MoneyPipe } from '../../../shared/money/money';
+import { apiErrorMessage } from '../../../shared/validation/api-error';
 
 @Component({
   imports: [MoneyPipe, CommonModule, RouterLink],
@@ -52,7 +53,7 @@ export class PaymentDetail implements OnInit {
       },
       error: error => {
         this.loading = false;
-        this.errorMessage = this.resolveError(error, 'No se pudo cargar el pago.');
+        this.errorMessage = apiErrorMessage(error, 'No se pudo cargar el pago.');
         this.cdr.markForCheck();
       }
     });
@@ -66,11 +67,4 @@ export class PaymentDetail implements OnInit {
     return PAYMENT_METHOD_LABELS[method] ?? method;
   }
 
-  private resolveError(error: any, fallback: string): string {
-    if (typeof error?.error === 'string' && error.error.trim()) {
-      return error.error;
-    }
-
-    return error?.error?.message || fallback;
-  }
 }

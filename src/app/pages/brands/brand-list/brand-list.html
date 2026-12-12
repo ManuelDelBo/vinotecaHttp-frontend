@@ -1,81 +1,14 @@
-<div id="contenedor">
+<app-name-list heading="Marcas" description="Administración de marcas del catálogo."
+    addLabel="Agregar marca" plural="marcas" [feminine]="true" basePath="/management/brands" filterKey="brand"
+    [page]="mostrarInactivas() ? inactiveView() : activeView()" [pageSize]="pageSize()" [search]="search()" [inactive]="mostrarInactivas()"
+    [loading]="!(mostrarInactivas() ? inactiveLoaded() : activeLoaded())" [message]="mensaje()" [checking]="checkingDeletion()"
+    (searchChange)="changeSearch($event)" (toggleInactive)="toggleInactiveBrands()" (remove)="requestDelete($event)"
+    (activate)="activateBrand($event)" (pageChange)="mostrarInactivas() ? inactivePage.set($event) : activePage.set($event)"
+    (sizeChange)="changeSize($event)" />
 
-    <div id="encabezado">
-        <div>
-            <h1>Marcas</h1>
-            <p>Administración de marcas del catálogo.</p>
-        </div>
-
-        <button routerLink="/management/brands/new">
-            Agregar marca
-        </button>
-    </div>
-
-    <p>{{ mensaje() }}</p>
-
-    <div id="tarjetas">
-
-        @for (brand of activeView().items; track brand.id) {
-
-        <div id="tarjeta">
-
-            <h2>{{ brand.name }}</h2>
-
-            <p>Marca activa</p>
-
-            <div id="acciones">
-                <button
-                    [routerLink]="['/management/products']"
-                    [queryParams]="{ brandId: brand.id, brandName: brand.name }">
-                    Ver productos
-                </button>
-
-                <button [routerLink]="['/management/brands', brand.id, 'edit']">
-                    Editar
-                </button>
-
-                <button (click)="requestDelete(brand)" [disabled]="checkingDeletion()">
-                    {{ checkingDeletion() ? 'Verificando...' : 'Eliminar' }}
-                </button>
-            </div>
-
-        </div>
-
-        }
-
-    </div>
-
-    <app-paginator [page]="activeView().page" [size]="pageSize()" [totalElements]="activeView().totalElements"
-        [totalPages]="activeView().totalPages" label="marcas" (pageChange)="activePage.set($event)" (sizeChange)="changeSize($event)" />
-
-    <button (click)="toggleInactiveBrands()">
-        {{ mostrarInactivas() ? 'Ocultar marcas inactivas' : 'Ver marcas inactivas' }}
-    </button>
-
-    @if (mostrarInactivas()) {
-    <h2>Marcas inactivas</h2>
-
-    <div id="tarjetas">
-        @for (brand of inactiveView().items; track brand.id) {
-        <div id="tarjeta">
-            <h3>{{ brand.name }}</h3>
-
-            <button (click)="activateBrand(brand.id)">
-                Reactivar
-            </button>
-        </div>
-        }
-    </div>
-
-    <app-paginator [page]="inactiveView().page" [size]="pageSize()" [totalElements]="inactiveView().totalElements"
-        [totalPages]="inactiveView().totalPages" label="marcas inactivas" (pageChange)="inactivePage.set($event)" (sizeChange)="changeSize($event)" />
-    }
-
-    @if (pendingDeletion(); as pending) {
-    <app-confirm-dialog title="Eliminar marca" [message]="deleteMessage(pending)" [detail]="deleteDetail(pending)"
-        warning="Si continuás, también se desactivarán todos los productos relacionados y sus variantes."
-        confirmLabel="Eliminar todo" cancelLabel="Cancelar" [busy]="deleting()"
-        (confirmed)="confirmCascadeDelete()" (cancelled)="cancelDelete()" />
-    }
-
-</div>
+@if (pendingDeletion(); as pending) {
+<app-confirm-dialog title="Eliminar marca" [message]="deleteMessage(pending)" [detail]="deleteDetail(pending)"
+    warning="Si continuás, también se desactivarán todos los productos relacionados y sus variantes."
+    confirmLabel="Eliminar todo" cancelLabel="Cancelar" [busy]="deleting()"
+    (confirmed)="confirmCascadeDelete()" (cancelled)="cancelDelete()" />
+}

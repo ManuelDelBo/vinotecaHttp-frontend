@@ -1,0 +1,69 @@
+<div class="page">
+    <a routerLink="/management">Volver a gestión interna</a>
+    <h1>Datos de cobro por transferencia</h1>
+    <p class="lead">Es la cuenta que ven los clientes que eligen pagar por transferencia.</p>
+
+    @if (loading) {
+        <p role="status">Cargando datos...</p>
+    } @else if (!settings) {
+        <p class="notice error" role="alert">{{ errorMessage }}</p>
+        <button type="button" (click)="load()">Reintentar</button>
+    } @else {
+        @if (!settings.configured) {
+            <p class="notice warning">Todavía no hay datos cargados: la transferencia está deshabilitada.</p>
+        }
+        @if (!canEdit) {
+            <p class="notice">Solo un administrador puede modificar estos datos.</p>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="save()">
+            <label for="holder">Titular de la cuenta</label>
+            <input id="holder" type="text" formControlName="holder" [readonly]="!canEdit" autocomplete="off"
+                [attr.aria-invalid]="invalid('holder')" />
+            @if (invalid('holder')) {
+                <p class="field-error">Ingresá el titular.</p>
+            }
+
+            <label for="bank">Banco</label>
+            <input id="bank" type="text" formControlName="bank" [readonly]="!canEdit" autocomplete="off"
+                [attr.aria-invalid]="invalid('bank')" />
+            @if (invalid('bank')) {
+                <p class="field-error">Ingresá el banco.</p>
+            }
+
+            <label for="cbu">CBU</label>
+            <input id="cbu" type="text" formControlName="cbu" [readonly]="!canEdit" autocomplete="off"
+                [attr.aria-invalid]="invalid('cbu')" />
+            @if (invalid('cbu')) {
+                <p class="field-error">El CBU debe tener 22 dígitos.</p>
+            }
+
+            <label for="alias">Alias</label>
+            <input id="alias" type="text" formControlName="alias" [readonly]="!canEdit" autocomplete="off"
+                [attr.aria-invalid]="invalid('alias')" />
+            @if (invalid('alias')) {
+                <p class="field-error">Entre 6 y 20 letras, números, puntos o guiones.</p>
+            }
+
+            <label for="whatsapp">WhatsApp para comprobantes</label>
+            <input id="whatsapp" type="text" formControlName="whatsapp" [readonly]="!canEdit" autocomplete="off"
+                [attr.aria-invalid]="invalid('whatsapp')" />
+            @if (invalid('whatsapp')) {
+                <p class="field-error">Entre 10 y 15 dígitos.</p>
+            }
+
+            @if (settings.updatedAt) {
+                <p class="lead">Última modificación: {{ settings.updatedAt | date:'dd/MM/yyyy HH:mm' }}</p>
+            }
+            @if (errorMessage) {
+                <p class="notice error" role="alert">{{ errorMessage }}</p>
+            }
+            @if (successMessage) {
+                <p class="notice success" role="status">{{ successMessage }}</p>
+            }
+            @if (canEdit) {
+                <button type="submit" [disabled]="saving">{{ saving ? 'Guardando...' : 'Guardar datos' }}</button>
+            }
+        </form>
+    }
+</div>

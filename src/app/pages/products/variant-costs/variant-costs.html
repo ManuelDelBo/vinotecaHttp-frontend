@@ -48,26 +48,26 @@
         <tbody>
             @for (entry of data.entries; track $index) {
             <tr [class.adjustment]="entry.kind === 'ADJUSTMENT'">
-                <td>{{ (entry.receivedOn ?? entry.date) | date:'dd/MM/yyyy' }}</td>
-                <td>{{ kindLabels[entry.kind] }}</td>
-                <td>{{ entry.quantity > 0 ? '+' : '' }}{{ entry.quantity }}</td>
-                <td>{{ entry.unitCost === null ? '—' : (entry.unitCost | money) }}</td>
-                <td>{{ entry.averageCostAfter === null ? '—' : (entry.averageCostAfter | money) }}</td>
-                <td>{{ entry.supplierName ?? '—' }}</td>
-                <td>{{ entry.userName ?? '—' }}</td>
-                <td>{{ entry.note ?? '' }}</td>
+                <td data-label="Fecha">{{ (entry.receivedOn ?? entry.date) | date:'dd/MM/yyyy' }}</td>
+                <td data-label="Tipo">{{ kindLabels[entry.kind] }}</td>
+                <td data-label="Cantidad">{{ entry.quantity > 0 ? '+' : '' }}{{ entry.quantity }}</td>
+                <td data-label="Costo unitario">{{ entry.unitCost === null ? '—' : (entry.unitCost | money) }}</td>
+                <td data-label="Promedio resultante">{{ entry.averageCostAfter === null ? '—' : (entry.averageCostAfter | money) }}</td>
+                <td data-label="Proveedor">{{ entry.supplierName ?? '—' }}</td>
+                <td data-label="Registrado por">{{ entry.userName ?? '—' }}</td>
+                <td data-label="Observación">{{ entry.note ?? '' }}</td>
             </tr>
             }
             @if (data.cost.initialCost !== null) {
             <tr>
-                <td>{{ data.cost.initializedAt | date:'dd/MM/yyyy' }}</td>
-                <td>Costo inicial {{ data.cost.initialCostSource === 'ESTIMATED_INITIAL_COST' ? 'estimado' : 'informado' }}</td>
-                <td>—</td>
-                <td>{{ data.cost.initialCost | money }}</td>
-                <td>—</td>
-                <td>—</td>
-                <td>{{ data.initialCostUserName ?? '—' }}</td>
-                <td></td>
+                <td data-label="Fecha">{{ data.cost.initializedAt | date:'dd/MM/yyyy' }}</td>
+                <td data-label="Tipo">Costo inicial {{ data.cost.initialCostSource === 'ESTIMATED_INITIAL_COST' ? 'estimado' : 'informado' }}</td>
+                <td data-label="Cantidad">—</td>
+                <td data-label="Costo unitario">{{ data.cost.initialCost | money }}</td>
+                <td data-label="Promedio resultante">—</td>
+                <td data-label="Proveedor">—</td>
+                <td data-label="Registrado por">{{ data.initialCostUserName ?? '—' }}</td>
+                <td data-label="Observación"></td>
             </tr>
             }
             @if (!data.entries.length && data.cost.initialCost === null) {

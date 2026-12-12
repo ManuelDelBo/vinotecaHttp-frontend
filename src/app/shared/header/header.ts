@@ -16,10 +16,12 @@ import { ThemeService } from '../../services/theme.service';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { CatalogOriginService } from '../navigation/catalog-origin';
 import { GlobalSearch } from './global-search';
+import { PaymentBell } from './payment-bell';
+import { CustomerBell } from './customer-bell';
 
 
 @Component({
-  imports: [CommonModule, RouterLink, RouterLinkActive, ConfirmDialog, GlobalSearch],
+  imports: [CommonModule, RouterLink, RouterLinkActive, ConfirmDialog, GlobalSearch, PaymentBell, CustomerBell],
   selector: 'app-header',
   styleUrl: './header.css',
   templateUrl: './header.html',
@@ -77,6 +79,9 @@ export class Header {
   private hoverCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   profileMenuOpen = signal(false);
+  /** Menú hamburguesa y menú de acceso del invitado: solo existen visualmente en celular. */
+  mobileMenuOpen = signal(false);
+  guestMenuOpen = signal(false);
   showLogoutDialog = signal(false);
 
   constructor(
@@ -109,7 +114,33 @@ export class Header {
       this.authService.hasRole('ROLE_EMPLOYEE');
   }
 
+  /** La campanita es del personal que confirma pagos. */
+  get canReviewPayments(): boolean {
+    return this.isAdminOrEmployee && !!this.authService.hasPermission?.('PAYMENT_CONFIRM');
+  }
+
+  toggleMobileMenu(): void {
+    this.closeProfileMenu();
+    this.guestMenuOpen.set(false);
+    this.closeOffersMenu();
+    this.mobileMenuOpen.update(open => !open);
+  }
+
+  toggleGuestMenu(): void {
+    this.mobileMenuOpen.set(false);
+    this.closeOffersMenu();
+    this.guestMenuOpen.update(open => !open);
+  }
+
+  /** Al elegir un enlace, el menú hamburguesa se cierra. */
+  onNavClick(event: Event): void {
+    if ((event.target as Element).closest('a')) {
+      this.mobileMenuOpen.set(false);
+    }
+  }
+
   toggleProfileMenu(): void {
+    this.mobileMenuOpen.set(false);
     this.closeOffersMenu();
     this.profileMenuOpen.update(open => !open);
   }
@@ -233,6 +264,14 @@ export class Header {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     const target = event.target as Node | null;
+    const element = target instanceof Element ? target : null;
+
+    if (element && !element.closest('.menu-toggle, .nav')) {
+      this.mobileMenuOpen.set(false);
+    }
+    if (element && !element.closest('.guest-toggle')) {
+      this.guestMenuOpen.set(false);
+    }
 
     const offers = this.offersMenu?.nativeElement;
 
@@ -253,6 +292,8 @@ export class Header {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    this.mobileMenuOpen.set(false);
+    this.guestMenuOpen.set(false);
     this.closeOffersMenu();
     this.closeProfileMenu();
   }

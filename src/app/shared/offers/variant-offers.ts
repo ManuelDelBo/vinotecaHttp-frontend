@@ -8,6 +8,14 @@ export interface VariantOffer {
     badge: string;
     /** Fin de la vigencia de la promoción (fecha local del backend). */
     endAt: string | null;
+    /** Solo en las promociones por cantidad (2x1, 3x2): cuántas se llevan y cuántas se pagan, tal como las informa el backend. */
+    bundle?: { buy: number; pay: number; detail: string };
+}
+
+function bundleOf(promotion: PublicPromotion): Pick<VariantOffer, 'bundle'> {
+    const match = promotion.type === 'BUY_X_PAY_Y' ? /^(\d+)x(\d+)$/.exec(promotion.detail) : null;
+
+    return match ? { bundle: { buy: Number(match[1]), pay: Number(match[2]), detail: promotion.detail } } : {};
 }
 
 /**
@@ -25,7 +33,7 @@ export function offersByVariant(promotions: readonly PublicPromotion[]): Map<str
             if (!current || percent > current.percent) {
                 best.set(variant.variantId, {
                     percent,
-                    offer: { badge: offerBadge(promotion, variant), endAt: promotion.endAt || null }
+                    offer: { badge: offerBadge(promotion, variant), endAt: promotion.endAt || null, ...bundleOf(promotion) }
                 });
             }
         }

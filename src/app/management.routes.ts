@@ -41,6 +41,22 @@ export const MANAGEMENT_ROUTES: Routes = [
         data: { permissions: ['PROFITABILITY_READ'], title: 'Panel administrador' }
     },
 
+    // Transferencias por revisar e historial. El backend exige PAYMENT_CONFIRM en cada pedido.
+    {
+        path: 'payment-management',
+        loadComponent: () => import('./pages/management/payment-management/payment-management').then(module => module.PaymentManagementPage),
+        canActivate: [permissionGuard],
+        data: { permissions: ['PAYMENT_CONFIRM'], title: 'Gestión de pagos' }
+    },
+
+    // Datos de cobro por transferencia: los consultan administradores y empleados; solo un administrador los modifica.
+    {
+        path: 'transfer-settings',
+        loadComponent: () => import('./pages/management/transfer-settings/transfer-settings').then(module => module.TransferSettingsPage),
+        canActivate: [permissionGuard],
+        data: { permissions: ['PAYMENT_CONFIRM'], title: 'Datos de cobro por transferencia' }
+    },
+
     // Products
     { path: 'products', component: ProductList },
     {

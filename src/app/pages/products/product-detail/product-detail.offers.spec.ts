@@ -184,12 +184,12 @@ describe('ProductDetail: promociones y cotización', () => {
 
     it('updates the preview every time the quantity changes, one request per change', () => {
       select();
-      expect(previewGuest).toHaveBeenCalledTimes(1);
+      previewGuest.mockClear();
 
       setQuantity(2);
       setQuantity(3);
 
-      expect(previewGuest).toHaveBeenCalledTimes(3);
+      expect(previewGuest).toHaveBeenCalledTimes(2);
       expect(text('[data-testid="quote-total"]')).toBe(`$${money(42000)}`);
     });
 
@@ -206,6 +206,75 @@ describe('ProductDetail: promociones y cotización', () => {
 
       setQuantity(11);
       expect(previewGuest).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('prices on the variant cards', () => {
+    it('strikes the list price and highlights the final one only when the backend reports a discount', async () => {
+      await configure({
+        variants: [variant('variant-1', '1 l', 8000)],
+        quote: quantity => backendQuote(quantity, 8000, 5000 * quantity)
+      });
+
+      expect(text('[data-testid="variant-price-before"]')).toContain(`$${money(8000)}`);
+      expect(text('[data-testid="variant-price-final"]')).toContain(`$${money(3000)}`);
+      expect(previewGuest).toHaveBeenCalledWith([{ productVariantId: 'variant-1', quantity: 1 }]);
+    });
+
+    it('keeps the list price when there is no discount, and asks only for variants with stock', async () => {
+      await configure({ variants: [variant('variant-1', '750 ml', 21000), variant('variant-2', '1 l', 30000, { stock: 0 })] });
+
+      expect(element.querySelector('[data-testid="variant-price-before"]')).toBeNull();
+      expect(text('.variant-price')).toBe(`$${money(21000)}`);
+      expect(previewGuest).toHaveBeenCalledTimes(1);
+      expect(previewGuest).toHaveBeenCalledWith([{ productVariantId: 'variant-1', quantity: 1 }]);
+    });
+  });
+
+  describe('2x1 explanation', () => {
+    const quote = (quantity: number) => backendQuote(quantity, 21000, Math.floor(quantity / 2) * 21000);
+    const twoForOne = [promotion('variant-1', 'BUY_X_PAY_Y', '2x1')];
+
+    it('keeps quantity 1, says the promotion is not used yet and what two units cost', async () => {
+      await configure({ promotions: twoForOne, quote });
+      expect(text('[data-testid="variant-bundle"]')).toBe('Llevás 2 y pagás 1');
+      select();
+
+      expect(component.quantity).toBe(1);
+      expect(text('[data-testid="bundle-offer"]')).toContain('Todavía no estás aprovechando la promoción 2x1.');
+      expect(text('[data-testid="bundle-preview"]')).toBe(`Llevando 2 pagás $${money(21000)} y ahorrás $${money(21000)}.`);
+      expect(element.querySelector('[data-testid="bundle-applied"]')).toBeNull();
+    });
+
+    it('the button selects two units and shows what is paid and saved', async () => {
+      await configure({ promotions: twoForOne, quote });
+      select();
+      element.querySelector<HTMLButtonElement>('[data-testid="bundle-select"]')!.click();
+      harness.detectChanges();
+
+      expect(component.quantity).toBe(2);
+      expect(previewGuest).toHaveBeenLastCalledWith([{ productVariantId: 'variant-1', quantity: 2 }]);
+      expect(text('[data-testid="bundle-applied"]')).toContain(`pagás $${money(21000)} y ahorrás $${money(21000)}`);
+      expect(element.querySelector('[data-testid="bundle-select"]')).toBeNull();
+    });
+
+    it('does not offer it with a single unit in stock', async () => {
+      await configure({ variants: [variant('variant-1', '750 ml', 21000, { stock: 1 })], promotions: twoForOne, quote });
+      select();
+
+      expect(element.querySelector('[data-testid="bundle-select"]')).toBeNull();
+      expect(text('[data-testid="bundle-offer"]')).toContain('No hay stock suficiente');
+    });
+
+    it('promises no amounts when the backend applies another benefit', async () => {
+      await configure({
+        promotions: twoForOne,
+        quote: quantity => backendQuote(quantity, 21000, 4000 * quantity, { priceSource: 'WHOLESALE', promotionDetail: undefined })
+      });
+      select();
+
+      expect(element.querySelector('[data-testid="bundle-preview"]')).toBeNull();
+      expect(element.querySelector('[data-testid="bundle-select"]')).toBeNull();
     });
   });
 

@@ -57,15 +57,15 @@
 
         <div class="form-group">
             <label for="birthDate">Fecha de nacimiento</label>
-            <input id="birthDate" type="date" formControlName="birthDate" [attr.min]="birthDateMin"
-                [attr.max]="maxBirthDate" autocomplete="bday" />
+            <app-date-picker inputId="birthDate" label="fecha de nacimiento" formControlName="birthDate"
+                [min]="birthDateMin" [max]="maxBirthDate" />
             <small *ngIf="birthDateMessage" role="alert" data-testid="birth-date-error">{{ birthDateMessage }}</small>
         </div>
 
         <div class="form-group">
             <label for="password">Contraseña</label>
             <app-password-toggle label="contraseña"><input id="password" type="password" formControlName="password"
-                placeholder="Mínimo {{ passwordMinLength }} caracteres, con letras y números" [attr.maxlength]="passwordMaxLength" /></app-password-toggle>
+                placeholder="Mín. {{ passwordMinLength }}, letras y números" [attr.maxlength]="passwordMaxLength" /></app-password-toggle>
             <small *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('required')">
                 La contraseña es obligatoria.
             </small>

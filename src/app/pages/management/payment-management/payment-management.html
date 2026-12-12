@@ -1,0 +1,125 @@
+<div class="page">
+    <header>
+        <div>
+            <span class="eyebrow">GESTIÓN INTERNA</span>
+            <h1>Gestión de pagos</h1>
+        </div>
+        <button type="button" class="plain" (click)="load((result() ?? events())?.page ?? 0)">Actualizar</button>
+    </header>
+
+    <div class="tabs" role="group" aria-label="Vista">
+        <button type="button" [class.active]="tab() === 'pending'" [attr.aria-pressed]="tab() === 'pending'"
+            (click)="showTab('pending')">Transferencias pendientes</button>
+        <button type="button" [class.active]="tab() === 'history'" [attr.aria-pressed]="tab() === 'history'"
+            (click)="showTab('history')">Historial de pagos</button>
+        <button type="button" [class.active]="tab() === 'events'" [attr.aria-pressed]="tab() === 'events'"
+            (click)="showTab('events')">Revisiones y rechazos</button>
+    </div>
+
+    @if (tab() === 'history') {
+        <label class="filter">Estado actual
+            <select [value]="filter()" (change)="showState($any($event.target).value)">
+                <option value="">Todos</option>
+                @for (state of historyStates; track state) {
+                    <option [value]="state">{{ stateLabels[state] }}</option>
+                }
+            </select>
+        </label>
+    }
+
+    @if (tab() === 'history') {
+        <p class="note">Muestra cómo está cada pago hoy. Los rechazos anteriores están en «Revisiones y rechazos».</p>
+    }
+
+    @if (tab() === 'events') {
+        <label class="filter">Resolución
+            <select [value]="decision()" (change)="showDecision($any($event.target).value)">
+                <option value="">Todas</option>
+                @for (value of decisions; track value) {
+                    <option [value]="value">{{ decisionLabels[value] }}</option>
+                }
+            </select>
+        </label>
+    }
+
+    @if (loading()) {
+        <p class="empty" role="status">Cargando pagos...</p>
+    } @else if (failed()) {
+        <p class="empty" role="alert">No se pudieron cargar los pagos.</p>
+    } @else if (result(); as page) {
+        <ul>
+            @for (op of page.content; track op.orderId) {
+                <li [class.attention]="tab() === 'pending' && op.declaredAt">
+                    <div>
+                        <strong>{{ op.orderNumber }}</strong>
+                        <span>{{ op.customer }}</span>
+                    </div>
+                    <div>
+                        <strong>{{ op.amount | money }}</strong>
+                        <span>{{ methodLabel(op.paymentMethod) }}</span>
+                    </div>
+                    <div>
+                        @if (tab() === 'pending') {
+                            @if (op.declaredAt) {
+                                <strong>Informada como realizada</strong>
+                                <span>{{ op.declaredAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                            } @else {
+                                <strong>Sin aviso del cliente</strong>
+                                <span>Vence {{ op.expiresAt | date:'dd/MM HH:mm' }}</span>
+                            }
+                        } @else {
+                            <strong>{{ stateLabels[op.state] }}</strong>
+                            <span>{{ (op.approvedAt ?? op.createdAt) | date:'dd/MM/yyyy HH:mm' }}</span>
+                        }
+                    </div>
+                    <a [routerLink]="['/management/orders', op.orderId]">
+                        {{ tab() === 'pending' ? 'Revisar' : 'Ver detalle' }}
+                    </a>
+                </li>
+            } @empty {
+                <li class="empty">{{ tab() === 'pending' ? 'No hay transferencias pendientes.' : 'No hay pagos para mostrar.' }}</li>
+            }
+        </ul>
+
+        @if (page.totalPages > 1) {
+            <nav class="pages" aria-label="Páginas">
+                <button type="button" class="plain" [disabled]="page.page === 0" (click)="load(page.page - 1)">Anterior</button>
+                <span>Página {{ page.page + 1 }} de {{ page.totalPages }}</span>
+                <button type="button" class="plain" [disabled]="page.page + 1 >= page.totalPages" (click)="load(page.page + 1)">Siguiente</button>
+            </nav>
+        }
+    }
+
+    @if (events(); as page) {
+        <ul>
+            @for (event of page.content; track event.id) {
+                <li>
+                    <div>
+                        <strong>{{ event.orderNumber }}</strong>
+                        <span>{{ event.customer }}</span>
+                    </div>
+                    <div>
+                        <strong>{{ event.amount | money }}</strong>
+                        <span>Hoy: {{ stateLabels[event.currentState] }}</span>
+                    </div>
+                    <div>
+                        <strong>{{ decisionLabels[event.decision] }}</strong>
+                        <span>{{ event.reviewer }} · {{ event.reviewedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                        @if (event.reason) { <span>Motivo: {{ event.reason }}</span> }
+                    </div>
+                    <a [routerLink]="['/management/orders', event.orderId]">Ver detalle</a>
+                </li>
+            } @empty {
+                <li class="empty">No hay resoluciones registradas.</li>
+            }
+        </ul>
+
+        @if (page.totalPages > 1) {
+            <nav class="pages" aria-label="Páginas">
+                <button type="button" class="plain" [disabled]="page.page === 0" (click)="load(page.page - 1)">Anterior</button>
+                <span>Página {{ page.page + 1 }} de {{ page.totalPages }}</span>
+                <button type="button" class="plain" [disabled]="page.page + 1 >= page.totalPages" (click)="load(page.page + 1)">Siguiente</button>
+            </nav>
+        }
+    }
+</div>

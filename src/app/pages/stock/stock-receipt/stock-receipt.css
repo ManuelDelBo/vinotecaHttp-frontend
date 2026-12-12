@@ -38,4 +38,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     .grid { grid-template-columns: 1fr; }
     .actions { flex-direction: column-reverse; }
     .btn { width: 100%; }
+    .close { min-width: 44px; min-height: 44px; }
+    .link { min-height: 44px; }
 }

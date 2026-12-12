@@ -10,6 +10,7 @@
   padding: 32px;
   color: var(--wine-text);
   box-sizing: border-box;
+  container-type: inline-size;
 }
 
 .page-header {
@@ -171,6 +172,50 @@
   background: var(--wine-surface-alt);
 }
 
+.order-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.filter-field label {
+  color: var(--wine-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.filter-field input,
+.filter-field select {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--wine-border);
+  border-radius: 9px;
+  background: var(--wine-surface);
+  color: var(--wine-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.filter-reset {
+  min-height: 46px;
+}
+
+.filter-reset:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
 .orders-table {
   background: var(--wine-surface);
   border: 1px solid var(--wine-border);
@@ -181,10 +226,19 @@
 .orders-head,
 .orders-row {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr 1fr 1fr auto;
+  /* La última columna es fija: las acciones cambian según la fila y no deben desalinear la tabla. */
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1.2fr) 296px;
   gap: 16px;
   align-items: center;
+  justify-items: center;
+  text-align: center;
   padding: 14px 20px;
+}
+
+/* La administración suma la columna «Cliente». */
+.with-customer .orders-head,
+.with-customer .orders-row {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.2fr) 296px;
 }
 
 .orders-head {
@@ -198,6 +252,8 @@
 }
 
 .orders-row {
+  min-height: 92px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--wine-border);
   font-size: 14px;
 }
@@ -255,6 +311,13 @@
   color: #a23f3f;
 }
 
+.order-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
 .btn-detail {
   padding: 8px 12px;
   border: 1px solid var(--wine-border);
@@ -274,20 +337,48 @@
   border-color: var(--wine-primary);
 }
 
-@media (max-width: 850px) {
+/* Sin lugar para las columnas: cada pedido pasa a una ficha con sus datos rotulados. */
+@container (max-width: 950px) {
+  .order-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-search,
+  .filter-sort,
+  .filter-reset {
+    grid-column: 1 / -1;
+  }
+
   .orders-head {
     display: none;
   }
 
-  .orders-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 16px;
-    padding: 16px 18px;
+  .orders-row,
+  .with-customer .orders-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px 12px;
+    padding: 16px;
+  }
+
+  .orders-row [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    color: var(--wine-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+  }
+
+  .with-customer .order-status {
+    grid-column: 1 / -1;
   }
 
   .order-action {
     grid-column: 1 / -1;
-    margin-top: 4px;
+    flex-wrap: wrap;
   }
 }
 
@@ -316,4 +407,95 @@
   margin-top: 4px;
   font-size: 12px;
   color: var(--wine-muted);
+}
+
+@media (max-width: 600px) {
+  .orders-row,
+  .with-customer .orders-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'number status'
+      'date total'
+      'action action';
+    justify-items: start;
+    gap: 6px 12px;
+    min-height: 0;
+    padding: 14px;
+    text-align: left;
+  }
+
+  .with-customer .orders-row {
+    grid-template-areas:
+      'number status'
+      'date total'
+      'customer customer'
+      'action action';
+  }
+
+  .orders-row [data-label]::before {
+    display: none;
+  }
+
+  .order-number {
+    grid-area: number;
+    font-size: 16px;
+  }
+
+  .orders-row .order-status,
+  .with-customer .order-status {
+    grid-area: status;
+    justify-self: end;
+    text-align: right;
+  }
+
+  .order-date {
+    grid-area: date;
+  }
+
+  .order-total {
+    grid-area: total;
+    justify-self: end;
+    font-size: 17px;
+  }
+
+  .order-customer {
+    grid-area: customer;
+  }
+
+  .orders-row .order-customer[data-label]::before {
+    display: inline;
+    margin-right: 6px;
+    content: attr(data-label) ':';
+    color: var(--wine-muted);
+  }
+
+  .orders-row .order-action {
+    grid-area: action;
+    justify-self: stretch;
+    margin-top: 6px;
+  }
+
+  .order-action > * {
+    flex: 1 1 0;
+  }
+
+  .btn-detail,
+  .order-action ::ng-deep button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .order-date {
+    white-space: nowrap;
+  }
+
+  .order-expiry {
+    max-width: 150px;
+    margin-left: auto;
+  }
 }
