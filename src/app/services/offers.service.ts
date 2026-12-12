@@ -150,13 +150,6 @@ export class OffersService {
         return this.http.get<any>(`${this.url}/campaigns/${encodeURIComponent(slug)}`).pipe(map(campaign => this.toCampaign(campaign)));
     }
 
-    /** Promociones vigentes que hoy alcanzan a una variante (independientes y de campañas vigentes). */
-    getPromotionsForVariant(variantId: string): Observable<PublicPromotion[]> {
-        return this.http.get<any[]>(`${this.url}/promotions/variants/${encodeURIComponent(variantId)}`).pipe(
-            map(list => (list ?? []).map(promotion => this.toPromotion(promotion)))
-        );
-    }
-
     // ------------------------------------------------------------------ interno
 
     private apply(campaigns: PublicCampaign[] | null, promotions: PublicPromotion[] | null): void {

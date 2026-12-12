@@ -22,8 +22,3 @@ export interface OrderItem {
     productName?: string | null;
     variantAttribute?: string | null;
 }
-
-export interface OrderItemRequest {
-    productVariantExternalId: string;
-    quantity: number;
-}

@@ -385,37 +385,6 @@ describe('OffersService', () => {
         });
     });
 
-    describe('promotions of a variant', () => {
-        it('asks for the promotions that reach a variant and maps them', () => {
-            let promotions: any[] = [];
-
-            service.getPromotionsForVariant('v1').subscribe(value => (promotions = value));
-            http.expectOne(`${base}/promotions/variants/v1`).flush([backendPromotion({ campaignSlug: 'hot-sale' })]);
-
-            expect(promotions).toHaveLength(1);
-            expect(promotions[0]).toMatchObject({ type: 'BUY_X_PAY_Y', campaignSlug: 'hot-sale' });
-            expect(promotions[0].variants[0].previewQuantity).toBe(2);
-        });
-
-        it('gives an empty list when no promotion reaches the variant', () => {
-            let promotions: any[] | null = null;
-
-            service.getPromotionsForVariant('v1').subscribe(value => (promotions = value));
-            http.expectOne(`${base}/promotions/variants/v1`).flush([]);
-
-            expect(promotions).toEqual([]);
-        });
-
-        it('lets the error reach the caller (an unknown variant is a 404)', () => {
-            let status = 0;
-
-            service.getPromotionsForVariant('nope').subscribe({ error: error => (status = error.status) });
-            http.expectOne(`${base}/promotions/variants/nope`).flush('No existe', { status: 404, statusText: 'Not Found' });
-
-            expect(status).toBe(404);
-        });
-    });
-
     describe('promotions for the catalog', () => {
         const detail = () => ({ ...backendCampaign(), promotions: [backendPromotion({ id: 'in-campaign', campaignSlug: 'hot-sale' })] });
 

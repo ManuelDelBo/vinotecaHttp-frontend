@@ -4,11 +4,6 @@ export interface CartItemRequest {
     quantity: number;
 }
 
-// 2. La solicitud para crear o actualizar el carrito
-export interface CartRequest {
-    items: CartItemRequest[];
-}
-
 // 3. Un producto dentro del carrito que devuelve el backend
 export interface CartItem {
     id: string;

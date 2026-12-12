@@ -3,7 +3,7 @@ import { computed, inject, Service, signal } from '@angular/core';
 import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
 import {
-    Cart, CartItem, CartItemAvailability, CartItemRequest, CartMergeResult, CartMergeStrategy, CartRequest,
+    Cart, CartItem, CartItemAvailability, CartItemRequest, CartMergeResult, CartMergeStrategy,
     CartTransferProblem, GuestCartLine, PriceSource, UnavailablePolicy
 } from '../models/cart';
 import { API_URL } from '../config/api';
@@ -206,19 +206,6 @@ export class CartService {
 
                 return throwError(() => error);
             })
-        );
-    }
-
-    createOrUpdateCart(items: CartItemRequest[]): Observable<Cart> {
-        if (this.syncMode() === 'none') {
-            return throwError(() => new Error('Este perfil no puede usar el carrito.'));
-        }
-
-        const request: CartRequest = { items };
-
-        return this.http.post<CartResponse>(this.url, request).pipe(
-            map(cart => this.mapCart(cart)),
-            tap(cart => this.setCart(cart))
         );
     }
 

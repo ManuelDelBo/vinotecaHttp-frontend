@@ -89,12 +89,6 @@ export interface CheckoutRequest {
     addressId?: string | null;
 }
 
-export interface OrderRequest {
-    userExternalId: string;
-    deliveryType: DeliveryType;
-    addressExternalId?: string | null;
-}
-
 export type OrderStatus =
     | 'PENDING_PAYMENT'
     | 'PAID'

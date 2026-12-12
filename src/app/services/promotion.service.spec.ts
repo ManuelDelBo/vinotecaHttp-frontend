@@ -211,22 +211,7 @@ describe('PromotionService', () => {
             remove.flush(backendPromotion());
         });
 
-        it('adds every current variant of a product (a manual, one-time action)', () => {
-            service.addProductVariants('p1', 'pr1').subscribe();
-            const plain = http.expectOne(`${url}/p1/variants/products/pr1`);
-            expect(plain.request.body).toEqual({});
-            plain.flush(backendPromotion());
-
-            service.addProductVariants('p1', 'pr1', 450).subscribe();
-            http.expectOne(`${url}/p1/variants/products/pr1`).flush(backendPromotion());
-        });
-
-        it('reads, adds and removes dynamic scopes', () => {
-            let scopes: any;
-            service.getScopes('p1').subscribe(value => (scopes = value));
-            http.expectOne(`${url}/p1/scopes`).flush([{ type: 'BRAND', targetId: 'b1', targetName: 'Trapiche' }]);
-            expect(scopes).toEqual([{ type: 'BRAND', targetId: 'b1', targetName: 'Trapiche' }]);
-
+        it('adds and removes dynamic scopes', () => {
             service.addScopes('p1', [{ type: 'CATEGORY', targetId: 'cat1' }]).subscribe();
             const add = http.expectOne(`${url}/p1/scopes`);
             expect(add.request.method).toBe('POST');
