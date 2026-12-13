@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { Campaign } from '../../models/campaign';
 import { AuthService } from '../../services/auth.service';
 import { CampaignService } from '../../services/campaign.service';
+import { PromotionService } from '../../services/promotion.service';
 import { ModalService } from '../modal/modal.service';
 import { ToastService } from '../toast/toast.service';
 import { apiErrorMessage } from '../validation/api-error';
@@ -23,6 +24,7 @@ export const SEND_EMAIL_PERMISSION = 'CAMPAIGN_SEND_EMAIL';
 export class CampaignPublisher {
 
     private readonly service = inject(CampaignService);
+    private readonly promotions = inject(PromotionService);
     private readonly auth = inject(AuthService);
     private readonly modal = inject(ModalService);
     private readonly toast = inject(ToastService);
@@ -36,18 +38,9 @@ export class CampaignPublisher {
     async publish(campaign: Campaign): Promise<Campaign | null> {
         const willEmail = campaign.sendEmailOnPublish && this.canSendEmail();
 
-        const confirmed = await this.modal.confirm({
-            title: 'Publicar campaña',
-            message: `¿Querés publicar la campaña "${campaign.name}"?`,
-            detail: willEmail
-                ? 'Su página pública se habilita dentro de su vigencia y sus promociones activas empiezan a aplicarse. '
-                + 'Además, tiene marcada la opción «Enviar email al publicar»: se enviará un correo a los clientes con el correo '
-                + 'verificado, pero solo si la campaña ya está vigente. Un correo enviado no se puede deshacer.'
-                : 'Su página pública se habilita dentro de su vigencia y sus promociones activas empiezan a aplicarse. No se envía ningún correo.',
-            confirmLabel: 'Publicar',
-            cancelLabel: 'Cancelar',
-            variant: willEmail ? 'warning' : 'confirm'
-        });
+        const confirmed = await this.hasNoActivePromotions(campaign)
+            ? await this.confirmWithoutActivePromotions(campaign, willEmail)
+            : await this.confirmPublication(campaign, willEmail);
 
         if (!confirmed) {
             return null;
@@ -66,6 +59,53 @@ export class CampaignPublisher {
         this.reportEmail(published);
 
         return published;
+    }
+
+    /** Si no se puede consultar, no se avisa: el recordatorio nunca impide publicar. */
+    private async hasNoActivePromotions(campaign: Campaign): Promise<boolean> {
+        // Sin ninguna promoción el backend rechaza la publicación y explica por qué.
+        if (campaign.promotionCount === 0) {
+            return false;
+        }
+
+        try {
+            const page = await firstValueFrom(this.promotions.list({ campaignId: campaign.id, active: true }, { size: 1 }));
+            return page.totalElements === 0;
+        } catch {
+            return false;
+        }
+    }
+
+    private confirmPublication(campaign: Campaign, willEmail: boolean): Promise<boolean> {
+        return this.modal.confirm({
+            title: 'Publicar campaña',
+            message: `¿Querés publicar la campaña "${campaign.name}"?`,
+            detail: willEmail
+                ? 'Su página pública se habilita dentro de su vigencia y sus promociones activas empiezan a aplicarse. '
+                + 'Además, tiene marcada la opción «Enviar email al publicar»: se enviará un correo a los clientes con el correo '
+                + 'verificado, pero solo si la campaña ya está vigente. Un correo enviado no se puede deshacer.'
+                : 'Su página pública se habilita dentro de su vigencia y sus promociones activas empiezan a aplicarse. No se envía ningún correo.',
+            confirmLabel: 'Publicar',
+            cancelLabel: 'Cancelar',
+            variant: willEmail ? 'warning' : 'confirm'
+        });
+    }
+
+    /** Recordatorio: sin una promoción activa la campaña se publica, pero la tienda no la muestra. */
+    private confirmWithoutActivePromotions(campaign: Campaign, willEmail: boolean): Promise<boolean> {
+        const hidden = 'Si la publicás así, no va a aparecer en la tienda hasta que actives al menos una desde Promociones.';
+
+        return this.modal.confirm({
+            title: 'No hay ninguna promoción activa',
+            message: `La campaña "${campaign.name}" no tiene ninguna promoción activa. ¿Querés publicarla igual?`,
+            detail: willEmail
+                ? `${hidden} Además, tiene marcada la opción «Enviar email al publicar»: si la campaña ya está vigente, `
+                + 'el correo se enviará igual y no se puede deshacer.'
+                : `${hidden} No se envía ningún correo.`,
+            confirmLabel: 'Publicar igual',
+            cancelLabel: 'Cancelar',
+            variant: 'warning'
+        });
     }
 
     /** Cuenta qué pasó con el correo, solo si se pidió. Si no se envió, lo dice con claridad (la campaña sí quedó publicada). */
