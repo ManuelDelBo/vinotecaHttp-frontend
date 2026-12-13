@@ -96,12 +96,13 @@
                 <div class="order-total" data-label="Total">{{ order.total | money }}</div>
 
                 <div class="order-status" data-label="Estado">
-                    <span class="status-badge" [ngClass]="statusClass(order.status)">
-                        {{ statusLabel(order.status) }}
+                    <span class="status-badge" [ngClass]="statusClass(order.status, order.paymentReview)">
+                        {{ statusLabel(order.status, order.paymentReview) }}
                     </span>
-                    <small class="order-expiry" *ngIf="order.status === 'PENDING_PAYMENT' && order.expiresAt">
+                    <small class="order-expiry" *ngIf="!order.paymentReview && order.status === 'PENDING_PAYMENT' && order.expiresAt">
                         {{ deadlineText(order.expiresAt, 'Pagala hasta el', (order.expiresAt | date:'dd/MM/yyyy HH:mm') ?? '') }}
                     </small>
+                    <small class="order-expiry" *ngIf="!isStaff && order.paymentReview">No vuelvas a pagarlo</small>
                 </div>
 
                 <div class="order-action">

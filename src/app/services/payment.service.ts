@@ -51,6 +51,11 @@ export class PaymentService {
         return this.http.post<MercadoPagoCheckout>(`${this.url}/order/${orderId}/mercadopago/checkout`, null);
     }
 
+    /** Pide al backend que consulte a Mercado Pago. No confirma nada: el estado se lee después del pedido y del pago. */
+    syncMercadoPago(orderId: string): Observable<{ inProgress: boolean }> {
+        return this.http.post<{ inProgress: boolean }>(`${this.url}/order/${orderId}/mercadopago/sync`, null);
+    }
+
     getByOrder(orderId: string): Observable<Payment> {
         return this.http.get<any>(`${this.url}/order/${orderId}`).pipe(
             map(payment => this.mapPayment(payment))

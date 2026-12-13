@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { MERCADO_PAGO_CONFIG } from '../../../config/mercadopago';
 import { Order } from '../../../models/order';
@@ -11,7 +11,7 @@ import { PaymentService } from '../../../services/payment.service';
 import { TransferSettingsService } from '../../../services/transfer-settings.service';
 import { ProductVariantService } from '../../../services/product-variant.service';
 import { ModalService } from '../../../shared/modal/modal.service';
-import { OrderDetail } from './order-detail';
+import { OrderDetail, VERIFY_DELAYS_MS } from './order-detail';
 import { hasDuplicates, liveRegions, liveTexts, nestedLiveRegions, refresh } from '../../../testing/live-regions';
 
 const baseOrder: Order = {
@@ -68,12 +68,12 @@ describe('OrderDetail', () => {
           }
         },
         { provide: OrderService, useValue: { getOrderById: () => of(order), getAdminOrderById: () => of(order), cancelOrder: vi.fn() } },
-        { provide: PaymentService, useValue: { getByOrder: vi.fn().mockReturnValue(of(payment)), pay: vi.fn() } },
+        { provide: PaymentService, useValue: { getByOrder: vi.fn().mockReturnValue(of(payment)), pay: vi.fn(), syncMercadoPago: vi.fn(() => of({ inProgress: false })) } },
         { provide: TransferSettingsService, useValue: { isAvailable: () => of(transferAvailable) } },
         { provide: ProductVariantService, useValue: variantService },
         { provide: ModalService, useValue: { confirm: vi.fn() } },
         { provide: MERCADO_PAGO_CONFIG, useValue: { enabled: mercadoPago, mode: 'sandbox' } },
-        { provide: MercadoPagoCheckoutService, useValue: { start: vi.fn() } },
+        { provide: MercadoPagoCheckoutService, useValue: { start: vi.fn(), rememberedOrder: () => null, forget: vi.fn() } },
         {
           provide: AuthService,
           useValue: {
@@ -115,6 +115,51 @@ describe('OrderDetail', () => {
     await configure({ ...baseOrder, status }, [], true, false, paymentWith(paymentStatus));
 
     expect(receiptButton()).toBeNull();
+  });
+
+  describe('charge under review', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const cancelled: Order = {
+      ...baseOrder, status: 'CANCELLED', cancellationReason: 'EXPIRED', cancelledAt: '2026-01-10T13:00:00',
+      paymentReview: 'RECEIVED'
+    };
+
+    it('explains that the payment arrived instead of showing a final cancellation', async () => {
+      await configure(cancelled, [], true, true, paymentWith('REJECTED'));
+
+      expect(text()).toContain('Recibimos tu pago');
+      expect(text()).toContain('No hagas otro pago');
+      expect(root().querySelector('.status-badge')?.textContent).toContain('En revisión');
+      for (const hidden of ['Cancelado', 'Motivo de la cancelación', 'El pago no se concretó', 'no admite pagos']) {
+        expect(text()).not.toContain(hidden);
+      }
+      expect(root().querySelector('form.payment-form')).toBeNull();
+    });
+
+    it.each(['RECEIVED', 'VERIFYING'] as const)('offers neither paying nor cancelling a pending order (%s)', async paymentReview => {
+      await configure({ ...baseOrder, paymentReview }, [], true, true);
+
+      expect(root().querySelector('form.payment-form')).toBeNull();
+      expect(root().querySelector('.btn-danger')).toBeNull();
+      expect(text()).toContain('No hagas otro pago');
+      expect(text()).not.toContain('Podés pagarlo hasta');
+      expect(text()).not.toContain('Pendiente de pago');
+    });
+
+    it('does not claim the money arrived while the charge is unverified', async () => {
+      await configure({ ...cancelled, paymentReview: 'VERIFYING' });
+
+      expect(text()).toContain('Estamos verificando un cobro');
+      expect(text()).not.toContain('Recibimos tu pago');
+    });
+
+    it('keeps a paid order as paid when there is an extra charge', async () => {
+      await configure({ ...baseOrder, status: 'PAID', paymentReview: 'RECEIVED' }, [], true, false, paymentWith('APPROVED'));
+
+      expect(root().querySelector('.status-badge')?.textContent).toContain('Pagado');
+      expect(text()).toContain('Recibimos un cobro adicional');
+      expect(receiptButton()).not.toBeNull();
+    });
   });
 
   it('does not offer the receipt when the payment is unknown', async () => {
@@ -411,6 +456,238 @@ describe('OrderDetail', () => {
       component.paying = false;
       refresh(fixture);
       expect(root().querySelector('form.payment-form')?.getAttribute('aria-busy')).toBe('false');
+    });
+  });
+
+});
+
+describe('OrderDetail: confirmación del pago', () => {
+  const mpPayment = (status: string) => ({
+    id: 'p', orderId: baseOrder.id, paymentMethod: 'MERCADO_PAGO', status, amount: 3000, createdAt: baseOrder.createdAt
+  });
+  const paidOrder: Order = { ...baseOrder, status: 'PAID' };
+
+  let fixture: ComponentFixture<OrderDetail>;
+  let getOrder: ReturnType<typeof vi.fn>;
+  let getPayment: ReturnType<typeof vi.fn>;
+  let sync: ReturnType<typeof vi.fn>;
+  let start: ReturnType<typeof vi.fn>;
+  let remembered: string | null;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    getOrder = vi.fn(() => of(baseOrder));
+    getPayment = vi.fn(() => of(mpPayment('PENDING')));
+    sync = vi.fn(() => of({ inProgress: false }));
+    start = vi.fn();
+    remembered = null;
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+  });
+
+  const setup = async (roles: string[] = []) => {
+    await TestBed.configureTestingModule({
+      imports: [OrderDetail],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: baseOrder.id }), queryParamMap: convertToParamMap({}) } }
+        },
+        { provide: OrderService, useValue: { getOrderById: getOrder, getAdminOrderById: getOrder } },
+        { provide: PaymentService, useValue: { getByOrder: getPayment, syncMercadoPago: sync, pay: vi.fn() } },
+        { provide: TransferSettingsService, useValue: { isAvailable: () => of(true) } },
+        { provide: ProductVariantService, useValue: {} },
+        { provide: ModalService, useValue: { confirm: vi.fn() } },
+        { provide: MERCADO_PAGO_CONFIG, useValue: { enabled: true, mode: 'sandbox' } },
+        { provide: MercadoPagoCheckoutService, useValue: { start, rememberedOrder: () => remembered, forget: vi.fn() } },
+        {
+          provide: AuthService,
+          useValue: { hasRole: (role: string) => roles.includes(role), hasPermission: () => true, hasAnyPermission: () => true }
+        }
+      ]
+    }).compileComponents();
+    fixture = TestBed.createComponent(OrderDetail);
+    await settle();
+  };
+
+  const settle = async (ms = 0) => {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(ms);
+    fixture.detectChanges();
+  };
+
+  const root = () => fixture.nativeElement as HTMLElement;
+  const text = () => root().textContent ?? '';
+  const click = async (selector: string) => {
+    root().querySelector<HTMLButtonElement>(selector)!.click();
+    await settle();
+  };
+  const paid = () => {
+    getOrder.mockReturnValue(of(paidOrder));
+    getPayment.mockReturnValue(of(mpPayment('APPROVED')));
+  };
+
+  it('verifies a pending payment instead of offering to pay again', async () => {
+    await setup();
+
+    expect(text()).toContain('Estamos verificando tu pago');
+    expect(text()).toContain('no vuelvas a pagar');
+    expect(root().querySelector('form.payment-form')).toBeNull();
+    expect(sync).toHaveBeenCalledWith(baseOrder.id);
+  });
+
+  it('replaces the screen with the confirmation when the backend reports the order as paid', async () => {
+    await setup();
+    paid();
+
+    await settle(VERIFY_DELAYS_MS[0]);
+
+    for (const expected of ['¡Tu pago fue confirmado!', '#ABCDEF12', 'Malbec Reserva', '2 unidades', 'Mercado Pago',
+      'Pagado', 'Total pagado', 'Volver a la tienda']) {
+      expect(text()).toContain(expected);
+    }
+    expect(root().querySelector('form.payment-form')).toBeNull();
+    expect(text()).not.toContain('Pendiente de pago');
+
+    await click('.view-detail');
+    expect(text()).toContain('Detalle del pedido');
+    expect(text()).not.toContain('¡Tu pago fue confirmado!');
+  });
+
+  it('stops asking after the last attempt and lets the customer ask again', async () => {
+    await setup();
+
+    await settle(VERIFY_DELAYS_MS.reduce((total, delay) => total + delay, 0) + 600000);
+
+    expect(sync).toHaveBeenCalledTimes(1 + VERIFY_DELAYS_MS.length);
+    expect(text()).toContain('Todavía no tenemos la confirmación');
+    paid();
+    await click('.verify-now');
+    expect(text()).toContain('¡Tu pago fue confirmado!');
+  });
+
+  it('keeps the status unknown when the connection is lost, and offers to check again', async () => {
+    await setup();
+    getOrder.mockReturnValue(throwError(() => ({ status: 0 })));
+
+    await settle(VERIFY_DELAYS_MS[0]);
+    const calls = sync.mock.calls.length;
+    await settle(600000);
+
+    expect(sync).toHaveBeenCalledTimes(calls);
+    expect(text()).toContain('El estado de tu pago es desconocido');
+    expect(text()).not.toContain('fue confirmado');
+    expect(root().querySelector('.pay-now')).toBeNull();
+    paid();
+    await click('.verify-now');
+    expect(text()).toContain('¡Tu pago fue confirmado!');
+  });
+
+  it('offers the form again to whoever did not pay, but not while Mercado Pago is processing', async () => {
+    await setup();
+    await click('.pay-now');
+    expect(root().querySelector('form.payment-form')).not.toBeNull();
+
+    sync.mockReturnValue(of({ inProgress: true }));
+    await settle(VERIFY_DELAYS_MS[0]);
+
+    expect(root().querySelector('form.payment-form')).toBeNull();
+    expect(root().querySelector('.pay-now')).toBeNull();
+  });
+
+  it('shows the confirmation, not an error, when paying again finds the order already paid', async () => {
+    start.mockReturnValue(throwError(() => ({ status: 409, error: 'Este pedido ya está pagado.' })));
+    await setup();
+    await click('.pay-now');
+    paid();
+
+    fixture.componentInstance.pay();
+    await settle();
+
+    expect(text()).toContain('¡Tu pago fue confirmado!');
+  });
+
+  it('confirms an order paid meanwhile when the customer comes from Mercado Pago to the order itself', async () => {
+    paid();
+    remembered = baseOrder.id;
+
+    await setup();
+
+    expect(text()).toContain('¡Tu pago fue confirmado!');
+  });
+
+  it('shows the usual detail for an order that was already paid', async () => {
+    paid();
+
+    await setup();
+
+    expect(text()).not.toContain('¡Tu pago fue confirmado!');
+    expect(text()).toContain('El pedido fue pagado correctamente.');
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('does not check payments for the staff', async () => {
+    await setup(['ROLE_ADMIN']);
+
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  describe('before knowing the payment', () => {
+    const form = () => root().querySelector('form.payment-form');
+
+    it('shows a loading state, never the form, while a payment under verification is being read', async () => {
+      const answer = new Subject<ReturnType<typeof mpPayment>>();
+      getPayment.mockReturnValue(answer);
+      await setup();
+
+      expect(form()).toBeNull();
+      expect(root().querySelector('app-order-summary')).toBeNull();
+      expect(text()).toContain('Cargando el estado del pago');
+
+      getPayment.mockReturnValue(of(mpPayment('PENDING')));
+      answer.next(mpPayment('PENDING'));
+      await settle();
+
+      expect(form()).toBeNull();
+      expect(text()).toContain('Estamos verificando tu pago');
+      expect(text()).not.toContain('Cargando el estado del pago');
+    });
+
+    it('offers to pay once the backend says there is no payment', async () => {
+      getPayment.mockReturnValue(throwError(() => ({ status: 404 })));
+      await setup();
+
+      expect(form()).not.toBeNull();
+    });
+
+    it('does not offer to pay when the payment cannot be read, and allows retrying', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      getPayment.mockReturnValue(throwError(() => ({ status: 500 })));
+      await setup();
+
+      expect(form()).toBeNull();
+      expect(text()).toContain('No pudimos consultar el estado del pago');
+
+      getPayment.mockReturnValue(throwError(() => ({ status: 404 })));
+      await click('.retry-payment');
+
+      expect(form()).not.toBeNull();
+    });
+
+    it('hides the form of a restored page until the payment is read again', async () => {
+      getPayment.mockReturnValue(throwError(() => ({ status: 404 })));
+      await setup();
+      expect(form()).not.toBeNull();
+
+      getPayment.mockReturnValue(new Subject());
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+      await settle();
+
+      expect(form()).toBeNull();
     });
   });
 

@@ -1,4 +1,4 @@
-<button type="button" class="bell" [class.urgent]="pendingCount() > 0" (click)="toggle()"
+<button type="button" class="bell" [class.urgent]="pendingCount() + caseCount() > 0" (click)="toggle()"
     [attr.aria-expanded]="open()" aria-controls="payment-bell-panel" [attr.aria-label]="buttonLabel()" [title]="buttonLabel()">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
         stroke-linejoin="round" aria-hidden="true">
@@ -15,6 +15,25 @@
         <button type="button" class="panel-close" (click)="close()" aria-label="Cerrar notificaciones">&times;</button>
         @if (failed()) {
             <p class="empty" role="alert">No se pudieron actualizar las notificaciones.</p>
+        }
+
+        @if (caseCount() > 0) {
+            <section aria-labelledby="bell-cases">
+                <div class="section-head">
+                    <h2 id="bell-cases">Cobros a revisar</h2>
+                    <span class="count">{{ caseCount() }}</span>
+                </div>
+                <ul>
+                    @for (item of data()?.cases; track item.paymentId) {
+                        <li>
+                            <button type="button" class="item attention case" (click)="openCases()">
+                                <span class="row"><strong>{{ item.orderNumber }}</strong><strong>{{ item.chargedAmount | money }}</strong></span>
+                                <span class="muted">{{ item.reason }}</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
         }
 
         <section aria-labelledby="bell-pending">

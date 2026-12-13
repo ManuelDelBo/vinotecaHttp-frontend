@@ -10,6 +10,8 @@
     <div class="tabs" role="group" aria-label="Vista">
         <button type="button" [class.active]="tab() === 'pending'" [attr.aria-pressed]="tab() === 'pending'"
             (click)="showTab('pending')">Transferencias pendientes</button>
+        <button type="button" [class.active]="tab() === 'cases'" [attr.aria-pressed]="tab() === 'cases'"
+            (click)="showTab('cases')">Cobros a revisar</button>
         <button type="button" [class.active]="tab() === 'history'" [attr.aria-pressed]="tab() === 'history'"
             (click)="showTab('history')">Historial de pagos</button>
         <button type="button" [class.active]="tab() === 'events'" [attr.aria-pressed]="tab() === 'events'"
@@ -40,6 +42,14 @@
                 }
             </select>
         </label>
+    }
+
+    @if (tab() === 'cases') {
+        <p class="note">Cobros de Mercado Pago que no se aplicaron solos. Para devolver uno, hacelo en el panel de Mercado
+            Pago y después tocá «Verificar»: desde acá no se mueve dinero.</p>
+        @if (caseMessage()) {
+            <p class="message" role="status">{{ caseMessage() }}</p>
+        }
     }
 
     @if (loading()) {
@@ -88,6 +98,50 @@
                 <button type="button" class="plain" [disabled]="page.page + 1 >= page.totalPages" (click)="load(page.page + 1)">Siguiente</button>
             </nav>
         }
+    }
+
+    @if (cases(); as list) {
+        <ul>
+            @for (found of list; track found.paymentId) {
+                <li class="attention case">
+                    <div>
+                        <strong>{{ found.orderNumber }}</strong>
+                        <span>{{ found.customer }}</span>
+                        <span>{{ found.customerEmail }}</span>
+                    </div>
+                    <div>
+                        <strong>Cobrado {{ found.chargedAmount | money }}</strong>
+                        <span>Esperado {{ found.orderTotal | money }}</span>
+                        <span>Operación {{ found.paymentId }}</span>
+                        <span class="order-state">Pedido: {{ orderStatusLabel(found.orderStatus) }}</span>
+                    </div>
+                    <div>
+                        <strong>{{ found.reason }}</strong>
+                        <span>Recibido el {{ found.receivedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                        @if (found.resolution) {
+                            <span class="resolution">{{ found.resolution }}</span>
+                        }
+                        @if (found.canAccept && !found.stockAvailable) {
+                            <span class="shortage">Sin stock suficiente: queda en revisión.</span>
+                        }
+                        @for (item of found.stock; track $index) {
+                            <span>{{ item.product }}: hacen falta {{ item.required }}, hay {{ item.available }}</span>
+                        }
+                    </div>
+                    <div class="actions">
+                        @if (found.canAccept) {
+                            <button type="button" class="accept" [disabled]="busy() !== null || !found.stockAvailable"
+                                (click)="accept(found)">Aceptar cobro</button>
+                        }
+                        <button type="button" class="verify" [disabled]="busy() !== null"
+                            (click)="verify(found)">Verificar</button>
+                        <a [routerLink]="['/management/orders', found.orderId]">Ver pedido</a>
+                    </div>
+                </li>
+            } @empty {
+                <li class="empty">No hay cobros para revisar.</li>
+            }
+        </ul>
     }
 
     @if (events(); as page) {

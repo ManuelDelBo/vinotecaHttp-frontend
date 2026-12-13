@@ -311,6 +311,11 @@
   color: #a23f3f;
 }
 
+.status-review {
+  background: #e6eef8;
+  color: #2c5282;
+}
+
 .order-action {
   display: flex;
   justify-content: center;

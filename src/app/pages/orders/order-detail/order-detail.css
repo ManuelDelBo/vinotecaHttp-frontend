@@ -184,6 +184,24 @@
   color: #a23f3f;
 }
 
+.verify-panel {
+  margin-bottom: 16px;
+  padding: 20px;
+  border: 1px solid var(--wine-border);
+  border-radius: 14px;
+  background: var(--wine-surface);
+  text-align: center;
+}
+
+.verify-panel h2 { margin: 0 0 6px; font-size: 20px; }
+.verify-panel p { margin: 0; color: var(--wine-muted); font-size: 14px; line-height: 1.6; }
+.verify-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+
+.status-review {
+  background: #e6eef8;
+  color: #2c5282;
+}
+
 .payment-pending {
   background: #fdf4e3;
   color: #9a6a1f;

@@ -26,11 +26,33 @@ export interface PurchaseNotice {
     read: boolean;
 }
 
+/** Un cobro de Mercado Pago que no se aplicó solo y espera una decisión del personal. */
+export interface MercadoPagoCase {
+    paymentId: string;
+    orderId: string;
+    orderNumber: string;
+    customer: string;
+    customerEmail: string;
+    chargedAmount: number;
+    orderTotal: number;
+    receivedAt: string;
+    orderStatus: 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED';
+    reason: string;
+    /** Cómo se resuelve un cobro que no se puede aceptar. */
+    resolution: string | null;
+    /** Se puede aceptar como pago del pedido; si no, `resolution` dice qué hacer. */
+    canAccept: boolean;
+    stockAvailable: boolean;
+    stock: { product: string; required: number; available: number }[];
+}
+
 export interface PaymentBellData {
     pendingCount: number;
     pending: PendingTransferNotice[];
     unreadCount: number;
     purchases: PurchaseNotice[];
+    caseCount: number;
+    cases: MercadoPagoCase[];
 }
 
 export type ReviewDecision = 'CONFIRMED' | 'REJECTED' | 'CANCELLED';

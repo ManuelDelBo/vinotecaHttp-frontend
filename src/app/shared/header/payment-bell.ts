@@ -24,9 +24,11 @@ export class PaymentBell extends PollingBell<PaymentBellData> {
     private router = inject(Router);
 
     readonly pendingCount = computed(() => this.data()?.pendingCount ?? 0);
-    readonly total = computed(() => this.pendingCount() + (this.data()?.unreadCount ?? 0));
+    readonly caseCount = computed(() => this.data()?.caseCount ?? 0);
+    readonly total = computed(() => this.pendingCount() + this.caseCount() + (this.data()?.unreadCount ?? 0));
     readonly totalLabel = computed(() => this.total() > 99 ? '99+' : String(this.total()));
     readonly buttonLabel = computed(() => `Notificaciones: ${this.pendingCount()} transferencias por revisar, `
+        + (this.caseCount() ? `${this.caseCount()} cobros de Mercado Pago a revisar, ` : '')
         + `${this.data()?.unreadCount ?? 0} compras sin leer`);
 
     protected fetch() {
@@ -35,6 +37,11 @@ export class PaymentBell extends PollingBell<PaymentBellData> {
 
     protected changed() {
         return this.payments.changed;
+    }
+
+    openCases(): void {
+        this.close();
+        this.router.navigate(['/management/payment-management'], { queryParams: { tab: 'cases' } });
     }
 
     openOrder(orderId: string): void {

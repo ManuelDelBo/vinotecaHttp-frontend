@@ -17,6 +17,7 @@ const payment = (status: PaymentStatus) => ({ id: 'p', orderId: ORDER_ID, paymen
 
 describe('MercadoPagoReturn', () => {
   let fixture: ComponentFixture<MercadoPagoReturn>;
+  let sync: ReturnType<typeof vi.fn>;
   let getOrder: ReturnType<typeof vi.fn>;
   let getPayment: ReturnType<typeof vi.fn>;
   let checkout: { rememberedOrder: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn> };
@@ -30,7 +31,7 @@ describe('MercadoPagoReturn', () => {
         // Lo que Mercado Pago agregue a la URL esta disponible, pero la pantalla no lo usa.
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } },
         { provide: OrderService, useValue: { getOrderById: getOrder } },
-        { provide: PaymentService, useValue: { getByOrder: getPayment } },
+        { provide: PaymentService, useValue: { getByOrder: getPayment, syncMercadoPago: sync } },
         { provide: MercadoPagoCheckoutService, useValue: checkout },
         { provide: AuthService, useValue: { hasAnyPermission: () => true } }
       ]
@@ -48,6 +49,7 @@ describe('MercadoPagoReturn', () => {
     [...root().querySelectorAll<HTMLElement>('a,button')].find(element => element.textContent!.includes(label));
 
   beforeEach(() => {
+    sync = vi.fn(() => of({ inProgress: false }));
     getOrder = vi.fn();
     getPayment = vi.fn();
   });
@@ -75,7 +77,7 @@ describe('MercadoPagoReturn', () => {
     await setup(ORDER_ID);
 
     expect(state()).toBe('approved');
-    expect(text()).toContain('Pago confirmado');
+    expect(text()).toContain('¡Tu pago fue confirmado!');
     expect(button('Intentar de nuevo')).toBeUndefined();
     expect(button('Actualizar estado')).toBeUndefined();
     expect(checkout.forget).toHaveBeenCalled();
@@ -108,6 +110,57 @@ describe('MercadoPagoReturn', () => {
     expect(state()).toBe('cancelled');
     expect(button('Intentar de nuevo')).toBeUndefined();
     expect(checkout.forget).toHaveBeenCalled();
+  });
+
+  it.each(['CANCELLED', 'PENDING_PAYMENT'] as const)(
+    'explains a charge under review on a %s order, with no retry', async status => {
+      getOrder.mockReturnValue(of({ ...order(status), paymentReview: 'RECEIVED' }));
+      getPayment.mockReturnValue(of(payment('REJECTED')));
+      await setup(ORDER_ID);
+
+      expect(state()).toBe('review');
+      expect(text()).toContain('Recibimos tu pago');
+      expect(text()).toContain('No hagas otro pago');
+      expect(text()).not.toContain('cancelado');
+      expect(button('Intentar de nuevo')).toBeUndefined();
+    });
+
+  it('picks up a charge that is reported after the customer saw the order as cancelled', async () => {
+    getOrder.mockReturnValueOnce(of(order('CANCELLED')))
+      .mockReturnValue(of({ ...order('CANCELLED'), paymentReview: 'RECEIVED' }));
+    getPayment.mockReturnValue(of(payment('REJECTED')));
+    vi.useFakeTimers();
+    await setup(ORDER_ID);
+    expect(text()).toContain('Si llegaste a pagar, no vuelvas a hacerlo');
+
+    await vi.advanceTimersByTimeAsync(AUTO_CHECK_DELAY_MS);
+    fixture.detectChanges();
+
+    expect(state()).toBe('review');
+  });
+
+  it('asks the backend to check Mercado Pago before reading the status, and still reads it if that fails', async () => {
+    sync.mockReturnValue(throwError(() => ({ status: 503 })));
+    getOrder.mockReturnValue(of(order('PAID')));
+    getPayment.mockReturnValue(of(payment('APPROVED')));
+    await setup(ORDER_ID);
+
+    expect(sync).toHaveBeenCalledWith(ORDER_ID);
+    expect(state()).toBe('approved');
+    expect(button('Ver detalle del pedido')).toBeDefined();
+    expect(button('Volver a la tienda')).toBeDefined();
+  });
+
+  it('never confirms from the URL or from the sync answer, only from the order and payment', async () => {
+    sync.mockReturnValue(of({ inProgress: false, paid: true }));
+    getOrder.mockReturnValue(of(order('PENDING_PAYMENT')));
+    getPayment.mockReturnValue(of(payment('PENDING')));
+    vi.useFakeTimers();
+    await setup(ORDER_ID, { status: 'approved' });
+
+    expect(state()).toBe('pending');
+    expect(text()).toContain('no hace falta que');
+    expect(text()).not.toContain('fue confirmado');
   });
 
   it('treats a missing payment as pending', async () => {

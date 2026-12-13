@@ -1,16 +1,16 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, switchMap } from 'rxjs/operators';
 
-import { Order } from '../../../models/order';
+import { Order, paymentReviewNotice } from '../../../models/order';
 import { Payment } from '../../../models/payment';
 import { MercadoPagoCheckoutService } from '../../../services/mercadopago-checkout';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
-import { ReceiptButton } from '../../../shared/receipt/receipt-button';
+import { PaymentConfirmation } from '../../../shared/payment-confirmation/payment-confirmation';
 
-export type ReturnState = 'loading' | 'approved' | 'pending' | 'failed' | 'cancelled' | 'unknown' | 'error';
+export type ReturnState = 'loading' | 'approved' | 'review' | 'pending' | 'failed' | 'cancelled' | 'unknown' | 'error';
 
 /** Cuantas veces se consulta sola la pantalla (el webhook puede demorar) y cada cuanto. Despues, solo a pedido. */
 export const MAX_AUTO_CHECKS = 4;
@@ -18,10 +18,11 @@ export const AUTO_CHECK_DELAY_MS = 5000;
 
 /**
  * Pantalla a la que vuelve el cliente desde Mercado Pago (una sola ruta para exito, pendiente y fallo). Lo que la URL
- * traiga NO se lee ni cuenta: el resultado sale unicamente del estado que informa el backend.
+ * traiga NO se lee ni cuenta: el resultado sale unicamente del estado que informa el backend. Antes de leerlo se le pide
+ * que consulte a Mercado Pago, para no depender de que el aviso haya llegado.
  */
 @Component({
-    imports: [RouterLink, ReceiptButton],
+    imports: [RouterLink, PaymentConfirmation],
     selector: 'app-mercadopago-return',
     styleUrl: './mercadopago-return.css',
     templateUrl: './mercadopago-return.html',
@@ -63,14 +64,13 @@ export class MercadoPagoReturn implements OnInit, OnDestroy {
         this.check(false);
     }
 
-    /** La compra está confirmada de verdad: pedido pagado y pago aprobado. */
-    get hasReceipt(): boolean {
-        return this.order?.status === 'PAID' && this.payment?.status === 'APPROVED';
-    }
-
     /** Solo si el pedido sigue vigente y no esta pagado. */
     get canRetry(): boolean {
         return this.state === 'failed' && this.order?.status === 'PENDING_PAYMENT';
+    }
+
+    get reviewNotice(): { title: string; message: string } {
+        return paymentReviewNotice(this.order?.paymentReview ?? 'RECEIVED', this.order?.status ?? 'PENDING_PAYMENT');
     }
 
     private check(automatic: boolean): void {
@@ -81,11 +81,14 @@ export class MercadoPagoReturn implements OnInit, OnDestroy {
         this.checking = true;
         this.cdr.markForCheck();
 
-        forkJoin({
-            order: this.orders.getOrderById(this.orderId),
-            // Sin pago todavia (404) equivale a pendiente.
-            payment: this.payments.getByOrder(this.orderId).pipe(catchError(() => of(null)))
-        }).subscribe({
+        this.payments.syncMercadoPago(this.orderId).pipe(
+            catchError(() => of(null)),
+            switchMap(() => forkJoin({
+                order: this.orders.getOrderById(this.orderId),
+                // Sin pago todavia (404) equivale a pendiente.
+                payment: this.payments.getByOrder(this.orderId).pipe(catchError(() => of(null)))
+            }))
+        ).subscribe({
             next: ({ order, payment }) => {
                 this.checking = false;
                 this.order = order;
@@ -96,7 +99,8 @@ export class MercadoPagoReturn implements OnInit, OnDestroy {
                     this.checkout.forget();
                 }
 
-                if (this.state === 'pending' && automatic && this.autoChecks < MAX_AUTO_CHECKS) {
+                // Cancelado tambien se vuelve a consultar: el aviso del cobro puede llegar despues que el cliente.
+                if ((this.state === 'pending' || this.state === 'cancelled') && automatic && this.autoChecks < MAX_AUTO_CHECKS) {
                     this.autoChecks++;
                     this.timer = setTimeout(() => this.check(true), AUTO_CHECK_DELAY_MS);
                 }
@@ -112,8 +116,12 @@ export class MercadoPagoReturn implements OnInit, OnDestroy {
     }
 
     private classify(order: Order, payment: Payment | null): ReturnState {
-        if (payment?.status === 'APPROVED' || order.status === 'PAID') {
+        // Solo el pedido pagado se confirma: si las dos lecturas se cruzan con la aprobacion, se vuelve a consultar.
+        if (order.status === 'PAID') {
             return 'approved';
+        }
+        if (order.paymentReview) {
+            return 'review';
         }
         if (order.status === 'CANCELLED') {
             return 'cancelled';
