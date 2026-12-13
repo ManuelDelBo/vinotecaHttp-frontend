@@ -15,7 +15,7 @@ import { CatalogOriginService } from './shared/navigation/catalog-origin';
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly title = signal('vinoteca-api');
+  protected readonly title = signal('vinoteca-frontend');
 
   // Mantiene el carrito (y el contador del header) alineado con la sesión: se crea una sola vez.
   private readonly cartSessionSync = inject(CartSessionSync);
