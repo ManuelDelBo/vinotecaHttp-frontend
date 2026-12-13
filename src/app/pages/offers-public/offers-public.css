@@ -256,13 +256,6 @@
   font-size: 15px;
 }
 
-.footnote {
-  margin: 24px 0 0;
-  color: var(--wine-muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
 @media (max-width: 640px) {
   .banner {
     min-height: 280px;

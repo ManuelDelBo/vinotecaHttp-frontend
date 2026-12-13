@@ -83,10 +83,15 @@ describe('management area (lazy loaded)', () => {
     expect(MANAGEMENT_ROUTES.map(route => route.path)).toEqual(EXPECTED_PATHS);
   });
 
+  it.each(['payments', 'payments/:id'])('%s redirects to the payment management screen', path => {
+    expect(child(path)?.redirectTo).toBe('/management/payment-management');
+    expect(child(path)?.loadComponent).toBeUndefined();
+  });
+
   it('loads each management-only screen on demand, and the ones shared with the store from the initial bundle', () => {
     const shared = ['products', 'products/:id', 'orders', 'orders/:id'];
 
-    for (const route of MANAGEMENT_ROUTES) {
+    for (const route of MANAGEMENT_ROUTES.filter(candidate => !candidate.redirectTo)) {
       if (shared.includes(route.path ?? '')) {
         expect(route.component, route.path).toBeDefined();
         expect(route.loadComponent, route.path).toBeUndefined();
@@ -98,8 +103,7 @@ describe('management area (lazy loaded)', () => {
   });
 
   it.each([
-    'users', 'users/admin', 'users/employee', 'users/customer', 'users/:role/new', 'users/:id/edit',
-    'payments', 'payments/:id'
+    'users', 'users/admin', 'users/employee', 'users/customer', 'users/:role/new', 'users/:id/edit'
   ])('%s still requires the ADMIN role', path => {
     expect(child(path)?.canActivate).toEqual([adminGuard]);
   });
