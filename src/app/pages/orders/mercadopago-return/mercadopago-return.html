@@ -10,17 +10,19 @@
                 <p class="state" role="status">Consultando el estado de tu pago...</p>
             }
             @case ('approved') {
-                <h2 class="ok">¡Pago confirmado!</h2>
-                <p class="muted" role="status">Recibimos tu pago y tu pedido quedó pagado.</p>
+                @if (order) {
+                    <app-payment-confirmation [order]="order" [payment]="payment" />
+                }
+            }
+            @case ('review') {
+                <h2>{{ reviewNotice.title }}</h2>
+                <p class="muted" role="status">{{ reviewNotice.message }}</p>
                 <div class="actions">
                     <a class="btn-primary" [routerLink]="['/orders', orderId]">Ver mi pedido</a>
-                    @if (hasReceipt) {
-                        <app-receipt-button [orderId]="orderId" />
-                    }
                 </div>
             }
             @case ('pending') {
-                <h2>Estamos esperando la confirmación</h2>
+                <h2>Estamos verificando tu pago</h2>
                 <p class="muted" role="status">
                     Mercado Pago todavía no nos confirmó el pago. Puede demorar unos minutos. Si ya pagaste, no hace falta que
                     pagues de nuevo: tu pedido se actualiza solo cuando llegue la confirmación.
@@ -44,7 +46,10 @@
             }
             @case ('cancelled') {
                 <h2 class="bad">El pedido está cancelado</h2>
-                <p class="muted" role="status">El pedido venció o fue cancelado y ya no admite pagos.</p>
+                <p class="muted" role="status">
+                    El pedido venció o fue cancelado y ya no admite pagos. Si llegaste a pagar, no vuelvas a hacerlo: cuando
+                    Mercado Pago nos confirme el cobro, lo vas a ver en tu pedido.
+                </p>
                 <div class="actions">
                     <a class="btn-secondary" [routerLink]="['/orders']">Mis pedidos</a>
                 </div>
@@ -58,7 +63,7 @@
             }
             @case ('error') {
                 <h2 class="bad">No pudimos consultar el estado</h2>
-                <p class="muted" role="alert">Hubo un problema al consultar tu pedido. Probá de nuevo en unos segundos.</p>
+                <p class="muted" role="alert">El estado de tu pago es desconocido por ahora. Si ya pagaste, no vuelvas a pagar: probá de nuevo en unos segundos.</p>
                 <div class="actions">
                     <button type="button" class="btn-primary" [disabled]="checking" (click)="refresh()">Reintentar</button>
                     <a class="btn-secondary" [routerLink]="['/orders']">Mis pedidos</a>

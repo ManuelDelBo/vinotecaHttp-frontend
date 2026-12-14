@@ -154,10 +154,6 @@ export class AuthService {
         this.permissionsSubject.next([]);
     }
 
-    getToken(): string | null {
-        return this.getValidToken();
-    }
-
     isLoggedIn(): boolean {
         return !!this.getValidToken();
     }

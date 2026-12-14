@@ -23,3 +23,6 @@ h2.ok { color: var(--wine-primary); }
     background: var(--wine-primary); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
 }
 .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+
+/* La confirmacion trae su propia tarjeta. */
+.card[data-state="approved"] { padding: 0; border: 0; background: transparent; }

@@ -155,27 +155,6 @@ export class ManagementHome implements OnInit {
                 ruta: '/management/transfer-settings',
                 permisos: ['PAYMENT_CONFIRM']
             },
-            /*
-            {
-                nombre: 'Pagos',
-                descripcion: 'Consultar pagos',
-                icono: '💳',
-                ruta: '/management/payments',
-                permisos: ['PAYMENT_READ']
-            },
-            */
-            /*
-            {
-                nombre: 'Notificaciones',
-                descripcion: 'Consultar notificaciones',
-                icono: '🔔',
-                ruta: '/management/notifications',
-                permisos: [
-                    'NOTIFICATION_READ',
-                    'NOTIFICATION_CREATE'
-                ]
-            },
-            */
             {
                 nombre: 'Usuarios',
                 descripcion: 'Administrar usuarios',

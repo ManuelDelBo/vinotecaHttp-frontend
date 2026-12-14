@@ -26,11 +26,91 @@ export interface PurchaseNotice {
     read: boolean;
 }
 
+/** Un cobro de Mercado Pago que no se aplicó solo y espera una decisión del personal. */
+export interface MercadoPagoCase {
+    paymentId: string;
+    orderId: string;
+    orderNumber: string;
+    customer: string;
+    customerEmail: string;
+    chargedAmount: number;
+    orderTotal: number;
+    receivedAt: string;
+    orderStatus: 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED';
+    reason: string;
+    /** Cómo se resuelve un cobro que no se puede aceptar. */
+    resolution: string | null;
+    /** Se puede aceptar como pago del pedido; si no, `resolution` dice qué hacer. */
+    canAccept: boolean;
+    stockAvailable: boolean;
+    stock: { product: string; required: number; available: number }[];
+    /** La que informa Mercado Pago. */
+    currency: string | null;
+    mpStatus: string | null;
+    mpStatusDetail: string | null;
+    /** Lo ya devuelto de este cobro. */
+    refundedAmount: number;
+}
+
+/** Lo último que se supo de un intento de pago en Mercado Pago. */
+export interface MercadoPagoAttempt {
+    mpOrderId: string;
+    amount: number;
+    currency: string;
+    mpStatus: string | null;
+    mpStatusDetail: string | null;
+    checkedAt: string;
+}
+
+/** Una alerta de pago. Los datos del pedido vienen vacíos si no se pudo asociar a ninguno. */
+export interface PaymentAlert {
+    notificationId: string;
+    message: string;
+    createdAt: string;
+    read: boolean;
+    orderId: string | null;
+    orderNumber: string | null;
+    customer: string | null;
+    customerEmail: string | null;
+    orderStatus: 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | null;
+    attempts: MercadoPagoAttempt[];
+}
+
+export interface PaymentAlertPage {
+    content: PaymentAlert[];
+    page: number;
+    totalPages: number;
+    totalElements: number;
+}
+
+const MERCADO_PAGO_STATUS_LABELS: Record<string, string> = {
+    created: 'Sin pago todavía',
+    action_required: 'Requiere una acción',
+    processing: 'En proceso',
+    processed: 'Cobrado',
+    refunded: 'Devuelto',
+    charged_back: 'Con contracargo',
+    failed: 'Fallido',
+    canceled: 'Cancelado',
+    expired: 'Vencido'
+};
+
+export function mercadoPagoStatusLabel(status: string | null, detail?: string | null): string {
+    if (!status) return 'Sin confirmar';
+    const label = MERCADO_PAGO_STATUS_LABELS[status] ?? status;
+    return status === 'processed' && detail?.includes('refunded') ? `${label}, devuelto en parte` : label;
+}
+
 export interface PaymentBellData {
     pendingCount: number;
     pending: PendingTransferNotice[];
     unreadCount: number;
     purchases: PurchaseNotice[];
+    caseCount: number;
+    cases: MercadoPagoCase[];
+    /** Alertas de pago sin atender. */
+    alertCount: number;
+    alerts: PaymentAlert[];
 }
 
 export type ReviewDecision = 'CONFIRMED' | 'REJECTED' | 'CANCELLED';

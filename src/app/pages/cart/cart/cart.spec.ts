@@ -497,6 +497,19 @@ describe('Cart', () => {
       expect(fixture.nativeElement.textContent).toContain('Tu carrito está vacío');
     });
 
+    it('offers neither paying nor cancelling an order with a charge under review', async () => {
+      pendingOrders = [{ ...pendingOrder('abcdef12-0000-0000-0000-000000000000'), paymentReview: 'RECEIVED' }];
+      await configure(cart);
+
+      const section = fixture.nativeElement.querySelector('.pending-orders') as HTMLElement;
+
+      expect(section.textContent).toContain('Pago en revisión');
+      expect(section.textContent).not.toContain('Continuar con el pago');
+      expect(section.textContent).not.toContain('Podés pagarla hasta');
+      expect(section.querySelector('.btn-danger')).toBeNull();
+      expect(section.querySelector('.pending-actions a')?.textContent).toContain('Ver pedido');
+    });
+
     it('offers to continue with the payment of that order', async () => {
       pendingOrders = [pendingOrder('abcdef12-0000-0000-0000-000000000000')];
       await configure(cart);

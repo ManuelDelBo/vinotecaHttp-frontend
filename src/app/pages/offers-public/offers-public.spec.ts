@@ -509,11 +509,11 @@ describe('OffersPublic', () => {
             expect(cards()).toHaveLength(1);
         });
 
-        it('mentions that the final price is confirmed in the cart when there is something to buy', () => {
+        it('does not add a note about the final price when there is something to buy', () => {
             create();
             answer([], [promotion()]);
 
-            expect(text()).toContain('El precio final de tu compra se confirma en el carrito');
+            expect(text()).not.toContain('El precio final de tu compra');
         });
     });
 
@@ -728,14 +728,12 @@ describe('OffersPublic', () => {
     });
 
     describe('informative footnote', () => {
-        it('keeps the note that the final price is confirmed in the cart, under the catalog', () => {
+        it('ends with the catalog, without a note under it', () => {
             create();
             answer([campaign()], [promotion()]);
 
-            const note = root().querySelector('.footnote');
-
-            expect(note?.textContent).toContain('El precio final de tu compra se confirma en el carrito');
-            expect(root().querySelector('app-offer-catalog')!.compareDocumentPosition(note!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(root().querySelector('app-offer-catalog')).not.toBeNull();
+            expect(root().querySelector('.footnote')).toBeNull();
         });
 
         it('does not show the note when there are no offers', () => {

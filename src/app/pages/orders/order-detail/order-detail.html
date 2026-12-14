@@ -10,27 +10,62 @@
         <a class="btn-secondary" [routerLink]="listPath" [queryParams]="listQueryParams">Volver a pedidos</a>
     </div>
 
-    <div class="message success" role="status" *ngIf="created">
+    <div class="message success" role="status" *ngIf="created && !confirmed">
         ¡Pedido creado correctamente! Quedó en estado <strong>Pendiente de pago</strong>.
     </div>
 
-    <div class="message info" role="status" *ngIf="replayed">
+    <div class="message info" role="status" *ngIf="replayed && !confirmed">
         El pedido ya había sido confirmado en un intento anterior. Te mostramos el pedido existente.
     </div>
 
-    <div class="message success" role="status" *ngIf="successMessage">{{ successMessage }}</div>
+    <div class="message success" role="status" *ngIf="successMessage && !confirmed">{{ successMessage }}</div>
     <div class="message error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</div>
 
     <div class="loading" role="status" *ngIf="loading">Cargando pedido...</div>
 
-    <ng-container *ngIf="!loading && order">
+    <app-payment-confirmation *ngIf="!loading && order && confirmed" [order]="order" [payment]="payment"
+        [inDetail]="true" (viewDetail)="confirmed = false" />
+
+    <ng-container *ngIf="!loading && order && !confirmed">
 
         <div class="detail-layout" [class.with-aside]="checkoutView">
         <div class="detail-main">
 
+        <div class="message info review-notice" role="status" *ngIf="!isStaff && reviewNotice">
+            <strong>{{ reviewNotice.title }}.</strong> {{ reviewNotice.message }}
+        </div>
+
+        <div class="message info review-notice" role="status" *ngIf="isStaff && order.paymentReview">
+            Este pedido tiene un cobro de Mercado Pago en revisión.
+            <a *ngIf="canReviewPayments" routerLink="/management/payment-management" [queryParams]="{ tab: 'cases' }">Ver cobros a revisar</a>
+        </div>
+
+        <section class="verify-panel" *ngIf="verifying">
+            <div role="status">
+                <h2>{{ verification === 'offline' ? 'No pudimos consultar el estado' : 'Estamos verificando tu pago' }}</h2>
+                <p *ngIf="verification === 'checking'">
+                    Si ya pagaste, no vuelvas a pagar: esta pantalla se actualiza sola cuando Mercado Pago confirme el pago.
+                </p>
+                <p *ngIf="verification === 'stopped'">
+                    Todavía no tenemos la confirmación y puede demorar unos minutos. No vuelvas a pagar: consultá de nuevo cuando quieras.
+                </p>
+                <p *ngIf="verification === 'offline'">
+                    El estado de tu pago es desconocido por ahora. Si ya pagaste, no vuelvas a pagar.
+                </p>
+            </div>
+            <div class="verify-actions">
+                <button type="button" class="btn-primary verify-now" [disabled]="querying" (click)="checkNow()">
+                    {{ querying ? 'Consultando...' : 'Actualizar estado' }}
+                </button>
+                <button type="button" class="btn-secondary pay-now" *ngIf="!inProgress && verification !== 'offline'" (click)="payNow()">
+                    Todavía no pagué
+                </button>
+            </div>
+        </section>
+
         <app-payment-review *ngIf="canReviewPayments" [orderId]="order.id" (resolved)="loadOrder(false)" />
 
-        <div class="message error" role="alert" *ngIf="!isStaff && order.status === 'PENDING_PAYMENT' && payment?.rejectionReason">
+        <div class="message error" role="alert" *ngIf="!isStaff && !awaitingReview && order.status === 'PENDING_PAYMENT' && payment?.rejectionReason">
             No pudimos confirmar tu transferencia: {{ payment?.rejectionReason }}. Podés volver a elegir cómo pagar.
         </div>
 
@@ -38,8 +73,8 @@
             <div class="summary-top">
                 <div>
                     <span class="label">Estado</span>
-                    <span class="status-badge" [ngClass]="statusClass(order.status)">
-                        {{ statusLabel(order.status) }}
+                    <span class="status-badge" [ngClass]="statusClass(order.status, order.paymentReview)">
+                        {{ statusLabel(order.status, order.paymentReview) }}
                     </span>
                 </div>
 
@@ -70,12 +105,12 @@
                     <dd>{{ deliveryAddressLine }}</dd>
                 </div>
 
-                <div class="data-item" *ngIf="order.status === 'PENDING_PAYMENT' && order.expiresAt">
+                <div class="data-item" *ngIf="!awaitingReview && order.status === 'PENDING_PAYMENT' && order.expiresAt">
                     <dt>Podés pagarlo hasta</dt>
                     <dd>{{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}</dd>
                 </div>
 
-                <div class="data-item" *ngIf="order.status === 'CANCELLED' && cancellationLabel">
+                <div class="data-item" *ngIf="!awaitingReview && order.status === 'CANCELLED' && cancellationLabel">
                     <dt>Motivo de la cancelación</dt>
                     <dd>
                         {{ cancellationLabel }}
@@ -137,7 +172,7 @@
             <h2>Pago</h2>
 
             <!-- Mientras el cliente elige, el estado ya lo dicen la selección y el plazo. -->
-            <div class="payment-info" *ngIf="payment && !checkoutView">
+            <div class="payment-info" *ngIf="payment && !checkoutView && !awaitingReview">
                 <div class="payment-status-row">
                     <span class="status-badge" [ngClass]="'payment-' + payment.status.toLowerCase()">
                         {{ paymentStatusLabel(payment.status) }}
@@ -172,13 +207,13 @@
                 </p>
             </div>
 
-            <div class="declared-notice" role="status" *ngIf="transferDeclared && !isStaff">
+            <div class="declared-notice" role="status" *ngIf="transferDeclared && !isStaff && !awaitingReview">
                 <p><strong>Informaste que hiciste la transferencia.</strong> Tu pago está a la espera de aprobación.</p>
                 <p>No cambies el medio de pago: si hay algún problema, comunicate con la vinoteca.</p>
                 <a class="instructions-link" *ngIf="!isStaff" [routerLink]="['/orders', order.id, 'transfer']">Ver instrucciones de transferencia</a>
             </div>
 
-            <form class="payment-form" *ngIf="canPay && !transferDeclared" [formGroup]="paymentForm" [attr.aria-busy]="paying" (ngSubmit)="pay()">
+            <form class="payment-form" *ngIf="paymentKnown && canPay && !transferDeclared && !verifying" [formGroup]="paymentForm" [attr.aria-busy]="paying" (ngSubmit)="pay()">
                 <p class="payment-intro">El pedido está pendiente de pago. Elegí cómo vas a pagarlo.</p>
                 <p class="payment-deadline" *ngIf="checkoutView && order.expiresAt">
                     Podés pagarlo hasta <strong>{{ order.expiresAt | date:'dd/MM/yyyy HH:mm' }}</strong>
@@ -241,11 +276,26 @@
                 <p class="field-error" role="alert" *ngIf="paymentError">{{ paymentError }}</p>
             </form>
 
-            <p class="payment-note" *ngIf="!payment && !canPay && order.status === 'CANCELLED'">
+            <p class="payment-note payment-loading" role="status" *ngIf="!paymentKnown && !paymentFailed && canPay">
+                Cargando el estado del pago...
+            </p>
+
+            <div class="payment-unknown" *ngIf="paymentFailed && canPay">
+                <p class="payment-note" role="alert">
+                    No pudimos consultar el estado del pago. Si ya pagaste, no vuelvas a pagar.
+                </p>
+                <button type="button" class="btn-secondary retry-payment" (click)="retryPayment()">Reintentar</button>
+            </div>
+
+            <p class="payment-note" *ngIf="awaitingReview">
+                El pago está en revisión. No hagas otro pago.
+            </p>
+
+            <p class="payment-note" *ngIf="paymentKnown && !awaitingReview && !payment && !canPay && order.status === 'CANCELLED'">
                 El pedido está cancelado y no admite pagos.
             </p>
 
-            <p class="payment-note" *ngIf="!payment && !canPay && order.status === 'PENDING_PAYMENT'">
+            <p class="payment-note" *ngIf="paymentKnown && !awaitingReview && !payment && !canPay && order.status === 'PENDING_PAYMENT'">
                 No tenés permisos para registrar el pago de este pedido.
             </p>
         </section>

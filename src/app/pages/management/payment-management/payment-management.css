@@ -20,3 +20,6 @@ li a { color: var(--wine-primary); font-weight: 700; text-decoration: none; }
 }
 
 .note { margin: 0 0 12px; font-size: 13px; opacity: .75; }
+.message { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+.case .actions { gap: 6px; }
+li span.shortage { color: var(--wine-primary); font-weight: 700; }

@@ -47,7 +47,8 @@
             <article class="pending-order" *ngFor="let order of pendingOrders; trackBy: trackByOrder">
                 <header class="pending-order-header">
                     <strong>Orden {{ orderNumber(order) }}</strong>
-                    <span class="pending-expiry" *ngIf="order.expiresAt">
+                    <span class="pending-expiry" *ngIf="order.paymentReview">Pago en revisión: no vuelvas a pagarla</span>
+                    <span class="pending-expiry" *ngIf="!order.paymentReview && order.expiresAt">
                         {{ deadlineText(order.expiresAt, 'Podés pagarla hasta el', (order.expiresAt | date:'dd/MM/yyyy HH:mm') ?? '') }}
                     </span>
                 </header>
@@ -67,11 +68,11 @@
                     <span class="pending-total">Total: <strong>{{ order.total | money }}</strong></span>
 
                     <div class="pending-actions">
-                        <button type="button" class="btn-danger" [disabled]="cancellingOrderId === order.id"
+                        <button type="button" class="btn-danger" *ngIf="!order.paymentReview" [disabled]="cancellingOrderId === order.id"
                             (click)="cancelPendingOrder(order)">
                             {{ cancellingOrderId === order.id ? 'Cancelando...' : 'Cancelar orden' }}
                         </button>
-                        <a class="btn-primary" [routerLink]="['/orders', order.id]">Continuar con el pago</a>
+                        <a class="btn-primary" [routerLink]="['/orders', order.id]">{{ order.paymentReview ? 'Ver pedido' : 'Continuar con el pago' }}</a>
                     </div>
                 </footer>
             </article>

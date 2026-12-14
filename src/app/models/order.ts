@@ -19,6 +19,9 @@ export interface Order {
     cancellationReason: CancellationReason | null;
     cancelledAt: string | null;
 
+    /** Cobro de Mercado Pago en revisión: la cancelación no es definitiva y no se paga de nuevo. */
+    paymentReview?: PaymentReviewState | null;
+
     /** Dirección de entrega tal como era al confirmar el pedido. */
     delivery: DeliveryAddress | null;
 }
@@ -74,6 +77,21 @@ export const CANCELLATION_REASON_LABELS: Record<CancellationReason, string> = {
 /** Máximo de pedidos pendientes de pago por cliente (lo valida el backend). */
 export const MAX_PENDING_ORDERS = 2;
 
+/** `RECEIVED`: el cobro llegó a la tienda. `VERIFYING`: Mercado Pago informó un cobro que todavía no se validó. */
+export type PaymentReviewState = 'RECEIVED' | 'VERIFYING';
+
+/** Lo que se le explica al cliente mientras un cobro espera una decisión de la vinoteca. */
+export function paymentReviewNotice(review: PaymentReviewState, status: OrderStatus): { title: string; message: string } {
+    const title = review === 'VERIFYING'
+        ? 'Estamos verificando un cobro'
+        : status === 'PAID' ? 'Recibimos un cobro adicional' : 'Recibimos tu pago';
+    const what = review === 'VERIFYING'
+        ? 'Mercado Pago nos informó un cobro y todavía lo estamos comprobando.'
+        : status === 'PAID' ? 'Tu pedido ya está pagado y estamos revisando ese cobro.' : 'Tu pedido está en revisión.';
+
+    return { title, message: `${what} No hagas otro pago: nos vamos a comunicar con vos cuando esté resuelto.` };
+}
+
 export interface OrderSummary {
     id: string;
     total: number;
@@ -82,17 +100,12 @@ export interface OrderSummary {
     customerName?: string | null;
     /** Hasta cuándo se puede pagar un pedido pendiente. */
     expiresAt?: string | null;
+    paymentReview?: PaymentReviewState | null;
 }
 
 export interface CheckoutRequest {
     deliveryType: DeliveryType;
     addressId?: string | null;
-}
-
-export interface OrderRequest {
-    userExternalId: string;
-    deliveryType: DeliveryType;
-    addressExternalId?: string | null;
 }
 
 export type OrderStatus =

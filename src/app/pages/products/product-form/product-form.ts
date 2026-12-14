@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 
-import { NewVariantRequest, Product, ProductRequest } from '../../../models/product';
+import { NewVariantRequest, ProductRequest } from '../../../models/product';
 import { PendingProductImage, ProductImage } from '../../../models/product-image';
 import { ProductVariant, ProductVariantRequest } from '../../../models/product-variant';
 import { Category } from '../../../models/category';

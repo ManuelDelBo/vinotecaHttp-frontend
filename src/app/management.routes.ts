@@ -215,15 +215,7 @@ export const MANAGEMENT_ROUTES: Routes = [
     { path: 'orders', component: OrderList },
     { path: 'orders/:id', component: OrderDetail },
 
-    // Payments
-    {
-        path: 'payments',
-        loadComponent: () => import('./pages/payments/payment-list/payment-list').then(module => module.PaymentList),
-        canActivate: [adminGuard]
-    },
-    {
-        path: 'payments/:id',
-        loadComponent: () => import('./pages/payments/payment-detail/payment-detail').then(module => module.PaymentDetail),
-        canActivate: [adminGuard]
-    }
+    // La antigua consulta de pagos por orden se reemplazó por «Gestión de pagos»: sus direcciones siguen respondiendo.
+    { path: 'payments', redirectTo: '/management/payment-management', pathMatch: 'full' },
+    { path: 'payments/:id', redirectTo: '/management/payment-management' }
 ];

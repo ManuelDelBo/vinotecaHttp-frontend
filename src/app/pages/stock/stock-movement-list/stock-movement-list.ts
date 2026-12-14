@@ -6,7 +6,6 @@ import { forkJoin } from 'rxjs';
 
 import { Brand } from '../../../models/brand';
 import { Category } from '../../../models/category';
-import { ProductVariant } from '../../../models/product-variant';
 import { StockMovement, StockMovementRequest, StockMovementType } from '../../../models/stock-movement';
 import { Supplier } from '../../../models/supplier';
 

@@ -3,7 +3,9 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
-import { CancellationReason, CheckoutRequest, DeliveryType, Order, OrderStatus, OrderSummary } from '../models/order';
+import {
+    CancellationReason, CheckoutRequest, DeliveryType, Order, OrderStatus, OrderSummary, PaymentReviewState
+} from '../models/order';
 import { PriceSource } from '../models/cart';
 import { OrderItem } from '../models/order-item';
 import { API_URL } from '../config/api';
@@ -59,6 +61,7 @@ interface OrderResponse {
     expiresAt?: string | null;
     cancellationReason?: CancellationReason | null;
     cancelledAt?: string | null;
+    paymentReview?: PaymentReviewState | null;
     deliveryStreet?: string | null;
     deliveryStreetNumber?: string | null;
     deliveryFloor?: string | null;
@@ -74,6 +77,7 @@ interface OrderSummaryResponse {
     createdAt: string;
     customerName?: string | null;
     expiresAt?: string | null;
+    paymentReview?: PaymentReviewState | null;
 }
 
 @Service()
@@ -118,6 +122,7 @@ export class OrderService {
             expiresAt: order.expiresAt ?? null,
             cancellationReason: order.cancellationReason ?? null,
             cancelledAt: order.cancelledAt ?? null,
+            paymentReview: order.paymentReview ?? null,
             delivery: order.deliveryStreet
                 ? {
                     street: order.deliveryStreet,
@@ -138,7 +143,8 @@ export class OrderService {
             status: order.status,
             createdAt: order.createdAt,
             customerName: order.customerName ?? null,
-            expiresAt: order.expiresAt ?? null
+            expiresAt: order.expiresAt ?? null,
+            paymentReview: order.paymentReview ?? null
         };
     }
 

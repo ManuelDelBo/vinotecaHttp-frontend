@@ -1,16 +1,19 @@
 import { ORDER_LIST_QUERY_KEYS } from '../order-list/order-filters';
 import { CommonModule } from '@angular/common';
 import { PromoNote } from '../../../shared/promo-note/promo-note';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription, forkJoin, of } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 
 import {
   CANCELLATION_REASON_LABELS,
   DELIVERY_TYPE_LABELS,
   DeliveryType,
   Order,
-  formatDeliveryAddress
+  formatDeliveryAddress,
+  paymentReviewNotice
 } from '../../../models/order';
 import { OrderItem } from '../../../models/order-item';
 import {
@@ -29,19 +32,23 @@ import { PaymentService } from '../../../services/payment.service';
 import { TransferSettingsService } from '../../../services/transfer-settings.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { MoneyPipe } from '../../../shared/money/money';
+import { PaymentConfirmation } from '../../../shared/payment-confirmation/payment-confirmation';
 import { OrderSummaryPanel } from '../../../shared/order-summary/order-summary';
 import { PaymentReviewPanel } from '../../../shared/payment-review/payment-review';
 import { ReceiptButton } from '../../../shared/receipt/receipt-button';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 import { formatOrderNumber, orderStatusClass, orderStatusLabel } from '../../../shared/order-summary/order-format';
 
+/** Espera entre consultas mientras Mercado Pago no confirma; agotadas, solo a pedido del cliente. */
+export const VERIFY_DELAYS_MS = [3000, 5000, 5000, 10000, 10000, 15000, 30000, 30000];
+
 @Component({
-  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote, OrderSummaryPanel, PaymentReviewPanel, ReceiptButton],
+  imports: [PaymentConfirmation, MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink, PromoNote, OrderSummaryPanel, PaymentReviewPanel, ReceiptButton],
   selector: 'app-order-detail',
   styleUrl: './order-detail.css',
   templateUrl: './order-detail.html',
 })
-export class OrderDetail implements OnInit {
+export class OrderDetail implements OnInit, OnDestroy {
 
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
@@ -70,6 +77,24 @@ export class OrderDetail implements OnInit {
 
   created = false;
   replayed = false;
+
+  /** El pago se confirmó mientras el cliente lo esperaba: se muestra la confirmación en lugar de la pantalla de pago. */
+  confirmed = false;
+  /** En qué está la verificación de un pago de Mercado Pago pendiente. `offline`: no se pudo consultar. */
+  verification: 'checking' | 'stopped' | 'offline' = 'checking';
+  /** Mercado Pago informa un pago en proceso. */
+  inProgress = false;
+  /** El cliente dijo que todavía no pagó: se vuelve a ofrecer el formulario. */
+  payAnyway = false;
+  querying = false;
+
+  /** Ya se sabe qué pago tiene el pedido (o que no tiene ninguno): hasta entonces no se ofrece pagar. */
+  paymentKnown = false;
+  paymentFailed = false;
+
+  private checks = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private verificationRequest: Subscription | null = null;
 
   userId = '';
   userName = '';
@@ -100,11 +125,34 @@ export class OrderDetail implements OnInit {
       const id = params.get('id') ?? '';
       if (id && id !== this.orderId) {
         this.orderId = id;
+        this.stopVerification();
+        this.order = null;
         this.payment = null;
+        this.paymentKnown = false;
+        this.paymentFailed = false;
+        this.confirmed = false;
+        this.payAnyway = false;
+        this.inProgress = false;
         this.successMessage = '';
+        this.paymentError = '';
         this.loadOrder();
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.stopVerification();
+  }
+
+  /** Al volver con «atrás» desde Mercado Pago el navegador puede restaurar la pantalla como estaba: se consulta. */
+  @HostListener('window:pageshow', ['$event'])
+  onPageShow(event: PageTransitionEvent): void {
+    if (event.persisted) {
+      this.paying = false;
+      // Lo restaurado puede ser anterior al pago: no se ofrece pagar hasta volver a consultar.
+      this.paymentKnown = false;
+      this.loadOrder(false);
+    }
   }
 
   get canReviewPayments(): boolean {
@@ -154,15 +202,130 @@ export class OrderDetail implements OnInit {
       : {};
   }
 
+  /** Hay un cobro en revisión y el pedido no está pagado: no se paga, no se cancela ni se da por cancelado. */
+  get awaitingReview(): boolean {
+    return !!this.order?.paymentReview && this.order.status !== 'PAID';
+  }
+
+  get reviewNotice(): { title: string; message: string } | null {
+    return this.order?.paymentReview ? paymentReviewNotice(this.order.paymentReview, this.order.status) : null;
+  }
+
   get canPay(): boolean {
     return this.order?.status === 'PENDING_PAYMENT'
+      && !this.awaitingReview
       && this.payment?.status !== 'APPROVED'
       && this.authService.hasPermission('PAYMENT_CREATE');
   }
 
   /** El cliente todavía tiene que pagar: se muestra la selección con el resumen a la derecha. */
   get checkoutView(): boolean {
-    return !this.isStaff && this.canPay;
+    return !this.isStaff && this.paymentKnown && this.canPay && !this.verifying;
+  }
+
+  /** Hay un pago de Mercado Pago iniciado y sin confirmar: se verifica antes de invitar a pagar. */
+  get awaitingConfirmation(): boolean {
+    return !this.isStaff
+      && this.canPay
+      && this.payment?.paymentMethod === 'MERCADO_PAGO'
+      && this.payment.status === 'PENDING';
+  }
+
+  get verifying(): boolean {
+    return this.awaitingConfirmation && !this.payAnyway;
+  }
+
+  /** Botón «Actualizar estado»: una consulta por clic, nunca en paralelo. */
+  checkNow(): void {
+    this.checkPayment();
+  }
+
+  /** Vuelve al formulario. El enlace es el mismo y el backend consulta a Mercado Pago antes de entregarlo. */
+  payNow(): void {
+    this.payAnyway = true;
+    this.paymentForm.patchValue({ paymentMethod: 'MERCADO_PAGO' });
+  }
+
+  private startVerification(): void {
+    this.stopTimer();
+    this.checks = 0;
+    if (this.awaitingConfirmation) {
+      this.checkPayment();
+    }
+  }
+
+  private checkPayment(): void {
+    if (this.querying || !this.order) {
+      return;
+    }
+
+    const id = this.order.id;
+    this.stopTimer();
+    this.querying = true;
+    this.verification = 'checking';
+
+    this.verificationRequest = this.paymentService.syncMercadoPago(id).pipe(
+      // Aunque no se pueda consultar a Mercado Pago, el backend puede tener ya el resultado.
+      catchError(() => of(null)),
+      switchMap(sync => forkJoin({
+        sync: of(sync),
+        order: this.orderService.getOrderById(id),
+        payment: this.paymentService.getByOrder(id)
+      }))
+    ).subscribe({
+      next: ({ sync, order, payment }) => {
+        this.querying = false;
+        this.payment = payment;
+        this.paymentKnown = true;
+        this.showOrder(order);
+        this.inProgress = sync?.inProgress ?? false;
+        if (this.inProgress) {
+          this.payAnyway = false;
+        }
+
+        if (this.awaitingConfirmation) {
+          if (this.checks < VERIFY_DELAYS_MS.length) {
+            this.timer = setTimeout(() => this.checkPayment(), VERIFY_DELAYS_MS[this.checks++]);
+          } else {
+            this.verification = 'stopped';
+          }
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // Sin conexión no se sabe nada nuevo: ni pagado ni rechazado.
+        this.querying = false;
+        this.verification = 'offline';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  /** Aplica lo que informa el backend. La confirmación se muestra si el pedido pasó a pagado mientras se esperaba. */
+  private showOrder(order: Order): void {
+    const wasPending = this.order?.status === 'PENDING_PAYMENT';
+    // Recién llegado desde Mercado Pago, aunque la vuelta no haya pasado por la pantalla de retorno.
+    const fromMercadoPago = !this.order && this.mercadoPago.rememberedOrder() === order.id;
+    this.order = order;
+
+    if (!this.isStaff && order.status === 'PAID' && (wasPending || fromMercadoPago)) {
+      this.confirmed = true;
+      this.mercadoPago.forget();
+      this.stopTimer();
+    }
+  }
+
+  private stopTimer(): void {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private stopVerification(): void {
+    this.stopTimer();
+    this.verificationRequest?.unsubscribe();
+    this.querying = false;
   }
 
   get canCancel(): boolean {
@@ -170,6 +333,7 @@ export class OrderDetail implements OnInit {
     // revisión del pago, con motivo.
     return this.order?.status === 'PENDING_PAYMENT'
       && !this.transferDeclared
+      && !this.awaitingReview
       && this.authService.hasAnyPermission(['ORDER_CANCEL_OWN', 'ORDER_CANCEL_ANY']);
   }
 
@@ -198,7 +362,7 @@ export class OrderDetail implements OnInit {
 
     operation.subscribe({
       next: order => {
-        this.order = order;
+        this.showOrder(order);
         this.loading = false;
         this.loadPayment(order.id);
         this.cdr.markForCheck();
@@ -253,9 +417,18 @@ export class OrderDetail implements OnInit {
       error: error => {
         this.paying = false;
         this.paymentError = apiErrorMessage(error, 'No se pudo procesar el pago.');
+        this.refreshAfterConflict(error);
         this.cdr.markForCheck();
       }
     });
+  }
+
+  /** Un 409 es que el pedido cambió (por ejemplo, ya está pagado): la pantalla se pone al día. */
+  private refreshAfterConflict(error: { status?: number }): void {
+    if (error?.status === 409) {
+      this.paymentKnown = false;
+      this.loadOrder(false);
+    }
   }
 
   /** Hay un medio elegido que se puede usar ahora. */
@@ -281,6 +454,7 @@ export class OrderDetail implements OnInit {
         this.paymentError = error?.status === 503
           ? 'Mercado Pago no está disponible en este momento.'
           : apiErrorMessage(error, 'No se pudo iniciar el pago con Mercado Pago.');
+        this.refreshAfterConflict(error);
         this.cdr.markForCheck();
       }
     });
@@ -363,20 +537,34 @@ export class OrderDetail implements OnInit {
     return item.id;
   }
 
+  retryPayment(): void {
+    if (this.order) {
+      this.loadPayment(this.order.id);
+    }
+  }
+
   private loadPayment(orderId: string): void {
+    this.paymentFailed = false;
+
     if (!this.authService.hasPermission('PAYMENT_READ')) {
       this.payment = null;
+      this.paymentKnown = true;
       return;
     }
 
     this.paymentService.getByOrder(orderId).subscribe({
       next: payment => {
         this.payment = payment;
+        this.paymentKnown = true;
+        this.startVerification();
         this.cdr.markForCheck();
       },
       error: error => {
-        if (error?.status !== 404) {
-          // No bloquea la vista del pedido: el pago es información complementaria.
+        // Un 404 es que no hay pago. Con otro error no se sabe, y sin saberlo no se ofrece pagar.
+        this.paymentKnown = error?.status === 404;
+        this.paymentFailed = !this.paymentKnown;
+        if (this.paymentFailed) {
+          // No bloquea la vista del pedido.
           console.error('No se pudo obtener el pago del pedido:', error);
         }
 
