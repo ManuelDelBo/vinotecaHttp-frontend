@@ -1,4 +1,4 @@
-<button type="button" class="bell" [class.urgent]="pendingCount() + caseCount() > 0" (click)="toggle()"
+<button type="button" class="bell" [class.urgent]="pendingCount() + caseCount() + alertCount() > 0" (click)="toggle()"
     [attr.aria-expanded]="open()" aria-controls="payment-bell-panel" [attr.aria-label]="buttonLabel()" [title]="buttonLabel()">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
         stroke-linejoin="round" aria-hidden="true">
@@ -29,6 +29,24 @@
                             <button type="button" class="item attention case" (click)="openCases()">
                                 <span class="row"><strong>{{ item.orderNumber }}</strong><strong>{{ item.chargedAmount | money }}</strong></span>
                                 <span class="muted">{{ item.reason }}</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (alertCount() > 0) {
+            <section aria-labelledby="bell-alerts">
+                <div class="section-head">
+                    <h2 id="bell-alerts">Alertas de pago</h2>
+                    <span class="count">{{ alertCount() }}</span>
+                </div>
+                <ul>
+                    @for (item of data()?.alerts; track item.notificationId) {
+                        <li>
+                            <button type="button" class="item attention alert" (click)="openAlerts()">
+                                <span class="muted">{{ item.message }}</span>
                             </button>
                         </li>
                     }

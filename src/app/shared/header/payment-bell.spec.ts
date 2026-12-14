@@ -12,7 +12,9 @@ const data = {
   unreadCount: 1,
   purchases: [{ notificationId: 'n1', orderId: 'o2', orderNumber: '#O2', amount: 50, confirmedAt: '2026-01-10T13:00:00', read: false }],
   caseCount: 0,
-  cases: []
+  cases: [],
+  alertCount: 0,
+  alerts: []
 };
 
 describe('PaymentBell', () => {
@@ -91,5 +93,18 @@ describe('PaymentBell', () => {
     vi.advanceTimersByTime(BELL_POLL_MS * 3);
     expect(bell).toHaveBeenCalledTimes(1);
     visibility.mockRestore();
+  });
+  it('shows the payment alerts, counts them and opens the alerts tab', () => {
+    bell.mockReturnValue(of({ ...data, alertCount: 2, alerts: [{ notificationId: 'a1', message: 'Pedido #O9: contracargo' }] }));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    changed.next();
+    fixture.componentInstance.toggle();
+    refresh(fixture);
+
+    expect(root().querySelector('.badge')!.textContent!.trim()).toBe('5');
+    expect(root().textContent).toContain('Alertas de pago');
+    root().querySelector<HTMLButtonElement>('.item.alert')!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/management/payment-management'], { queryParams: { tab: 'alerts' } });
   });
 });

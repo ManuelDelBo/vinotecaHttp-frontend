@@ -5,13 +5,15 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 
 import {
-    MercadoPagoCase, OPERATION_STATE_LABELS, OperationState, PaymentEventPage, PaymentOperationPage, REVIEW_DECISION_LABELS, ReviewDecision
+    MercadoPagoCase, mercadoPagoStatusLabel, OPERATION_STATE_LABELS, OperationState, PaymentAlert, PaymentAlertPage, PaymentEventPage, PaymentOperationPage, REVIEW_DECISION_LABELS, ReviewDecision
 } from '../../../models/payment-management';
 import { PAYMENT_METHOD_LABELS } from '../../../models/payment';
 import { PaymentManagementService } from '../../../services/payment-management.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { MoneyPipe } from '../../../shared/money/money';
 import { orderStatusLabel } from '../../../shared/order-summary/order-format';
+
+type PaymentTab = 'pending' | 'cases' | 'alerts' | 'history' | 'events';
 
 @Component({
     selector: 'app-payment-management',
@@ -21,6 +23,7 @@ import { orderStatusLabel } from '../../../shared/order-summary/order-format';
 })
 export class PaymentManagementPage implements OnInit, OnDestroy {
     readonly orderStatusLabel = orderStatusLabel;
+    readonly mpStatusLabel = mercadoPagoStatusLabel;
 
 
     private payments = inject(PaymentManagementService);
@@ -29,6 +32,8 @@ export class PaymentManagementPage implements OnInit, OnDestroy {
     private modal = inject(ModalService);
     private request: Subscription | null = null;
     private tabChanges: Subscription | null = null;
+    /** La pestaña actual la pidió la dirección (un enlace de la campanita). */
+    private openedFromUrl = false;
 
     readonly stateLabels = OPERATION_STATE_LABELS;
     readonly historyStates: OperationState[] = ['APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'];
@@ -36,7 +41,8 @@ export class PaymentManagementPage implements OnInit, OnDestroy {
     readonly decisionLabels = REVIEW_DECISION_LABELS;
     readonly decisions: ReviewDecision[] = ['CONFIRMED', 'REJECTED', 'CANCELLED'];
 
-    readonly tab = signal<'pending' | 'cases' | 'history' | 'events'>('pending');
+    readonly tab = signal<PaymentTab>('pending');
+    readonly alerts = signal<PaymentAlertPage | null>(null);
     readonly cases = signal<MercadoPagoCase[] | null>(null);
     /** El caso sobre el que se está trabajando: sus botones esperan la respuesta. */
     readonly busy = signal<string | null>(null);
@@ -49,16 +55,18 @@ export class PaymentManagementPage implements OnInit, OnDestroy {
     readonly failed = signal(false);
 
     ngOnInit(): void {
-        // La campanita abre directamente los cobros a revisar, también estando ya en esta pantalla.
+        // La campanita abre directamente los cobros o las alertas, también estando ya en esta pantalla.
         let first = true;
         this.tabChanges = this.route.queryParamMap.subscribe(params => {
-            const cases = params.get('tab') === 'cases';
+            const requested = params.get('tab');
+            const wanted = requested === 'cases' || requested === 'alerts' ? requested : null;
             // Al sacar el parámetro porque se eligió otra pestaña, se respeta esa elección.
-            if (!first && !cases && this.tab() !== 'cases') {
+            if (!first && !wanted && !this.openedFromUrl) {
                 return;
             }
             first = false;
-            this.tab.set(cases ? 'cases' : 'pending');
+            this.openedFromUrl = !!wanted;
+            this.tab.set(wanted ?? 'pending');
             this.load(0);
         });
     }
@@ -77,13 +85,15 @@ export class PaymentManagementPage implements OnInit, OnDestroy {
         this.load(0);
     }
 
-    showTab(tab: 'pending' | 'cases' | 'history' | 'events'): void {
+    showTab(tab: PaymentTab): void {
         this.tab.set(tab);
         this.caseMessage.set('');
         this.load(0);
 
-        // Fuera de los cobros la dirección no puede seguir pidiéndolos: la campanita no podría volver a abrirlos.
-        if (tab !== 'cases' && this.route.snapshot.queryParamMap.has('tab')) {
+        // En otra pestaña la dirección no puede seguir pidiendo la anterior: la campanita no podría volver a abrirla.
+        const requested = this.route.snapshot.queryParamMap.get('tab');
+        if (requested && requested !== tab) {
+            this.openedFromUrl = false;
             this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
         }
     }
@@ -101,6 +111,21 @@ export class PaymentManagementPage implements OnInit, OnDestroy {
         this.result.set(null);
         this.events.set(null);
         this.cases.set(null);
+        this.alerts.set(null);
+
+        if (this.tab() === 'alerts') {
+            this.request = this.payments.alerts(page).subscribe({
+                next: alerts => {
+                    this.alerts.set(alerts);
+                    this.loading.set(false);
+                },
+                error: () => {
+                    this.failed.set(true);
+                    this.loading.set(false);
+                }
+            });
+            return;
+        }
 
         if (this.tab() === 'cases') {
             this.request = this.payments.cases().subscribe({
@@ -167,20 +192,34 @@ export class PaymentManagementPage implements OnInit, OnDestroy {
         }
     }
 
+    verifyAlert(alert: PaymentAlert): void {
+        this.run(alert.notificationId, this.payments.verifyOrderPayments(alert.orderId!),
+            'Consultamos a Mercado Pago y registramos lo que informa.', this.alerts()?.page ?? 0);
+    }
+
+    dismiss(alert: PaymentAlert): void {
+        this.run(alert.notificationId, this.payments.markRead(alert.notificationId),
+            'La alerta quedó marcada como atendida.', this.alerts()?.page ?? 0);
+    }
+
     private resolve(found: MercadoPagoCase, action: Observable<void>, done: string): void {
-        this.busy.set(found.paymentId);
+        this.run(found.paymentId, action, done, 0);
+    }
+
+    private run(key: string, action: Observable<void>, done: string, page: number): void {
+        this.busy.set(key);
         this.caseMessage.set('');
         action.subscribe({
             next: () => {
                 this.busy.set(null);
                 this.caseMessage.set(done);
-                this.load(0);
+                this.load(page);
             },
             error: (error: HttpErrorResponse) => {
                 this.busy.set(null);
                 this.caseMessage.set(typeof error.error === 'string' ? error.error
                     : error.error?.message ?? 'No se pudo completar la operación.');
-                this.load(0);
+                this.load(page);
             }
         });
     }

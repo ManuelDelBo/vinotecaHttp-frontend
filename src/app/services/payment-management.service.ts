@@ -4,7 +4,7 @@ import { Observable, Subject, tap } from 'rxjs';
 
 import { API_URL } from '../config/api';
 import {
-    MercadoPagoCase, OperationState, PaymentBellData, PaymentEventPage, PaymentOperation, PaymentOperationPage, ReviewDecision
+    MercadoPagoCase, OperationState, PaymentAlertPage, PaymentBellData, PaymentEventPage, PaymentOperation, PaymentOperationPage, ReviewDecision
 } from '../models/payment-management';
 
 /** Revisión de transferencias y avisos internos. El backend exige PAYMENT_CONFIRM en todo. */
@@ -68,6 +68,15 @@ export class PaymentManagementService {
 
     acceptCase(paymentId: string): Observable<void> {
         return this.notify(this.http.post<void>(`${this.url}/mercadopago-cases/${encodeURIComponent(paymentId)}/accept`, null));
+    }
+
+    alerts(page: number): Observable<PaymentAlertPage> {
+        return this.http.get<PaymentAlertPage>(`${this.url}/alerts`, { params: new HttpParams().set('page', page) });
+    }
+
+    /** Vuelve a consultar a Mercado Pago los pagos de un pedido: solo se aplica lo que confirme. */
+    verifyOrderPayments(orderId: string): Observable<void> {
+        return this.notify(this.http.post<void>(`${this.url}/orders/${orderId}/mercadopago/verify`, null));
     }
 
     private notify<T>(request: Observable<T>): Observable<T> {

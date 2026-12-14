@@ -41,7 +41,8 @@ describe('PaymentManagementPage', () => {
     paymentId: 'PAY1', orderId: 'o1', orderNumber: '#O1', customer: 'Cliente', customerEmail: 'c@test.com',
     chargedAmount: 100, orderTotal: 100, receivedAt: '2026-01-10T11:00:00', orderStatus: 'CANCELLED',
     reason: 'Cobro recibido con el pedido cancelado.', resolution: null, canAccept: true, stockAvailable: true,
-    stock: [{ product: 'Malbec', required: 2, available: 5 }]
+    stock: [{ product: 'Malbec', required: 2, available: 5 }],
+    currency: 'ARS', mpStatus: 'processed', mpStatusDetail: 'accredited', refundedAmount: 0
   };
 
   function open(cases: unknown[], extra: Record<string, unknown> = {}, confirmed = true) {
@@ -137,4 +138,64 @@ describe('PaymentManagementPage', () => {
     }
   });
 
+  it('shows currency, Mercado Pago state and what was already returned of a charge', () => {
+    const { root } = open([{ ...found, canAccept: false, mpStatusDetail: 'partially_refunded', refundedAmount: 40 }]);
+
+    for (const expected of ['Moneda: ARS', 'Ya devuelto $40', 'Cobrado, devuelto en parte']) {
+      expect(root.textContent).toContain(expected);
+    }
+  });
+
+  const alert = {
+    notificationId: 'a1', message: 'Pedido #O1: contracargo', createdAt: '2026-01-10T11:00:00', read: false,
+    orderId: 'o1', orderNumber: '#O1', customer: 'Cliente', customerEmail: 'c@test.com', orderStatus: 'PAID',
+    attempts: [{ mpOrderId: 'ORD1', amount: 100, currency: 'ARS', mpStatus: 'charged_back', mpStatusDetail: null,
+      checkedAt: '2026-01-10T11:00:00' }]
+  };
+  const unassociated = {
+    ...alert, notificationId: 'a2', message: 'Order sin pedido', orderId: null, orderNumber: null, customer: null,
+    customerEmail: null, orderStatus: null, attempts: [], read: true
+  };
+
+  function openAlerts(extra: Record<string, unknown> = {}) {
+    const page = { content: [alert, unassociated], page: 0, totalPages: 1, totalElements: 2 };
+    const empty = { content: [], page: 0, totalPages: 0, totalElements: 0 };
+    TestBed.configureTestingModule({
+      imports: [PaymentManagementPage],
+      providers: [provideRouter([]),
+        { provide: PaymentManagementService, useValue: { pending: () => of(empty), alerts: () => of(page), ...extra } }]
+    });
+    const fixture = TestBed.createComponent(PaymentManagementPage);
+    refresh(fixture);
+    fixture.componentInstance.showTab('alerts');
+    refresh(fixture);
+    return { fixture, root: fixture.nativeElement as HTMLElement };
+  }
+
+  it('lists alerts with their order, state and only the actions that are safe', () => {
+    const { root } = openAlerts();
+    const [known, unknown] = [...root.querySelectorAll('li')];
+
+    for (const expected of ['#O1', 'c@test.com', 'ARS', 'Con contracargo']) {
+      expect(known.textContent).toContain(expected);
+    }
+    expect([...known.querySelectorAll('button')].map(b => b.textContent!.trim())).toEqual(['Verificar', 'Marcar atendida']);
+    expect(unknown.textContent).toContain('Sin pedido asociado');
+    expect(unknown.querySelectorAll('button, a').length).toBe(0);
+  });
+
+  it('verifies the payments of an alert and marks it as attended', () => {
+    const verifyOrderPayments = vi.fn(() => of(undefined));
+    const markRead = vi.fn(() => of(undefined));
+    const { fixture, root } = openAlerts({ verifyOrderPayments, markRead });
+
+    root.querySelector<HTMLButtonElement>('.verify')!.click();
+    refresh(fixture);
+    expect(verifyOrderPayments).toHaveBeenCalledWith('o1');
+
+    root.querySelector<HTMLButtonElement>('.dismiss')!.click();
+    refresh(fixture);
+    expect(markRead).toHaveBeenCalledWith('a1');
+    expect(root.textContent).toContain('marcada como atendida');
+  });
 });

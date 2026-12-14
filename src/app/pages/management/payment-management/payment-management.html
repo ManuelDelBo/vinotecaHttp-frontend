@@ -4,7 +4,7 @@
             <span class="eyebrow">GESTIÓN INTERNA</span>
             <h1>Gestión de pagos</h1>
         </div>
-        <button type="button" class="plain" (click)="load((result() ?? events())?.page ?? 0)">Actualizar</button>
+        <button type="button" class="plain" (click)="load((result() ?? events() ?? alerts())?.page ?? 0)">Actualizar</button>
     </header>
 
     <div class="tabs" role="group" aria-label="Vista">
@@ -12,6 +12,8 @@
             (click)="showTab('pending')">Transferencias pendientes</button>
         <button type="button" [class.active]="tab() === 'cases'" [attr.aria-pressed]="tab() === 'cases'"
             (click)="showTab('cases')">Cobros a revisar</button>
+        <button type="button" [class.active]="tab() === 'alerts'" [attr.aria-pressed]="tab() === 'alerts'"
+            (click)="showTab('alerts')">Alertas</button>
         <button type="button" [class.active]="tab() === 'history'" [attr.aria-pressed]="tab() === 'history'"
             (click)="showTab('history')">Historial de pagos</button>
         <button type="button" [class.active]="tab() === 'events'" [attr.aria-pressed]="tab() === 'events'"
@@ -47,6 +49,14 @@
     @if (tab() === 'cases') {
         <p class="note">Cobros de Mercado Pago que no se aplicaron solos. Para devolver uno, hacelo en el panel de Mercado
             Pago y después tocá «Verificar»: desde acá no se mueve dinero.</p>
+        @if (caseMessage()) {
+            <p class="message" role="status">{{ caseMessage() }}</p>
+        }
+    }
+
+    @if (tab() === 'alerts') {
+        <p class="note">Avisos sobre pagos de Mercado Pago. «Verificar» vuelve a consultar el estado; las devoluciones y los
+            contracargos se resuelven en el panel de Mercado Pago.</p>
         @if (caseMessage()) {
             <p class="message" role="status">{{ caseMessage() }}</p>
         }
@@ -111,6 +121,15 @@
                     </div>
                     <div>
                         <strong>Cobrado {{ found.chargedAmount | money }}</strong>
+                        @if (found.currency && found.currency !== 'ARS') {
+                            <span class="shortage">Moneda informada: {{ found.currency }}</span>
+                        } @else {
+                            <span>Moneda: {{ found.currency ?? 'sin informar' }}</span>
+                        }
+                        @if (found.refundedAmount > 0) {
+                            <span>Ya devuelto {{ found.refundedAmount | money }}</span>
+                        }
+                        <span>Mercado Pago: {{ mpStatusLabel(found.mpStatus, found.mpStatusDetail) }}</span>
                         <span>Esperado {{ found.orderTotal | money }}</span>
                         <span>Operación {{ found.paymentId }}</span>
                         <span class="order-state">Pedido: {{ orderStatusLabel(found.orderStatus) }}</span>
@@ -142,6 +161,59 @@
                 <li class="empty">No hay cobros para revisar.</li>
             }
         </ul>
+    }
+
+    @if (alerts(); as page) {
+        <ul>
+            @for (alert of page.content; track alert.notificationId) {
+                <li class="case" [class.attention]="!alert.read">
+                    <div>
+                        <strong>{{ alert.orderNumber ?? 'Sin pedido asociado' }}</strong>
+                        @if (alert.customer) {
+                            <span>{{ alert.customer }}</span>
+                            <span>{{ alert.customerEmail }}</span>
+                        }
+                        @if (alert.orderStatus) {
+                            <span>Pedido: {{ orderStatusLabel(alert.orderStatus) }}</span>
+                        }
+                    </div>
+                    <div>
+                        @for (attempt of alert.attempts; track attempt.mpOrderId) {
+                            <strong>{{ attempt.amount | money }} {{ attempt.currency }}</strong>
+                            <span>{{ mpStatusLabel(attempt.mpStatus, attempt.mpStatusDetail) }} ·
+                                {{ attempt.checkedAt | date:'dd/MM HH:mm' }}</span>
+                        }
+                    </div>
+                    <div>
+                        <strong>{{ alert.message }}</strong>
+                        <span>{{ alert.createdAt | date:'dd/MM/yyyy HH:mm' }}{{ alert.read ? ' · Atendida' : '' }}</span>
+                    </div>
+                    <div class="actions">
+                        @if (alert.orderId) {
+                            @if (alert.attempts.length) {
+                                <button type="button" class="verify" [disabled]="busy() !== null"
+                                    (click)="verifyAlert(alert)">Verificar</button>
+                            }
+                            <a [routerLink]="['/management/orders', alert.orderId]">Ver pedido</a>
+                        }
+                        @if (!alert.read) {
+                            <button type="button" class="dismiss" [disabled]="busy() !== null"
+                                (click)="dismiss(alert)">Marcar atendida</button>
+                        }
+                    </div>
+                </li>
+            } @empty {
+                <li class="empty">No hay alertas de pago.</li>
+            }
+        </ul>
+
+        @if (page.totalPages > 1) {
+            <nav class="pages" aria-label="Páginas">
+                <button type="button" class="plain" [disabled]="page.page === 0" (click)="load(page.page - 1)">Anterior</button>
+                <span>Página {{ page.page + 1 }} de {{ page.totalPages }}</span>
+                <button type="button" class="plain" [disabled]="page.page + 1 >= page.totalPages" (click)="load(page.page + 1)">Siguiente</button>
+            </nav>
+        }
     }
 
     @if (events(); as page) {
