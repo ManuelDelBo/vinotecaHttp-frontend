@@ -1,0 +1,17 @@
+# Lista de permitidos: al contexto de construccion solo entra lo necesario para compilar y servir.
+*
+!package.json
+!package-lock.json
+!angular.json
+!tsconfig.json
+!tsconfig.app.json
+!.postcssrc.json
+!Caddyfile
+!public
+!src
+**/*.spec.ts
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.log

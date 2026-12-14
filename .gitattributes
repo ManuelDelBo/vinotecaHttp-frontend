@@ -1,0 +1,4 @@
+# El script se ejecuta con sh: en Windows no debe pasar a CRLF.
+*.sh text eol=lf
+# El Caddyfile va dentro de la imagen y tiene que ser el mismo que se probo, sin importar core.autocrlf.
+Caddyfile text eol=lf

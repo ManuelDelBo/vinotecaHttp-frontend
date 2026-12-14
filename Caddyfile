@@ -1,0 +1,83 @@
+# Unico punto de entrada de la tienda: Angular compilado y, bajo /api/, el backend.
+# TLS no se resuelve aca: en desarrollo y en el VPS lo pone Cloudflare Tunnel delante.
+{
+	admin off
+	persist_config off
+	auto_https off
+
+	servers {
+		# Solo a estas direcciones se les cree quien es el cliente. Por defecto las privadas, y es seguro porque el
+		# puerto se publica unicamente en 127.0.0.1: desde afuera solo se llega a traves del tunel. Si algun dia se
+		# publica directo a internet hay que achicar TRUSTED_PROXIES: Docker puede mostrar a los clientes con una
+		# direccion privada.
+		trusted_proxies static {$TRUSTED_PROXIES:private_ranges}
+		# Cloudflare escribe la IP real en CF-Connecting-IP y pisa la que mande el cliente.
+		client_ip_headers Cf-Connecting-Ip X-Forwarded-For
+		# Sin Cloudflare, X-Forwarded-For se lee de derecha a izquierda: lo que antepone el cliente no cuenta.
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	# Con "?" solo completan lo que falte: las respuestas de la API conservan las del backend.
+	header {
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+		?X-Frame-Options SAMEORIGIN
+		-Server
+	}
+
+	# Para el healthcheck del contenedor.
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# La API: el backend responde todo, tambien los errores. Nunca cae en index.html.
+	handle /api/* {
+		reverse_proxy app:8081 {
+			# El backend recibe una sola IP, la que resolvio Caddy: se descarta la cadena que haya llegado.
+			header_up X-Forwarded-For {client_ip}
+			# El backend usa Host; estas no se reenvian para que el cliente no pueda inventarlas.
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-Port
+			header_up -Forwarded
+		}
+	}
+
+	# Documentacion y estado internos del backend: no se publican (ni se disfrazan de pagina de la tienda).
+	@internos path /api /actuator /actuator/* /swagger-ui /swagger-ui/* /swagger-ui.html /v3/api-docs /v3/api-docs/* /v3/api-docs.yaml
+	handle @internos {
+		respond 404
+	}
+
+	handle {
+		root * /srv
+
+		# Los archivos con huella en el nombre no cambian nunca; el resto se revalida.
+		@conHuella {
+			path_regexp -[A-Za-z0-9_-]{8}\.(js|css)$
+			file
+		}
+		@sinHuella not {
+			path_regexp -[A-Za-z0-9_-]{8}\.(js|css)$
+			file
+		}
+		header @conHuella Cache-Control "public, max-age=31536000, immutable"
+		header @sinHuella Cache-Control no-cache
+
+		# Un archivo que no existe es 404: devolver index.html en su lugar rompe la carga tras un despliegue.
+		@archivoInexistente {
+			path *.js *.css *.map *.json *.ico *.png *.jpg *.jpeg *.svg *.webp *.woff *.woff2
+			not file
+		}
+		# "route" respeta el orden escrito: el 404 se decide antes de reescribir la ruta a index.html.
+		route {
+			respond @archivoInexistente 404
+			# El resto son rutas de Angular.
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

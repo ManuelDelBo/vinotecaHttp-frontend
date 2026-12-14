@@ -7,7 +7,7 @@ import { AuthService } from '../services/auth.service';
 import { CartService } from '../services/cart.service';
 import { ModalService } from '../shared/modal/modal.service';
 import { returnUrlParams } from '../shared/navigation/return-url';
-import { API_URL } from '../config/api';
+import { isOwnApiUrl } from '../config/api';
 
 
 const TOKEN_KEY = 'token';
@@ -25,7 +25,7 @@ export const SKIP_FORBIDDEN_NOTICE = new HttpContextToken<boolean>(() => false);
 let forbiddenNoticeOpen = false;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const isApiRequest = req.url.startsWith(API_URL);
+  const isApiRequest = isOwnApiUrl(req.url);
 
   // Endpoints públicos de autenticación: nunca llevan el token guardado (uno vencido
   // o de otra cuenta no debe cerrar la sesión ni alterar el resultado).

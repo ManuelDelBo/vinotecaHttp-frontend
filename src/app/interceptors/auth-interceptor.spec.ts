@@ -120,6 +120,30 @@ describe('authInterceptor', () => {
     });
   });
 
+  describe('destino del token', () => {
+    const sentAuthorization = async (url: string) => {
+      await configure(fakeToken());
+      http.get(url).subscribe();
+
+      const request = backend.expectOne(url);
+      request.flush({});
+
+      return request.request.headers.get('Authorization');
+    };
+
+    it('sends it to our API written as an absolute URL', async () => {
+      expect(await sentAuthorization(`${api}/orders`)).toMatch(/^Bearer /);
+    });
+
+    // En las pruebas la API está en otro origen: una ruta relativa apunta a la propia página.
+    for (const url of ['/api/orders', '//otro.example.com/api/orders', 'https://otro.example.com/api/orders',
+      'http://localhost:8081.otro.com/api/orders', 'http://localhost:8081/otra']) {
+      it(`does not send it to ${url}`, async () => {
+        expect(await sentAuthorization(url)).toBeNull();
+      });
+    }
+  });
+
   describe('401 (INT-02)', () => {
     it('ends the session, clears the cart and goes to the login remembering the page', async () => {
       await configure(fakeToken());
