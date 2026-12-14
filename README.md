@@ -17,7 +17,7 @@ Una sola aplicación sirve a tres públicos: **visitantes y clientes** (la tiend
 | Carrito | Carrito **sin iniciar sesión** (se guarda en el navegador) que se fusiona con la cuenta al ingresar |
 | Cuenta | Registro con confirmación de correo, inicio de sesión, recuperación de contraseña (solo si el backend la habilita) |
 | Compra | Checkout con envío o retiro, dirección con búsqueda asistida y mapa, pedidos con fecha límite de pago |
-| Pagos | **Transferencia** (datos de cobro, aviso de transferencia y baja) y **Mercado Pago en Sandbox** (solo si está habilitado en el entorno) |
+| Pagos | **Transferencia** (datos de cobro, aviso de transferencia y baja) y **Mercado Pago en Sandbox** (solo si está habilitado en el entorno). No hay pago en efectivo |
 | Pedidos | Historial, detalle, cancelación y comprobante en PDF |
 | Perfil | Datos personales, direcciones, cambio de contraseña y de correo (con confirmación) |
 | Avisos | Campanita y listado de notificaciones del cliente |
@@ -35,7 +35,7 @@ El menú de gestión muestra cada opción según los permisos del usuario, y el 
 | Campañas y promociones | Según `CAMPAIGN_*` y `PROMOTION_*` |
 | Órdenes | Personal |
 | Gestión de pagos (transferencias por revisar, historial) y datos de cobro por transferencia | `PAYMENT_CONFIRM` (editar los datos de cobro: solo administradores) |
-| Usuarios (administradores, empleados y clientes) y pagos | Solo administradores |
+| Usuarios (administradores, empleados y clientes) | Solo administradores |
 
 > **Mercado Pago se usa solo en Sandbox.** En el frontend, `mercadoPagoEnabled` está en `true` únicamente en `environment.ts` (desarrollo) y apagado en `environment.production.ts`. El backend también lo trae apagado (`MERCADOPAGO_ENABLED`) y en modo de prueba (`MERCADOPAGO_MODE=test`). El código contempla un modo de producción, que no está habilitado en esta configuración: cobrar dinero real exigiría activarlo y cargar credenciales propias.
 
@@ -82,14 +82,16 @@ La conexión con el backend y los interruptores por entorno están en `src/envir
 | Archivo | Se usa en | Contenido |
 |---|---|---|
 | `environment.ts` | Desarrollo | `apiUrl: 'http://localhost:8081'`, `mercadoPagoEnabled: true`, `mercadoPagoMode: 'sandbox'` |
-| `environment.production.ts` | `ng build` (producción) | Mercado Pago apagado y modo `production`. **Hay que poner `apiUrl` con la URL pública del backend antes de desplegar** |
+| `environment.production.ts` | `ng build` (producción) | `apiUrl` vacía (la API se sirve en el mismo dominio, detrás de un proxy), Mercado Pago apagado y modo `production` |
+| `environment.docker.ts` | Imagen Docker | `apiUrl` vacía y Mercado Pago apagado |
+| `environment.docker-sandbox.ts` | Imagen Docker con Mercado Pago | `apiUrl` vacía y Mercado Pago en Sandbox |
 
 `src/app/config/api.ts` expone `API_URL`, que usan todos los servicios; no se escriben URLs en los componentes. No hay credenciales en el frontend.
 
 ## Pruebas y build
 
 ```powershell
-npx ng test --watch=false     # Vitest con jsdom: 132 archivos, 2180 pruebas (2026-12-12)
+npx ng test --watch=false     # Vitest con jsdom: última medición registrada: 2180 pruebas (2026-12-12)
 npx ng build                  # build de producción en dist/
 ```
 
@@ -98,6 +100,16 @@ El build avisa de dos presupuestos de tamaño superados por muy poco (el bundle 
 ### Integración continua
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) instala con `npm ci`, ejecuta las pruebas y compila en cada Pull Request y en cada push a `main` y `develop`. No usa secretos.
+
+## Despliegue con Docker
+
+El `Dockerfile` compila la aplicación y la sirve con Caddy, que además reenvía `/api/` al backend: por eso `apiUrl` va vacía. No se levanta desde este repositorio sino desde el `compose.yaml` del backend, que espera esta carpeta (`vinotecaHttp-frontend`) al lado de la suya:
+
+```powershell
+docker compose --profile app up -d --build
+```
+
+La tienda queda en `http://localhost:8088` y se publica en [vinoteca-http.website](https://vinoteca-http.website) con un túnel de Cloudflare. Las variables y los pasos están en el README del backend.
 
 ## Organización de carpetas
 
@@ -129,7 +141,7 @@ Solo `Home` viaja en el bundle inicial; el resto se descarga bajo demanda y los 
 | `/forgot-password`, `/reset-password`, `/check-email`, `/verify-email` | Público |
 | `/profile` | Con sesión |
 | `/checkout`, `/orders`, `/orders/:id`, `/orders/:id/transfer`, `/notifications`, `/pagos/mercadopago/retorno` | Solo clientes (`ROLE_CUSTOMER`) |
-| `/management/**` | `ROLE_ADMIN` o `ROLE_EMPLOYEE`. Además exigen permiso los paneles, la gestión de pagos, los datos de cobro, las campañas y las promociones; `/management/users` y `/management/payments` son solo de administradores |
+| `/management/**` | `ROLE_ADMIN` o `ROLE_EMPLOYEE`. Además exigen permiso los paneles, la gestión de pagos, los datos de cobro, las campañas y las promociones; `/management/users` es solo de administradores y `/management/payments` redirige a la gestión de pagos |
 | Cualquier otra | Redirige al inicio |
 
 ## Autenticación y seguridad
