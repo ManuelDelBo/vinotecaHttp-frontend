@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
+import { AuthService } from '../../../services/auth.service';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
 import { ModalService } from '../../../shared/modal/modal.service';
@@ -110,6 +111,33 @@ describe('TransferPayment', () => {
 
     expect(cancelTransfer).toHaveBeenCalledWith(order.id);
     expect(navigate).toHaveBeenCalledWith(['/orders', order.id]);
+  });
+
+  it('replaces the instructions with the confirmation when the order is already paid', async () => {
+    const paidOrder = { ...order, status: 'PAID' };
+    await TestBed.configureTestingModule({
+      imports: [TransferPayment],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: order.id }) } } },
+        { provide: OrderService, useValue: { getOrderById: () => of(paidOrder) } },
+        {
+          provide: PaymentService, useValue: {
+            getTransferInstructions: () => throwError(() => ({ status: 409 })),
+            getByOrder: () => of({ paymentMethod: 'TRANSFER', status: 'APPROVED', amount: 3000.5 })
+          }
+        },
+        { provide: ModalService, useValue: { confirm: vi.fn() } },
+        { provide: AuthService, useValue: { hasAnyPermission: () => true } }
+      ]
+    }).compileComponents();
+    fixture = TestBed.createComponent(TransferPayment);
+    refresh(fixture);
+
+    for (const expected of ['¡Tu pago fue confirmado!', 'Transferencia', '$3.000,50', 'Malbec', 'Volver a la tienda']) {
+      expect(root().textContent).toContain(expected);
+    }
+    expect(root().querySelector('a.whatsapp')).toBeNull();
   });
 
   it('shows no account data when there is no pending transfer', async () => {

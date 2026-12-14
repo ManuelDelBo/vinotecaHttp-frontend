@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../services/auth.service';
 import { CampaignService } from '../../../services/campaign.service';
+import { PromotionService } from '../../../services/promotion.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { campaignFixture, httpError, pageOf } from '../../../testing/campaign-fixtures';
@@ -13,6 +14,7 @@ describe('CampaignList', () => {
     let fixture: ComponentFixture<CampaignList>;
     let component: any;
     let service: Record<string, ReturnType<typeof vi.fn>>;
+    let promotions: { list: ReturnType<typeof vi.fn> };
     let modal: { confirm: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
     let toast: { show: ReturnType<typeof vi.fn> };
     let permissions: string[];
@@ -26,6 +28,7 @@ describe('CampaignList', () => {
             providers: [
                 provideRouter([]),
                 { provide: CampaignService, useValue: service },
+                { provide: PromotionService, useValue: promotions },
                 { provide: ModalService, useValue: modal },
                 { provide: ToastService, useValue: toast },
                 { provide: AuthService, useValue: { hasPermission: (permission: string) => permissions.includes(permission) } }
@@ -51,6 +54,7 @@ describe('CampaignList', () => {
         };
         modal = { confirm: vi.fn().mockResolvedValue(true), error: vi.fn().mockResolvedValue(true), warning: vi.fn().mockResolvedValue(true) };
         toast = { show: vi.fn() };
+        promotions = { list: vi.fn().mockReturnValue(of(pageOf([], { totalElements: 1 }))) };
     });
 
     it('loads the first page, newest first, and shows each campaign with its status', async () => {
@@ -134,6 +138,18 @@ describe('CampaignList', () => {
         expect(service['activate']).toHaveBeenCalledWith('c2');
         expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'success' }));
         expect(component.result().items[1].active).toBe(true);
+    });
+
+    it('reminds that there is no active promotion before publishing from the list', async () => {
+        service['list'].mockReturnValue(of(pageOf([
+            campaignFixture({ id: 'c2', name: 'Navidad', active: false, status: 'INACTIVE' })
+        ])));
+        promotions.list.mockReturnValue(of(pageOf([], { totalElements: 0 })));
+        await create();
+
+        await component.toggle(component.result().items[0]);
+
+        expect(modal.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'No hay ninguna promoción activa' }));
     });
 
     it('warns about the email before publishing only when the admin can send it and marked it', async () => {

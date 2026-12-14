@@ -1,0 +1,54 @@
+<section class="confirmation" aria-labelledby="confirmation-title">
+    <p class="check" aria-hidden="true">✓</p>
+    <h2 id="confirmation-title" role="status">¡Tu pago fue confirmado!</h2>
+    <p class="muted">Gracias por tu compra.</p>
+
+    <dl class="data">
+        <div>
+            <dt>Número de pedido</dt>
+            <dd>{{ orderNumber(order().id) }}</dd>
+        </div>
+        <div>
+            <dt>Estado del pedido</dt>
+            <dd>{{ statusLabels[order().status] }}</dd>
+        </div>
+        @if (payment(); as paid) {
+            <div>
+                <dt>Medio de pago</dt>
+                <dd>{{ methodLabels[paid.paymentMethod] }}</dd>
+            </div>
+        }
+    </dl>
+
+    <ul class="items" aria-label="Productos">
+        @for (item of order().items ?? []; track item.id) {
+            <li>
+                <span>
+                    {{ item.productName || 'Producto' }}
+                    @if (item.variantAttribute) {
+                        · {{ item.variantAttribute }}
+                    }
+                </span>
+                <span class="quantity">{{ item.quantity }} {{ item.quantity === 1 ? 'unidad' : 'unidades' }}</span>
+                <strong>{{ item.subtotal | money }}</strong>
+            </li>
+        }
+    </ul>
+
+    <p class="total">
+        <span>Total pagado</span>
+        <strong>{{ payment()?.amount ?? order().total | money }}</strong>
+    </p>
+
+    <div class="actions">
+        @if (inDetail()) {
+            <button type="button" class="primary view-detail" (click)="viewDetail.emit()">Ver detalle del pedido</button>
+        } @else {
+            <a class="primary view-detail" [routerLink]="['/orders', order().id]">Ver detalle del pedido</a>
+        }
+        <a class="secondary" routerLink="/products">Volver a la tienda</a>
+        @if (order().status === 'PAID' && payment()?.status === 'APPROVED') {
+            <app-receipt-button [orderId]="order().id" />
+        }
+    </div>
+</section>

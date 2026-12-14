@@ -6,9 +6,10 @@ import { of, throwError } from 'rxjs';
 import { Campaign } from '../../../models/campaign';
 import { AuthService } from '../../../services/auth.service';
 import { CampaignService } from '../../../services/campaign.service';
+import { PromotionService } from '../../../services/promotion.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { ToastService } from '../../../shared/toast/toast.service';
-import { campaignFixture, httpError } from '../../../testing/campaign-fixtures';
+import { campaignFixture, httpError, pageOf } from '../../../testing/campaign-fixtures';
 import { CampaignPromotions } from '../campaign-promotions/campaign-promotions';
 import { CampaignDetail } from './campaign-detail';
 
@@ -22,6 +23,7 @@ describe('CampaignDetail', () => {
     let fixture: ComponentFixture<CampaignDetail>;
     let component: any;
     let service: Record<string, ReturnType<typeof vi.fn>>;
+    let promotions: { list: ReturnType<typeof vi.fn> };
     let modal: { confirm: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
     let toast: { show: ReturnType<typeof vi.fn> };
     let permissions: string[];
@@ -36,6 +38,7 @@ describe('CampaignDetail', () => {
                 provideRouter([]),
                 { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c1' }) } } },
                 { provide: CampaignService, useValue: service },
+                { provide: PromotionService, useValue: promotions },
                 { provide: ModalService, useValue: modal },
                 { provide: ToastService, useValue: toast },
                 { provide: AuthService, useValue: { hasPermission: (permission: string) => permissions.includes(permission) } }
@@ -63,6 +66,7 @@ describe('CampaignDetail', () => {
         };
         modal = { confirm: vi.fn().mockResolvedValue(true), error: vi.fn().mockResolvedValue(true), warning: vi.fn().mockResolvedValue(true) };
         toast = { show: vi.fn() };
+        promotions = { list: vi.fn().mockReturnValue(of(pageOf([], { totalElements: 1 }))) };
     });
 
     it('shows the data, the status, the public path, the cover and the dates in Argentina local time', async () => {
@@ -221,6 +225,71 @@ describe('CampaignDetail', () => {
                 await create();
 
                 expect(text()).not.toContain('Email al publicar');
+            });
+        });
+
+        describe('reminder when no promotion is active', () => {
+            const unpublished = (overrides: Partial<Campaign> = {}) =>
+                service['getById'].mockReturnValue(of(campaignFixture({ active: false, status: 'INACTIVE', ...overrides })));
+
+            beforeEach(() => {
+                promotions.list.mockReturnValue(of(pageOf([], { totalElements: 0 })));
+                unpublished();
+            });
+
+            it('asks in a popup that says there is no active promotion, and publishes if accepted', async () => {
+                await create();
+
+                await component.toggle();
+
+                expect(promotions.list).toHaveBeenCalledWith({ campaignId: 'c1', active: true }, { size: 1 });
+                expect(modal.confirm).toHaveBeenCalledTimes(1);
+                expect(modal.confirm).toHaveBeenCalledWith(expect.objectContaining({
+                    title: 'No hay ninguna promoción activa',
+                    confirmLabel: 'Publicar igual',
+                    variant: 'warning'
+                }));
+                expect(modal.confirm.mock.calls[0][0].detail).toContain('No se envía ningún correo');
+                expect(service['activate']).toHaveBeenCalledWith('c1');
+            });
+
+            it('does not publish when the reminder is cancelled', async () => {
+                modal.confirm.mockResolvedValue(false);
+                await create();
+
+                await component.toggle();
+
+                expect(service['activate']).not.toHaveBeenCalled();
+            });
+
+            it('also says that the email would be sent anyway', async () => {
+                permissions.push('CAMPAIGN_SEND_EMAIL');
+                unpublished({ sendEmailOnPublish: true });
+                await create();
+
+                await component.toggle();
+
+                expect(modal.confirm.mock.calls[0][0].detail).toContain('el correo se enviará igual');
+            });
+
+            it('keeps the usual confirmation when the promotions cannot be checked', async () => {
+                promotions.list.mockReturnValue(throwError(() => httpError(500, 'Falla')));
+                await create();
+
+                await component.toggle();
+
+                expect(modal.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Publicar campaña' }));
+                expect(service['activate']).toHaveBeenCalledWith('c1');
+            });
+
+            it('leaves a campaign without any promotion to the usual rejection', async () => {
+                unpublished({ promotionCount: 0 });
+                await create();
+
+                await component.toggle();
+
+                expect(promotions.list).not.toHaveBeenCalled();
+                expect(modal.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Publicar campaña' }));
             });
         });
 

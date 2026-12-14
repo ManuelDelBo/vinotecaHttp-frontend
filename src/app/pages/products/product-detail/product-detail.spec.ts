@@ -58,7 +58,6 @@ describe('ProductDetail', () => {
   let cartService: {
     addItem: ReturnType<typeof vi.fn>;
     getCartOrNull: ReturnType<typeof vi.fn>;
-    createOrUpdateCart: ReturnType<typeof vi.fn>;
     previewGuest: ReturnType<typeof vi.fn>;
   };
   let costService: { getVariantCost: ReturnType<typeof vi.fn> };
@@ -75,7 +74,6 @@ describe('ProductDetail', () => {
     cartService = {
       addItem: vi.fn().mockReturnValue(of({ cartItems: [] })),
       getCartOrNull: vi.fn(),
-      createOrUpdateCart: vi.fn(),
       previewGuest: vi.fn().mockReturnValue(of({ cartItems: [] }))
     };
     catalogService = { getProductVariants: vi.fn().mockReturnValue(of([variant])) };
@@ -217,7 +215,6 @@ describe('ProductDetail', () => {
       // Ya no lee ni reenvía el carrito completo: otro ítem no disponible no
       // puede bloquear este agregado.
       expect(cartService.getCartOrNull).not.toHaveBeenCalled();
-      expect(cartService.createOrUpdateCart).not.toHaveBeenCalled();
       // Ya no hay mensaje verde en la pagina: se avisa con un toast que NO redirige.
       expect(element.querySelector('.cart-success')).toBeNull();
       const toast = TestBed.inject(ToastService).toasts();

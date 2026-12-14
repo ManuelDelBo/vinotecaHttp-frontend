@@ -145,19 +145,7 @@ export class PromotionService {
         return this.http.delete<PromotionResponse>(`${this.url}/${id}/variants/${variantId}`).pipe(map(promotion => this.toPromotion(promotion)), this.saved());
     }
 
-    /** Acción manual: suma las variantes activas que el producto tiene hoy (las que cree después NO se suman solas). */
-    addProductVariants(id: string, productId: string, fixedPrice?: number | null): Observable<Promotion> {
-        const body = fixedPrice === null || fixedPrice === undefined ? {} : { fixedPrice };
-
-        return this.http.post<PromotionResponse>(`${this.url}/${id}/variants/products/${productId}`, body)
-            .pipe(map(promotion => this.toPromotion(promotion)), this.saved());
-    }
-
     // ------------------------------------------------------------------ alcances dinámicos
-
-    getScopes(id: string): Observable<PromotionScope[]> {
-        return this.http.get<PromotionScopeResponse[]>(`${this.url}/${id}/scopes`).pipe(map(scopes => scopes.map(scope => this.toScope(scope))));
-    }
 
     /** Asocia productos, categorías o marcas completos. Dinámico: lo creado o movido después entra o sale solo. */
     addScopes(id: string, scopes: PromotionScopeRequest[]): Observable<Promotion> {

@@ -69,10 +69,6 @@ export function announcePasswordReset(email: string | undefined): void {
     announce(PASSWORD_RESET_KEY, email);
 }
 
-export function readPasswordReset(): EmailVerifiedMark | null {
-    return read(PASSWORD_RESET_KEY);
-}
-
 /** true si la contraseña de esa cuenta se restableció después de `since` (milisegundos). */
 export function wasPasswordResetSince(email: string, since: number): boolean {
     return happenedSince(PASSWORD_RESET_KEY, email, since);

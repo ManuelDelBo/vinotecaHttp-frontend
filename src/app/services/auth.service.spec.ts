@@ -95,7 +95,6 @@ describe('AuthService', () => {
     service.logout();
 
     expect(service.isLoggedIn()).toBe(false);
-    expect(service.getToken()).toBeNull();
     expect(service.hasRole('ROLE_CUSTOMER')).toBe(false);
     expect(localStorage.getItem('token')).toBeNull();
   });
@@ -112,7 +111,7 @@ describe('AuthService', () => {
     localStorage.setItem('token', 'basura');
     const service = create();
 
-    expect(service.getToken()).toBeNull();
+    expect(service.isLoggedIn()).toBe(false);
     expect(localStorage.getItem('token')).toBeNull();
   });
 

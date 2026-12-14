@@ -1,14 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { ORDER_STATUS_LABELS, Order } from '../../../models/order';
-import { TransferInstructions } from '../../../models/payment';
+import { Payment, TransferInstructions } from '../../../models/payment';
 import { OrderService } from '../../../services/order.service';
 import { PaymentService } from '../../../services/payment.service';
 import { ModalService } from '../../../shared/modal/modal.service';
 import { MoneyPipe } from '../../../shared/money/money';
+import { PaymentConfirmation } from '../../../shared/payment-confirmation/payment-confirmation';
 import { OrderSummaryPanel } from '../../../shared/order-summary/order-summary';
 import { apiErrorMessage } from '../../../shared/validation/api-error';
 
@@ -17,7 +19,7 @@ import { apiErrorMessage } from '../../../shared/validation/api-error';
  * mientras la transferencia esté pendiente y vigente. Desde acá se avisa que se transfirió o se cambia de medio.
  */
 @Component({
-    imports: [DatePipe, MoneyPipe, RouterLink, OrderSummaryPanel],
+    imports: [DatePipe, MoneyPipe, RouterLink, OrderSummaryPanel, PaymentConfirmation],
     selector: 'app-transfer-payment',
     styleUrl: './transfer-payment.css',
     templateUrl: './transfer-payment.html',
@@ -36,6 +38,8 @@ export class TransferPayment implements OnInit {
     transfer: TransferInstructions | null = null;
     loading = true;
     errorMessage = '';
+    /** El pedido ya está pagado: se muestra la confirmación en lugar de las instrucciones. */
+    paid: { order: Order; payment: Payment | null } | null = null;
     /** Hay una acción en curso (incluida su confirmación): evita repetirla con otro clic. */
     busy = false;
     actionError = '';
@@ -115,6 +119,19 @@ export class TransferPayment implements OnInit {
         this.load();
     }
 
+    private showConfirmationIfPaid(): void {
+        this.orders.getOrderById(this.orderId).subscribe({
+            next: order => {
+                if (order.status !== 'PAID') return;
+                this.payments.getByOrder(this.orderId).pipe(catchError(() => of(null))).subscribe(payment => {
+                    this.paid = { order, payment };
+                    this.cdr.markForCheck();
+                });
+            },
+            error: () => undefined
+        });
+    }
+
     load(): void {
         this.loading = true;
         this.errorMessage = '';
@@ -135,6 +152,9 @@ export class TransferPayment implements OnInit {
                 this.errorMessage = error?.status === 409
                     ? 'Este pedido no tiene una transferencia pendiente.'
                     : apiErrorMessage(error, 'No se pudieron obtener los datos para transferir.');
+                if (error?.status === 409) {
+                    this.showConfirmationIfPaid();
+                }
                 this.cdr.markForCheck();
             }
         });

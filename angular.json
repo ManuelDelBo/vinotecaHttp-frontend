@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "vinoteca-api": {
+    "vinoteca-frontend": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -67,10 +67,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "vinoteca-api:build:production"
+              "buildTarget": "vinoteca-frontend:build:production"
             },
             "development": {
-              "buildTarget": "vinoteca-api:build:development"
+              "buildTarget": "vinoteca-frontend:build:development"
             }
           },
           "defaultConfiguration": "development"
